@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -16,6 +16,10 @@ export default function EditorMenuBar() {
 	const { editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
 	const files = useFileStore(state => state.files);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
+	const activeTabId = useFileStore(state => state.activeTabId);
+	const tabStripRef = useRef<HTMLDivElement | null>(null);
+	const tabRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
 	const openedTab = useMemo(
 		() => selectOpenedTabs({
 			files,
@@ -26,19 +30,73 @@ export default function EditorMenuBar() {
 		[files, openedTabIds],
 	);
 
+	const activeUpdatedAt = useMemo(() => {
+		if (!activeTabId) {
+			return null;
+		}
+		return files.find(f => f.id === activeTabId)?.updatedAt ?? null;
+	}, [files, activeTabId]);
+
+	// Keep the active tab scrolled into view on tab switch AND while typing
+	useEffect(() => {
+		if (!activeTabId) {
+			return;
+		}
+		const tabEl = tabRefs.current.get(activeTabId);
+		const stripEl = tabStripRef.current;
+		if (!tabEl || !stripEl) {
+			return;
+		}
+		const tabRect = tabEl.getBoundingClientRect();
+		const stripRect = stripEl.getBoundingClientRect();
+		const isOutOfView = tabRect.left < stripRect.left || tabRect.right > stripRect.right;
+		if (isOutOfView) {
+			tabEl.scrollIntoView({
+				behavior: "smooth",
+				inline: "nearest",
+				block: "nearest",
+			});
+		}
+	}, [activeTabId, activeUpdatedAt]);
+
+	const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+		const el = tabStripRef.current;
+		if (!el || event.deltaY === 0) {
+			return;
+		}
+		if (el.scrollWidth > el.clientWidth) {
+			el.scrollLeft += event.deltaY;
+		}
+	};
+
 	return (
 		<div className="flex w-full flex-col border-b">
 			<div className="relative flex items-center justify-between">
 				<SidebarTrigger className="flex-shrink-0 rounded-none border-r" />
-				<div className="scrollbar-none flex w-full items-center overflow-x-auto border-r">
+				<div
+					ref={tabStripRef}
+					onWheel={handleWheel}
+					className="scrollbar-none flex w-full items-center overflow-x-auto border-r"
+				>
 					{openedTab.map((file) => {
 						const displayName = getFileDisplayName(file);
 						return (
-							<div key={file.id} className="group/tab relative flex flex-shrink-0 items-center">
+							<div
+								key={file.id}
+								ref={(el) => {
+									if (el) {
+										tabRefs.current.set(file.id, el);
+									}
+									else {
+										tabRefs.current.delete(file.id);
+									}
+								}}
+								className="group/tab relative flex flex-shrink-0 items-center"
+							>
 								<TabsTrigger
 									value={file.id}
 									title={displayName}
-									className="relative h-7 min-w-28 max-w-48 justify-between rounded-none border-r pl-2 pr-6 font-normal hover:bg-foreground/5 before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[1.5px] before:w-full before:bg-primary before:content-[''] data-[state=active]:before:block"
+									className="relative h-7 min-w-28 max-w-44 justify-between rounded-none border-r pl-2 pr-6 font-normal hover:bg-foreground/5 before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[1.5px] before:w-full before:bg-primary before:content-[''] data-[state=active]:before:block"
 								>
 									<span className={cn("min-w-0 truncate text-left text-xs", !file.fileName && "italic opacity-85")}>
 										{displayName}

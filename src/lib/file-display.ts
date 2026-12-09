@@ -1,6 +1,7 @@
 import type { TFile } from "@/store/file.store";
 
-const MAX_AUTO_TITLE_LENGTH = 40;
+export const MAX_FILE_NAME_LENGTH = 50;
+export const MAX_AUTO_TITLE_LENGTH = 28;
 
 const HTML_ENTITY_MAP: Record<string, string> = {
 	"&amp;": "&",
@@ -33,14 +34,25 @@ export function extractPlainTextFromHtml(html: string): string {
 		.trim();
 }
 
+export function truncateTitle(text: string, maxLength: number = MAX_AUTO_TITLE_LENGTH): string {
+	const collapsed = text.replace(/\s+/g, " ").trim();
+	if (collapsed.length <= maxLength) {
+		return collapsed;
+	}
+	return `${collapsed.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
 /**
- * Returns the explicit filename when set, otherwise derives a short title
- * from the first non-empty line of the note's content, falling back to "New Tab".
+ * Returns the explicit filename when set (truncated if oversized), otherwise derives
+ * a short title from the first meaningful line of the note's content.
  */
-export function getFileDisplayName(file: Pick<TFile, "fileName" | "content">): string {
+export function getFileDisplayName(
+	file: Pick<TFile, "fileName" | "content">,
+	maxLength: number = MAX_AUTO_TITLE_LENGTH,
+): string {
 	const explicit = file.fileName?.trim();
 	if (explicit) {
-		return explicit;
+		return truncateTitle(explicit, MAX_FILE_NAME_LENGTH);
 	}
 
 	const plainText = extractPlainTextFromHtml(file.content);
@@ -48,18 +60,17 @@ export function getFileDisplayName(file: Pick<TFile, "fileName" | "content">): s
 		return "New Tab";
 	}
 
-	const firstLine = plainText
+	const lines = plainText
 		.split("\n")
-		.map(line => line.trim())
-		.find(line => line.length > 0);
+		.map(line => line.replace(/^[#>*\-\s│|┌┐└┘─═+]+/, "").replace(/[*_`]+$/g, "").trim())
+		.filter(line => line.length > 0);
 
-	if (!firstLine) {
+	// Prefer the first line that actually contains letters or numbers (skips ASCII art borders)
+	const meaningfulLine = lines.find(line => /[\p{L}\p{N}]/u.test(line)) ?? lines[0];
+
+	if (!meaningfulLine) {
 		return "New Tab";
 	}
 
-	const collapsed = firstLine.replace(/\s+/g, " ");
-	if (collapsed.length <= MAX_AUTO_TITLE_LENGTH) {
-		return collapsed;
-	}
-	return `${collapsed.slice(0, MAX_AUTO_TITLE_LENGTH - 1).trimEnd()}…`;
+	return truncateTitle(meaningfulLine, maxLength);
 }

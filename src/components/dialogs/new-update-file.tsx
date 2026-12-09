@@ -11,6 +11,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MAX_FILE_NAME_LENGTH } from "@/lib/file-display";
 import { cn } from "@/lib/utils";
 import { useFileStore } from "@/store/file.store";
 
@@ -85,6 +86,7 @@ export default function NewUpdateFile({ open = false, onClose, id, name }: NewUp
 							id="fileName"
 							value={fileName}
 							placeholder="File name"
+							maxLength={MAX_FILE_NAME_LENGTH}
 							onChange={(e) => {
 								setFileName(e.currentTarget.value);
 								setError(null);

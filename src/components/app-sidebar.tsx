@@ -72,23 +72,23 @@ export default function AppSidebar() {
 									const displayName = getFileDisplayName(f);
 									return (
 										<ContextMenu key={f.id}>
-											<ContextMenuTrigger>
-												<SidebarMenuItem>
+											<SidebarMenuItem>
+												<ContextMenuTrigger asChild>
 													<SidebarMenuButton
 														isActive={f.id === activeTabId}
 														title={displayName}
 														onClick={() => {
 															void setTabById(f.id);
 														}}
-														className="rounded-none text-sm [&>svg]:size-3.5 hover:bg-primary hover:text-primary-foreground truncate"
+														className="truncate rounded-none text-sm hover:bg-primary hover:text-primary-foreground data-[state=open]:bg-primary data-[state=open]:text-primary-foreground [&>svg]:size-3.5"
 													>
 														<File />
 														<span className={cn("truncate", !f.fileName && "italic opacity-85")}>
 															{displayName}
 														</span>
 													</SidebarMenuButton>
-												</SidebarMenuItem>
-											</ContextMenuTrigger>
+												</ContextMenuTrigger>
+											</SidebarMenuItem>
 											<ContextMenuContent className="w-40">
 												<ContextMenuItem onClick={newFileDialog.onTrue}>
 													New File

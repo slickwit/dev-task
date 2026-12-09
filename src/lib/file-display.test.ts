@@ -21,13 +21,29 @@ describe("file display helpers", () => {
 		).toBe("Deploy Checklist");
 	});
 
-	it("decodes HTML entities and truncates long first lines", () => {
+	it("skips ASCII box-drawing border lines and strips leading markdown markers", () => {
+		expect(
+			getFileDisplayName({
+				fileName: null,
+				content: "<pre><code>┌──────────────┐\n│ users        │\n└──────────────┘</code></pre>",
+			}),
+		).toBe("users │");
+
+		expect(
+			getFileDisplayName({
+				fileName: null,
+				content: "<p>**Reservation System Project**</p>",
+			}),
+		).toBe("Reservation System Project");
+	});
+
+	it("decodes HTML entities and truncates long first lines to 28 chars", () => {
 		expect(
 			getFileDisplayName({
 				fileName: null,
 				content: "<p>Fix &lt;Button /&gt; prop when width &gt; 400px in dark mode layout</p>",
 			}),
-		).toBe("Fix <Button /> prop when width > 400px…");
+		).toBe("Fix <Button /> prop when wi…");
 	});
 
 	it("falls back to New Tab when untitled and empty", () => {

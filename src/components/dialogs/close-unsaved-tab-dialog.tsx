@@ -39,7 +39,7 @@ export default function CloseUnsavedTabDialog({
 	}, [file]);
 
 	const displayName = file
-		? getFileDisplayName(file)
+		? getFileDisplayName(file, 28)
 		: "";
 
 	return (
@@ -51,14 +51,14 @@ export default function CloseUnsavedTabDialog({
 				}
 			}}
 		>
-			<DialogContent className="sm:max-w-[440px]">
-				<DialogHeader className="space-y-3">
-					<div className="flex items-center gap-3">
+			<DialogContent className="overflow-hidden sm:max-w-[440px]">
+				<DialogHeader className="min-w-0 space-y-3 pr-6">
+					<div className="flex min-w-0 items-center gap-3">
 						<div className="flex size-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
 							<HardDriveDownload className="size-5" />
 						</div>
-						<div className="min-w-0">
-							<DialogTitle className="truncate text-base">
+						<div className="min-w-0 flex-1 overflow-hidden">
+							<DialogTitle className="block truncate text-base" title={displayName}>
 								Close &ldquo;{displayName}&rdquo;?
 							</DialogTitle>
 							<DialogDescription className="mt-0.5 text-xs">
