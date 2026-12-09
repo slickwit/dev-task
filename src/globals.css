@@ -563,11 +563,9 @@
   @media (pointer: fine) {
     ::-webkit-scrollbar,
     ::-webkit-scrollbar-corner {
-      color: hsl(var(--primary));
-      background: hsl(var(--accent) / 0.08);
-      background-color: hsl(var(--foreground) / 0.04);
-      width: 12px;
-      height: 12px;
+      background: transparent;
+      width: 8px;
+      height: 8px;
     }
 
     ::-webkit-scrollbar-button {
@@ -576,17 +574,20 @@
     }
 
     ::-webkit-scrollbar-thumb {
-      background: content-box currentColor;
+      background: content-box hsl(var(--muted-foreground) / 0.26);
       border: 2px solid transparent;
-      border-radius: 8px;
-      color: hsl(var(--muted-foreground) / 0.65);
-      min-height: 48px;
-      min-width: 48px;
+      border-radius: 9999px;
+      min-height: 36px;
+      min-width: 36px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: content-box hsl(var(--muted-foreground) / 0.48);
     }
 
     @supports not (selector(::-webkit-scrollbar)) {
       * {
-        scrollbar-color: hsl(var(--muted-foreground)) transparent;
+        scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
         scrollbar-gutter: auto;
         scrollbar-width: thin;
       }

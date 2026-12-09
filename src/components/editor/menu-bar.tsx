@@ -67,16 +67,16 @@ export default function EditorMenuBar() {
 	};
 
 	return (
-		<div className="flex w-full flex-col border-b">
-			<div className="relative flex items-center justify-between">
+		<div className="flex h-8 w-full flex-col border-b bg-sidebar/70">
+			<div className="relative flex h-full items-center justify-between">
 				<SidebarTrigger
-					className="flex-shrink-0 rounded-none border-r"
+					className="size-8 flex-shrink-0 rounded-none border-r text-muted-foreground hover:bg-accent/50 hover:text-foreground"
 					title={`Toggle Sidebar (${formatShortcut("Mod+\\")})`}
 				/>
 				<div
 					ref={tabStripRef}
 					onWheel={handleWheel}
-					className="scrollbar-none flex w-full items-center overflow-x-auto border-r"
+					className="scrollbar-none flex h-full w-full items-center overflow-x-auto border-r"
 				>
 					{openedTab.map((file) => {
 						const displayName = getFileDisplayName(file);
@@ -91,12 +91,12 @@ export default function EditorMenuBar() {
 										tabRefs.current.delete(file.id);
 									}
 								}}
-								className="group/tab relative flex flex-shrink-0 items-center"
+								className="group/tab relative flex h-full flex-shrink-0 items-center"
 							>
 								<TabsTrigger
 									value={file.id}
 									title={displayName}
-									className="relative h-7 min-w-28 max-w-44 justify-start gap-1 rounded-none border-r pl-2 pr-6 font-normal hover:bg-foreground/5 before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[1.5px] before:w-full before:bg-primary before:content-[''] data-[state=active]:before:block"
+									className="relative h-full min-w-28 max-w-44 justify-start gap-1.5 rounded-none border-r bg-transparent pl-2.5 pr-7 font-normal text-muted-foreground transition-colors hover:bg-background/50 hover:text-foreground before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[2px] before:w-full before:bg-primary before:content-[''] data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none data-[state=active]:before:block"
 								>
 									{file.pinned && (
 										<Pin className="size-3 flex-shrink-0 text-primary" />
@@ -106,14 +106,17 @@ export default function EditorMenuBar() {
 											? <LockOpen className="size-3 flex-shrink-0 text-emerald-500" />
 											: <Lock className="size-3 flex-shrink-0 text-amber-500" />
 									)}
-									<span className={cn("min-w-0 truncate text-left text-xs", !file.fileName && "italic opacity-85")}>
+									<span className={cn("min-w-0 truncate text-left text-xs", !file.fileName && "italic opacity-80")}>
 										{displayName}
 									</span>
 								</TabsTrigger>
-								<div className="absolute right-1 flex size-5 flex-shrink-0 items-center justify-center">
+								<div className="absolute right-1.5 flex size-5 flex-shrink-0 items-center justify-center">
 									{!file.saved && (
-										<span className="flex items-center justify-center group-hover/tab:hidden">
-											<span className="size-2 rounded-full bg-slate-700/80 dark:bg-white/85" />
+										<span
+											title="Cached locally (unsaved)"
+											className="flex items-center justify-center group-hover/tab:hidden"
+										>
+											<span className="size-1.5 rounded-full bg-primary/75" />
 										</span>
 									)}
 									<button
@@ -125,7 +128,7 @@ export default function EditorMenuBar() {
 												size: "icon",
 												variant: "ghost",
 											}),
-											"size-5! hidden cursor-pointer group-hover/tab:flex",
+											"size-5! hidden cursor-pointer text-muted-foreground hover:text-foreground group-hover/tab:flex",
 										)}
 										onClick={(e) => {
 											e.stopPropagation();
@@ -141,7 +144,7 @@ export default function EditorMenuBar() {
 				</div>
 				<Button
 					type="button"
-					className="size-7 flex-shrink-0 hover:bg-transparent"
+					className="size-8 flex-shrink-0 rounded-none text-muted-foreground hover:bg-accent/50 hover:text-foreground"
 					variant="ghost"
 					size="icon"
 					onClick={editorDetailToggle}

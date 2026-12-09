@@ -1,13 +1,13 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { File, Lock, LockOpen, Pin, PinOff, Plus } from "lucide-react";
+import { Coffee, File, Lock, LockOpen, Pin, PinOff, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TFile } from "@/store/file.store";
 
-import BuyMeCoffeImage from "@/assets/bmc-button.png";
 import NewUpdateFile from "@/components/dialogs/new-update-file";
 import { useFileContext } from "@/components/providers/file-provider";
+import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
 	Sidebar,
@@ -145,22 +145,22 @@ export default function AppSidebar() {
 							onClick={() => {
 								void setTabById(f.id);
 							}}
-							className="truncate rounded-none text-sm hover:bg-primary hover:text-primary-foreground data-[state=open]:bg-primary data-[state=open]:text-primary-foreground [&>svg]:size-3.5"
+							className="h-7 rounded-md px-2 text-xs text-sidebar-foreground/90 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground [&>svg]:size-3.5"
 						>
 							{f.pinned
-								? <Pin className="text-primary group-hover/menu-item:text-current" />
+								? <Pin className="text-primary" />
 								: f.encrypted
 									? isUnlocked
-										? <LockOpen className="text-emerald-500 group-hover/menu-item:text-current" />
-										: <Lock className="text-amber-500 group-hover/menu-item:text-current" />
-									: <File />}
-							<span className={cn("min-w-0 flex-1 truncate", !f.fileName && "italic opacity-85")}>
+										? <LockOpen className="text-emerald-500" />
+										: <Lock className="text-amber-500" />
+									: <File className="text-muted-foreground" />}
+							<span className={cn("min-w-0 flex-1 truncate", !f.fileName && "italic opacity-80")}>
 								{displayName}
 							</span>
 							{f.pinned && f.encrypted && (
 								isUnlocked
-									? <LockOpen className="ml-auto size-3 flex-shrink-0 text-emerald-500 group-hover/menu-item:text-current" />
-									: <Lock className="ml-auto size-3 flex-shrink-0 text-amber-500 group-hover/menu-item:text-current" />
+									? <LockOpen className="ml-auto size-3 flex-shrink-0 text-emerald-500" />
+									: <Lock className="ml-auto size-3 flex-shrink-0 text-amber-500" />
 							)}
 						</SidebarMenuButton>
 					</ContextMenuTrigger>
@@ -248,40 +248,48 @@ export default function AppSidebar() {
 	return (
 		<>
 			<Sidebar>
-				<SidebarHeader className="border-b p-2">
-					<SidebarMenu>
-						<SidebarMenuItem>
-							<SidebarMenuButton
-								className="justify-center hover:bg-primary hover:text-primary-foreground"
-								onClick={newFileDialog.onTrue}
-							>
-								<Plus />
-								New File
-							</SidebarMenuButton>
-						</SidebarMenuItem>
-					</SidebarMenu>
+				<SidebarHeader className="flex h-8 flex-row items-center justify-between border-b px-2.5 py-0">
+					<div className="flex items-center gap-1.5">
+						<span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+							Explorer
+						</span>
+						<span className="rounded-full bg-sidebar-accent px-1.5 py-0 text-[10px] font-medium tabular-nums text-muted-foreground">
+							{files.length}
+						</span>
+					</div>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						onClick={newFileDialog.onTrue}
+						className="size-6 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground [&_svg]:size-3.5"
+						title="New File"
+						aria-label="New File"
+					>
+						<Plus />
+					</Button>
 				</SidebarHeader>
 				<ContextMenu>
 					<ContextMenuTrigger asChild>
-						<SidebarContent ref={contentRef}>
+						<SidebarContent ref={contentRef} className="px-1.5 py-1.5">
 							{pinnedFiles.length > 0 && (
-								<div className="border-b pb-1">
-									<div className="flex items-center gap-1 px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-										<Pin className="size-2.5" />
+								<div className="mb-1.5 border-b border-sidebar-border/70 pb-1.5">
+									<div className="flex items-center gap-1 px-2 pt-0.5 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+										<Pin className="size-2.5 text-primary/80" />
 										<span>Pinned</span>
 									</div>
-									<SidebarMenu className="gap-0">
+									<SidebarMenu className="gap-0.5">
 										{pinnedFiles.map(renderFileItem)}
 									</SidebarMenu>
 								</div>
 							)}
 							<div>
 								{pinnedFiles.length > 0 && unpinnedFiles.length > 0 && (
-									<div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+									<div className="px-2 pt-0.5 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
 										Notes
 									</div>
 								)}
-								<SidebarMenu className="gap-0">
+								<SidebarMenu className="gap-0.5">
 									{unpinnedFiles.map(renderFileItem)}
 								</SidebarMenu>
 							</div>
@@ -293,15 +301,16 @@ export default function AppSidebar() {
 						</ContextMenuItem>
 					</ContextMenuContent>
 				</ContextMenu>
-				<SidebarFooter className="items-center">
+				<SidebarFooter className="border-t border-sidebar-border/70 p-1.5">
 					<button
 						type="button"
 						onClick={() => void handleOpenExternalLink()}
-						className="w-36 max-w-full"
-						title="Support on Buy Me A Coffee"
+						className="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+						title="Support DevTask~ on Buy Me A Coffee"
 						aria-label="Support on Buy Me A Coffee"
 					>
-						<img src={BuyMeCoffeImage} alt="Buy Me A Coffee" width={200} height={200} />
+						<Coffee className="size-3.5 text-amber-500" />
+						<span>Buy me a coffee</span>
 					</button>
 				</SidebarFooter>
 			</Sidebar>

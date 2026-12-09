@@ -384,9 +384,9 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 						type="button"
 						variant="ghost"
 						onClick={() => void handleOpenTodo()}
-						className="h-7 rounded-none bg-primary/15 px-3 py-1 text-xs hover:bg-secondary"
+						className="h-7 gap-1.5 rounded-sm border border-primary/25 bg-primary/10 px-2.5 text-xs font-medium text-primary hover:bg-primary/20 hover:text-primary"
 					>
-						Todo List <ExternalLink className="size-3.5" />
+						Todo List <ExternalLink className="size-3" />
 					</Button>
 					<WindowsControls />
 				</div>

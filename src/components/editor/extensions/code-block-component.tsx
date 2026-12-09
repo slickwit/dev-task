@@ -84,36 +84,36 @@ export default function CodeBlockComponent({
 	};
 
 	return (
-		<NodeViewWrapper className="code-block my-4 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 dark:bg-zinc-900">
+		<NodeViewWrapper className="code-block my-4 overflow-hidden rounded-lg border border-border bg-[#131722] shadow-xs dark:bg-sidebar">
 			<div
 				contentEditable={false}
-				className="flex items-center justify-between border-b border-zinc-800 bg-zinc-950/60 px-3 py-1.5 text-xs text-zinc-400 select-none"
+				className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-400 select-none dark:border-border dark:bg-muted/30 dark:text-muted-foreground"
 			>
 				<select
 					aria-label="Code language"
 					value={currentLanguage}
 					onChange={event => updateAttributes({ language: event.target.value || null })}
-					className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-xs text-zinc-200 outline-none focus:border-zinc-500"
+					className="cursor-pointer rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-slate-200 outline-none hover:border-white/20 focus:border-primary dark:border-border dark:bg-background/60 dark:text-foreground"
 				>
-					<option value="">auto</option>
-					<option disabled>—</option>
+					<option value="" className="bg-popover text-popover-foreground">auto</option>
+					<option disabled className="bg-popover text-popover-foreground">—</option>
 					{languages.map(lang => (
-						<option key={lang} value={lang}>
+						<option key={lang} value={lang} className="bg-popover text-popover-foreground">
 							{lang}
 						</option>
 					))}
 				</select>
 
-				<div className="flex items-center gap-1.5">
+				<div className="flex items-center gap-1">
 					{canFormatJson && (
 						<button
 							type="button"
 							onClick={handleFormatJson}
 							title={formatError ? "Invalid JSON" : "Format JSON"}
-							className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs transition-colors ${
+							className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] transition-colors ${
 								formatError
 									? "bg-red-900/60 text-red-200"
-									: "text-zinc-300 hover:bg-zinc-800 hover:text-white"
+									: "text-slate-300 hover:bg-white/10 hover:text-white dark:text-muted-foreground dark:hover:bg-accent dark:hover:text-foreground"
 							}`}
 						>
 							<Braces className="size-3" />
@@ -124,7 +124,7 @@ export default function CodeBlockComponent({
 						type="button"
 						onClick={() => void handleCopy()}
 						title="Copy code"
-						className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
+						className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-slate-300 transition-colors hover:bg-white/10 hover:text-white dark:text-muted-foreground dark:hover:bg-accent dark:hover:text-foreground"
 					>
 						{copied
 							? (
@@ -142,7 +142,7 @@ export default function CodeBlockComponent({
 					</button>
 				</div>
 			</div>
-			<pre className="m-0! rounded-none!">
+			<pre className="m-0! rounded-none! bg-transparent!">
 				<code className="block">
 					<NodeViewContent />
 				</code>

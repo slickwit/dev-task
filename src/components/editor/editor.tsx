@@ -103,7 +103,7 @@ export default function Editor() {
 		content: activeTab?.content ?? "",
 		editorProps: {
 			attributes: {
-				class: "min-h-full px-6 py-4 focus:outline-none [&_h1]:text-3xl [&_h2]:text-xl [&_h3]:text-lg [&_pre]:bg-zinc-900 dark:[&_pre]:bg-zinc-800",
+				class: "min-h-full px-8 py-5 focus:outline-none [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg",
 			},
 			handleClick: (_view, _pos, event) => {
 				const target = event.target;
@@ -299,7 +299,7 @@ export default function Editor() {
 				className="flex h-full min-h-0 flex-col"
 				onValueChange={value => void setTabById(value)}
 			>
-				<TabsList className="h-7 w-full flex-shrink-0 rounded-none bg-transparent p-0">
+				<TabsList className="h-8 w-full flex-shrink-0 rounded-none bg-transparent p-0">
 					<EditorMenuBar />
 				</TabsList>
 

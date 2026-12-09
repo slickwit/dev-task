@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.6.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.6.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.6.0/dev-task_1.6.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.6.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.6.0/dev-task_1.6.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.6.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.6.0/dev-task_1.6.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.6.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.6.0/dev-task_1.6.0_x64.dmg) |
+
+### Highlights
+
+- **Workspace UI/UX Polish:** Aligned the `h-8` Explorer sidebar header and tab bar into a single clean top grid, upgraded sidebar items to rounded pill highlights with a subtle support link, increased active-vs-inactive tab contrast with a subtler primary unsaved indicator, harmonized code blocks and syntax colors with the active theme, refined editor typography/links/blockquotes, slimmed scrollbars to `8px`, and fixed centered modal fade/zoom animations under Tailwind v4.
+
 ## v1.5.0
 
 ### Downloads
