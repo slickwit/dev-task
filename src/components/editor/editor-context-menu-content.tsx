@@ -51,10 +51,9 @@ import { useFileContext } from "../providers/file-provider";
 // ----------------------------------------------------------------------
 
 export default function EditorContextMenuContent({ editor }: { editor: Editor }) {
-	const { openQuickAddTodo, editorDetailOpen, editorDetailToggle } = useFileContext();
+	const { openQuickAddTodo, editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
-	const closeTab = useFileStore(state => state.closeTab);
 	const quickAddTodo = useTodoStore(state => state.quickAdd);
 
 	const state = useEditorState({
@@ -349,7 +348,7 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 				<PanelTop className="mr-2 size-3.5" />
 				{editorDetailOpen ? "Hide" : "Show"} Formatting Toolbar
 			</ContextMenuItem>
-			<ContextMenuItem onClick={() => void closeTab()}>
+			<ContextMenuItem onClick={() => requestCloseTab()}>
 				<X className="mr-2 size-3.5" />
 				Close Tab
 				<ContextMenuShortcut>{formatShortcut("Mod+W")}</ContextMenuShortcut>

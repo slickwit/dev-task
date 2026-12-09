@@ -13,10 +13,9 @@ import { useFileContext } from "../providers/file-provider";
 // ----------------------------------------------------------------------
 
 export default function EditorMenuBar() {
-	const { editorDetailOpen, editorDetailToggle } = useFileContext();
+	const { editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
 	const files = useFileStore(state => state.files);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
-	const closeTab = useFileStore(state => state.closeTab);
 	const openedTab = useMemo(
 		() => selectOpenedTabs({
 			files,
@@ -64,7 +63,7 @@ export default function EditorMenuBar() {
 										)}
 										onClick={(e) => {
 											e.stopPropagation();
-											void closeTab(file.id);
+											requestCloseTab(file.id);
 										}}
 									>
 										<X className="size-3" />

@@ -1,10 +1,14 @@
 import * as React from "react";
 
+import type { TFile } from "@/store/file.store";
+
+import CloseUnsavedTabDialog from "@/components/dialogs/close-unsaved-tab-dialog";
 import CommandPalette from "@/components/dialogs/command-palette";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
 import { useFileStore } from "@/store/file.store";
+import { useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
 
@@ -13,6 +17,7 @@ interface IFileContext {
 	editorDetailToggle: () => void;
 	openQuickAddTodo: () => void;
 	openCommandPalette: () => void;
+	requestCloseTab: (id?: string) => void;
 }
 
 const FileContext = React.createContext<IFileContext | null>(null);
@@ -40,6 +45,8 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const showMenu = useBoolean(false);
 	const quickAddTodoDialog = useBoolean(false);
 	const commandPaletteDialog = useBoolean(false);
+	const [pendingCloseFile, setPendingCloseFile] = React.useState<TFile | null>(null);
+
 	const hydrated = useFileStore(state => state._hasHydrated);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const addFile = useFileStore(state => state.addFile);
@@ -47,6 +54,58 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
 	const setTab = useFileStore(state => state.setTab);
+	const updateConfirmCloseUnsaved = useSettingStore(state => state.updateConfirmCloseUnsaved);
+
+	const requestCloseTab = React.useCallback((id?: string) => {
+		const { files, activeTabId: currentActiveId } = useFileStore.getState();
+		const targetId = id ?? currentActiveId;
+		if (!targetId) {
+			return;
+		}
+		const targetFile = files.find(f => f.id === targetId);
+		if (!targetFile) {
+			void closeTab(targetId);
+			return;
+		}
+
+		const shouldConfirm = useSettingStore.getState().confirmCloseUnsaved;
+		if (!targetFile.saved && shouldConfirm) {
+			setPendingCloseFile(targetFile);
+			return;
+		}
+
+		void closeTab(targetId);
+	}, [closeTab]);
+
+	const handleSaveAndClose = React.useCallback(async (dontShowAgain: boolean) => {
+		if (!pendingCloseFile) {
+			return;
+		}
+		const targetId = pendingCloseFile.id;
+		setPendingCloseFile(null);
+		if (dontShowAgain) {
+			await updateConfirmCloseUnsaved(false);
+		}
+		await saveFile(targetId);
+		await closeTab(targetId);
+	}, [
+		pendingCloseFile,
+		updateConfirmCloseUnsaved,
+		saveFile,
+		closeTab,
+	]);
+
+	const handleCloseWithoutSaving = React.useCallback(async (dontShowAgain: boolean) => {
+		if (!pendingCloseFile) {
+			return;
+		}
+		const targetId = pendingCloseFile.id;
+		setPendingCloseFile(null);
+		if (dontShowAgain) {
+			await updateConfirmCloseUnsaved(false);
+		}
+		await closeTab(targetId);
+	}, [pendingCloseFile, updateConfirmCloseUnsaved, closeTab]);
 
 	useEventListener("keydown", (e: KeyboardEvent) => {
 		if (!(e.metaKey || e.ctrlKey)) {
@@ -73,7 +132,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 					break;
 				case "w":
 					e.preventDefault();
-					void closeTab();
+					requestCloseTab();
 					break;
 				case "s":
 					e.preventDefault();
@@ -112,11 +171,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		editorDetailToggle: showMenu.onToggle,
 		openQuickAddTodo: quickAddTodoDialog.onTrue,
 		openCommandPalette: commandPaletteDialog.onTrue,
+		requestCloseTab,
 	}), [
 		showMenu.value,
 		showMenu.onToggle,
 		quickAddTodoDialog.onTrue,
 		commandPaletteDialog.onTrue,
+		requestCloseTab,
 	]);
 
 	if (!hydrated) {
@@ -132,6 +193,12 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onClose={commandPaletteDialog.onFalse}
 				onOpenQuickAddTodo={quickAddTodoDialog.onTrue}
 				onToggleToolbar={showMenu.onToggle}
+			/>
+			<CloseUnsavedTabDialog
+				file={pendingCloseFile}
+				onCancel={() => setPendingCloseFile(null)}
+				onSaveAndClose={handleSaveAndClose}
+				onCloseWithoutSaving={handleCloseWithoutSaving}
 			/>
 		</FileContext.Provider>
 	);
