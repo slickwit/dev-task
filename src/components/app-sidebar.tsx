@@ -44,7 +44,6 @@ export default function AppSidebar() {
 	return (
 		<>
 			<Sidebar>
-				<div className="h-9" />
 				<ContextMenu>
 					<ContextMenuTrigger asChild>
 						<SidebarContent>
@@ -108,8 +107,14 @@ export default function AppSidebar() {
 					</ContextMenuContent>
 				</ContextMenu>
 				<SidebarFooter className="items-center">
-					<button onClick={handleOpenExternalLink} className="w-36">
-						<img src={BuyMeCoffeImage} width={200} height={200} />
+					<button
+						type="button"
+						onClick={() => void handleOpenExternalLink()}
+						className="w-36"
+						title="Support on Buy Me A Coffee"
+						aria-label="Support on Buy Me A Coffee"
+					>
+						<img src={BuyMeCoffeImage} alt="Buy Me A Coffee" width={200} height={200} />
 					</button>
 				</SidebarFooter>
 			</Sidebar>

@@ -15,17 +15,17 @@ export default function Layout({ children }: LayoutProps) {
 	return (
 		<LayoutProvider>
 			<FileProvider>
-				<SidebarProvider>
-					<div className="min-h-svh w-full">
-						<Menu />
-						<div className="flex w-full">
+				<div className="flex h-svh w-full flex-col overflow-hidden">
+					<Menu />
+					<div className="min-h-0 flex-1 overflow-hidden">
+						<SidebarProvider className="h-full min-h-0">
 							<AppSidebar />
-							<main className="w-full">
+							<main className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
 								{children}
 							</main>
-						</div>
+						</SidebarProvider>
 					</div>
-				</SidebarProvider>
+				</div>
 			</FileProvider>
 		</LayoutProvider>
 	);

@@ -28,6 +28,7 @@ const legacyTodoItemSchema = z.object({
 
 interface ITodoState {
 	todos: TTodoItem[];
+	externalRevision: number;
 	_hasHydrated: boolean;
 }
 
@@ -40,8 +41,21 @@ interface ITodoAction {
 
 const defaultState: ITodoState = {
 	todos: [],
+	externalRevision: 0,
 	_hasHydrated: false,
 };
+
+function areTodosEqual(a: TTodoItem[], b: TTodoItem[]): boolean {
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i++) {
+		if (a[i].todo !== b[i].todo || a[i].completed !== b[i].completed) {
+			return false;
+		}
+	}
+	return true;
+}
 
 export function extractTextFromNode(node?: JSONContent): string {
 	if (!node) {
@@ -180,6 +194,21 @@ async function hydrateTodoStore() {
 			useTodoStore.setState({ todos: defaultVal });
 			await saveTodosStorage(defaultVal);
 		}
+
+		// Live-sync changes coming from another window (e.g. QuickAddTodo in main window)
+		void tauriTodoStore.onKeyChange<unknown>("todos", (value) => {
+			const normalized = normalizeStoredTodos(value);
+			if (!normalized) {
+				return;
+			}
+			const current = useTodoStore.getState();
+			if (!areTodosEqual(current.todos, normalized.todos)) {
+				useTodoStore.setState({
+					todos: normalized.todos,
+					externalRevision: current.externalRevision + 1,
+				});
+			}
+		});
 	}
 	catch (error) {
 		console.error("Failed to hydrate todo store:", error);

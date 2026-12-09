@@ -5,6 +5,7 @@ import TaskList from "@tiptap/extension-task-list";
 import Text from "@tiptap/extension-text";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { RotateCw } from "lucide-react";
+import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { buildTodoDocument, useTodoStore } from "@/store/todo.store";
@@ -24,6 +25,8 @@ const CustomTaskItem = TaskItem.extend({
 export default function App() {
 	const editorUpdate = useTodoStore(state => state.editorUpdate);
 	const todos = useTodoStore(state => state.todos);
+	const externalRevision = useTodoStore(state => state.externalRevision);
+
 	const editor = useEditor({
 		extensions: [CustomDocument, Paragraph, Text, TaskList, CustomTaskItem],
 		content: buildTodoDocument(todos),
@@ -38,16 +41,24 @@ export default function App() {
 		autofocus: "end",
 		onUpdate: editorUpdate,
 	});
+
+	useEffect(() => {
+		if (!editor || externalRevision === 0) {
+			return;
+		}
+		editor.commands.setContent(buildTodoDocument(todos), false);
+	}, [editor, externalRevision]);
+
 	return (
-		<div className="h-svh flex flex-col overflow-hidden">
-			<div className="relative flex-shrink-0">
-				<h1 className="text-center text-lg font-bold mt-1">Todo List:</h1>
+		<div className="flex h-svh flex-col overflow-hidden">
+			<div className="relative flex-shrink-0 border-b pb-1">
+				<h1 className="mt-1 text-center text-lg font-bold">Todo List</h1>
 				<Button
 					type="button"
 					onClick={() => {
 						location?.reload();
 					}}
-					className="size-6 [&_svg]:size-3.5 absolute top-1 right-1"
+					className="absolute top-1 right-1 size-6 [&_svg]:size-3.5"
 					variant="ghost"
 					size="icon"
 					title="Refresh"
@@ -56,7 +67,7 @@ export default function App() {
 					<RotateCw />
 				</Button>
 			</div>
-			<EditorContent editor={editor} className="flex-1 relative min-h-0" spellCheck={false} />
+			<EditorContent editor={editor} className="relative min-h-0 flex-1" spellCheck={false} />
 		</div>
 	);
 }

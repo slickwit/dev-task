@@ -35,7 +35,6 @@ lowlight.register("json", json);
 lowlight.register("powershell", powershell);
 lowlight.register("postgres", pgsql);
 lowlight.register("rs", rs);
-lowlight.register("shell", shell);
 
 export const extensions = [
 	CodeBlockLowlight.extend({

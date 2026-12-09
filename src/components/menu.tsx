@@ -1,7 +1,8 @@
-import { invoke } from "@tauri-apps/api/core";
-import { Code, ExternalLink, Globe, Mic } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Code, ExternalLink } from "lucide-react";
+import { useCallback } from "react";
 
+import AboutDialog from "@/components/dialogs/about-dialog";
 import { useFileContext } from "@/components/providers/file-provider";
 import {
 	Menubar,
@@ -12,7 +13,9 @@ import {
 	MenubarShortcut,
 	MenubarTrigger,
 } from "@/components/ui/menubar";
-import { appWindow } from "@/lib/tauri";
+import { useBoolean } from "@/hooks/use-boolean";
+import { formatShortcut, getAppWindow } from "@/lib/tauri";
+import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
 
 import ThemeToggle from "./menu-theme";
@@ -23,50 +26,96 @@ import WindowsControls from "./windows-controls";
 
 export default function Menu() {
 	const { openQuickAddTodo } = useFileContext();
+	const aboutDialog = useBoolean(false);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
-	const [isMaximized, setIsMaximized] = useState(false);
-
-	const checkWindow = async () => {
-		const isMax = await appWindow.isMaximized();
-		setIsMaximized(isMax);
-	};
-
-	useEffect(() => {
-		checkWindow();
-	}, []);
+	const editor = useEditorStore(state => state.editor);
 
 	const closeWindow = useCallback(async () => {
-		appWindow.close();
+		await getAppWindow()?.close();
 	}, []);
 
 	const handleOpenTodo = async () => {
-		await invoke("todo_create_window");
+		if (!isTauri()) {
+			return;
+		}
+		try {
+			await invoke("todo_create_window");
+		}
+		catch (error) {
+			console.error("Failed to open todo window:", error);
+		}
+	};
+
+	const handleCut = async () => {
+		if (!editor) {
+			return;
+		}
+		const { from, to } = editor.state.selection;
+		const selectedText = editor.state.doc.textBetween(from, to, "\n");
+		if (!selectedText) {
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(selectedText);
+			editor.chain().focus().deleteSelection().run();
+		}
+		catch {
+			document.execCommand("cut");
+		}
+	};
+
+	const handleCopy = async () => {
+		if (!editor) {
+			return;
+		}
+		const { from, to } = editor.state.selection;
+		const selectedText = editor.state.doc.textBetween(from, to, "\n");
+		if (!selectedText) {
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(selectedText);
+		}
+		catch {
+			document.execCommand("copy");
+		}
+	};
+
+	const handlePaste = async () => {
+		if (!editor) {
+			return;
+		}
+		try {
+			const text = await navigator.clipboard.readText();
+			if (text) {
+				editor.chain().focus().insertContent(text).run();
+			}
+		}
+		catch {
+			document.execCommand("paste");
+		}
 	};
 
 	return (
 		<>
 			<header
-				className="fixed z-50 h-9 flex w-full items-center justify-between border-b bg-background titlebar px-0.5"
+				className="titlebar z-50 flex h-9 w-full flex-shrink-0 items-center justify-between border-b bg-background px-0.5"
 				data-tauri-drag-region
-				onMouseDown={async (e) => {
-					if (e.buttons === 1 && e.detail === 2) {
-						const isMax = await appWindow.isMaximized();
-						setIsMaximized(!isMax);
-					}
-				}}
 			>
-				<Menubar className="rounded-none border-0 p-0 shadow-none bg-transparent [&>button]:h-9 gap-0">
+				<Menubar className="gap-0 rounded-none border-0 bg-transparent p-0 shadow-none [&>button]:h-9">
 					<MenubarMenu>
-						<MenubarTrigger className="font-bold text-primary rounded-none h-9">
+						<MenubarTrigger className="h-9 rounded-none font-bold text-primary">
 							<Code className="mr-1 h-3.5 w-4" />
-							<h4 className="text-xs font-bold">DevTask~</h4>
+							<span className="text-xs font-bold">DevTask~</span>
 						</MenubarTrigger>
 						<MenubarContent sideOffset={0} className="rounded-sm">
-							<MenubarItem className="text-xs" disabled>About App</MenubarItem>
+							<MenubarItem className="text-xs" onClick={aboutDialog.onTrue}>
+								About App
+							</MenubarItem>
 							<MenubarSeparator />
-							<MenubarItem className="text-xs" onClick={closeWindow}>
+							<MenubarItem className="text-xs" onClick={() => void closeWindow()}>
 								Quit
 							</MenubarItem>
 						</MenubarContent>
@@ -74,8 +123,8 @@ export default function Menu() {
 					<MenubarMenu>
 						<MenubarTrigger className="relative rounded-none">File</MenubarTrigger>
 						<MenubarContent sideOffset={0} className="rounded-sm">
-							<MenubarItem className="text-xs" onClick={() => addFile()}>
-								New Tab <MenubarShortcut>⌘T</MenubarShortcut>
+							<MenubarItem className="text-xs" onClick={() => void addFile()}>
+								New Tab <MenubarShortcut>{formatShortcut("Mod+T")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarItem className="text-xs" onClick={openQuickAddTodo}>
 								Quick Add Todo
@@ -83,74 +132,80 @@ export default function Menu() {
 							<MenubarSeparator />
 							<MenubarItem
 								className="text-xs"
-								onClick={() => {
-									saveFile();
-								}}
+								onClick={() => void saveFile()}
 							>
-								Save <MenubarShortcut>⌘S</MenubarShortcut>
+								Save <MenubarShortcut>{formatShortcut("Mod+S")}</MenubarShortcut>
 							</MenubarItem>
-							<MenubarItem className="text-xs" onClick={() => { saveAll(); }}>
-								Save All <MenubarShortcut>⌘+Shift+S</MenubarShortcut>
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarItem className="text-xs" disabled>
-								Import
-							</MenubarItem>
-							<MenubarItem className="text-xs" disabled>
-								Export
+							<MenubarItem className="text-xs" onClick={() => void saveAll()}>
+								Save All <MenubarShortcut>{formatShortcut("Mod+Shift+S")}</MenubarShortcut>
 							</MenubarItem>
 						</MenubarContent>
 					</MenubarMenu>
 					<MenubarMenu>
 						<MenubarTrigger className="rounded-none">Edit</MenubarTrigger>
 						<MenubarContent sideOffset={0} className="rounded-sm">
-							<MenubarItem className="text-xs" disabled>
-								Undo <MenubarShortcut>⌘Z</MenubarShortcut>
+							<MenubarItem
+								className="text-xs"
+								disabled={!editor || !editor.can().chain().focus().undo().run()}
+								onClick={() => editor?.chain().focus().undo().run()}
+							>
+								Undo <MenubarShortcut>{formatShortcut("Mod+Z")}</MenubarShortcut>
 							</MenubarItem>
-							<MenubarItem className="text-xs" disabled>
-								Redo <MenubarShortcut>⇧⌘Z</MenubarShortcut>
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarItem className="text-xs" disabled>
-								Cut <MenubarShortcut>⌘X</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem className="text-xs" disabled>
-								Copy <MenubarShortcut>⌘C</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem className="text-xs" disabled>
-								Paste <MenubarShortcut>⌘V</MenubarShortcut>
+							<MenubarItem
+								className="text-xs"
+								disabled={!editor || !editor.can().chain().focus().redo().run()}
+								onClick={() => editor?.chain().focus().redo().run()}
+							>
+								Redo <MenubarShortcut>{formatShortcut("Mod+Shift+Z")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarSeparator />
-							<MenubarItem className="text-xs" disabled>
-								Select All <MenubarShortcut>⌘A</MenubarShortcut>
+							<MenubarItem
+								className="text-xs"
+								disabled={!editor}
+								onClick={() => void handleCut()}
+							>
+								Cut <MenubarShortcut>{formatShortcut("Mod+X")}</MenubarShortcut>
 							</MenubarItem>
-							<MenubarItem className="text-xs" disabled>
-								Deselect All <MenubarShortcut>⇧⌘A</MenubarShortcut>
+							<MenubarItem
+								className="text-xs"
+								disabled={!editor}
+								onClick={() => void handleCopy()}
+							>
+								Copy <MenubarShortcut>{formatShortcut("Mod+C")}</MenubarShortcut>
+							</MenubarItem>
+							<MenubarItem
+								className="text-xs"
+								disabled={!editor}
+								onClick={() => void handlePaste()}
+							>
+								Paste <MenubarShortcut>{formatShortcut("Mod+V")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarSeparator />
-							<MenubarItem className="text-xs" disabled>
-								Smart Dictation...{" "}
-								<MenubarShortcut>
-									<Mic className="h-4 w-4" />
-								</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem className="text-xs" disabled>
-								Emoji & Symbols{" "}
-								<MenubarShortcut>
-									<Globe className="h-4 w-4" />
-								</MenubarShortcut>
+							<MenubarItem
+								className="text-xs"
+								disabled={!editor}
+								onClick={() => editor?.chain().focus().selectAll().run()}
+							>
+								Select All <MenubarShortcut>{formatShortcut("Mod+A")}</MenubarShortcut>
 							</MenubarItem>
 						</MenubarContent>
 					</MenubarMenu>
 
 					<ThemeToggle />
 				</Menubar>
-				<div className="flex items-center gap-x-6">
-					<Button variant="ghost" onClick={handleOpenTodo} className="rounded-none text-sm px-3 py-1 border-b bg-primary/15 hover:bg-secondary">Todo List <ExternalLink /></Button>
-					<WindowsControls isMaximized={isMaximized} setIsMaximized={setIsMaximized} />
+				<div className="flex items-center gap-x-4">
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={() => void handleOpenTodo()}
+						className="h-7 rounded-none bg-primary/15 px-3 py-1 text-xs hover:bg-secondary"
+					>
+						Todo List <ExternalLink className="size-3.5" />
+					</Button>
+					<WindowsControls />
 				</div>
 			</header>
-			<div className="h-9" />
+			<AboutDialog open={aboutDialog.value} onClose={aboutDialog.onFalse} />
 		</>
 	);
 }

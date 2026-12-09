@@ -1,9 +1,12 @@
+import type { Node, NodeType } from "@tiptap/pm/model";
+
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 
-// eslint-disable-next-line ts/ban-ts-comment
-// @ts-ignore
-function nodeEqualsType({ types, node }) {
+function nodeEqualsType({ types, node }: { types: NodeType | NodeType[]; node: Node | null }): boolean {
+	if (!node) {
+		return false;
+	}
 	return (Array.isArray(types) && types.includes(node.type)) || node.type === types;
 }
 
@@ -29,13 +32,12 @@ export const TrailingNode = Extension.create<TrailingNodeOptions>({
 	},
 
 	addProseMirrorPlugins() {
-		const plugin = new PluginKey(this.name);
-		const disabledNodes = Object.entries(this.editor.schema.nodes)
-			.map(([, value]) => value)
+		const plugin = new PluginKey<boolean>(this.name);
+		const disabledNodes = Object.values(this.editor.schema.nodes)
 			.filter(node => this.options.notAfter.includes(node.name));
 
 		return [
-			new Plugin({
+			new Plugin<boolean>({
 				key: plugin,
 				appendTransaction: (_, __, state) => {
 					const { doc, tr, schema } = state;
@@ -43,7 +45,7 @@ export const TrailingNode = Extension.create<TrailingNodeOptions>({
 					const endPosition = doc.content.size;
 					const type = schema.nodes[this.options.node];
 
-					if (!shouldInsertNodeAtEnd) {
+					if (!shouldInsertNodeAtEnd || !type) {
 						return;
 					}
 
@@ -52,7 +54,6 @@ export const TrailingNode = Extension.create<TrailingNodeOptions>({
 				state: {
 					init: (_, state) => {
 						const lastNode = state.tr.doc.lastChild;
-
 						return !nodeEqualsType({ node: lastNode, types: disabledNodes });
 					},
 					apply: (tr, value) => {
@@ -61,7 +62,6 @@ export const TrailingNode = Extension.create<TrailingNodeOptions>({
 						}
 
 						const lastNode = tr.doc.lastChild;
-
 						return !nodeEqualsType({ node: lastNode, types: disabledNodes });
 					},
 				},

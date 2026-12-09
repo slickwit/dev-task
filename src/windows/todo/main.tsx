@@ -14,7 +14,7 @@ import App from "./app";
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 	<React.StrictMode>
 		<ErrorBoundary>
-			<ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+			<ThemeProvider>
 				<TodoProvider />
 			</ThemeProvider>
 		</ErrorBoundary>

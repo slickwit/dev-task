@@ -1,109 +1,272 @@
-import { EditorProvider, useCurrentEditor } from "@tiptap/react";
-import { Bold, Code, CodeSquare, Italic, List, ListOrdered, Quote, Redo, SeparatorHorizontal, Strikethrough, Undo } from "lucide-react";
-import { useMemo } from "react";
+import type { Editor as TipTapEditor } from "@tiptap/core";
 
-import "./tiptap.css";
+import { DOMParser } from "@tiptap/pm/model";
+import { EditorState } from "@tiptap/pm/state";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import {
+	Bold,
+	Code,
+	CodeSquare,
+	FilePlus,
+	Italic,
+	List,
+	ListOrdered,
+	Quote,
+	Redo,
+	SeparatorHorizontal,
+	Strikethrough,
+	Undo,
+} from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-	Tabs,
-	TabsContent,
-	TabsList,
-} from "@/components/ui/tabs";
+import { Tabs, TabsList } from "@/components/ui/tabs";
+import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
-import { selectOpenedTabs, useFileStore } from "@/store/file.store";
+import { useEditorStore } from "@/store/editor.store";
+import { useFileStore } from "@/store/file.store";
 
 import { useFileContext } from "../providers/file-provider";
 import EditorContextMenuContent from "./editor-context-menu-content";
 import { extensions } from "./extensions/extensions";
 import EditorMenuBar from "./menu-bar";
+import "./tiptap.css";
 
 // ----------------------------------------------------------------------
 
+interface CachedTabState {
+	state: EditorState;
+	scrollTop: number;
+}
+
+function createEditorStateFromHtml(editor: TipTapEditor, html: string): EditorState {
+	const element = document.createElement("div");
+	element.innerHTML = html || "";
+	const doc = DOMParser.fromSchema(editor.schema).parse(element);
+	return EditorState.create({
+		doc,
+		plugins: editor.state.plugins,
+	});
+}
+
 export default function Editor() {
 	const activeTabId = useFileStore(state => state.activeTabId);
+	const openedTabIds = useFileStore(state => state.openedTabIds);
+	const files = useFileStore(state => state.files);
 	const setTabById = useFileStore(state => state.setTabById);
+	const addFile = useFileStore(state => state.addFile);
+	const updateFileContent = useFileStore(state => state.updateFileContent);
+	const setEditor = useEditorStore(state => state.setEditor);
+	const { editorDetailOpen } = useFileContext();
+
+	const activeTab = activeTabId ? files.find(f => f.id === activeTabId) ?? null : null;
+
+	const stateCacheRef = useRef<Map<string, CachedTabState>>(new Map());
+	const activeIdRef = useRef<string | null>(null);
+	const isSwitchingRef = useRef(false);
+	const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+	const editor = useEditor({
+		extensions,
+		content: activeTab?.content ?? "",
+		editorProps: {
+			attributes: {
+				class: "min-h-full px-6 py-4 focus:outline-none [&_h1]:text-3xl [&_h2]:text-xl [&_h3]:text-lg [&_pre]:bg-zinc-900 dark:[&_pre]:bg-zinc-800",
+			},
+		},
+		shouldRerenderOnTransaction: false,
+		immediatelyRender: true,
+		enableContentCheck: false,
+		enablePasteRules: true,
+		enableInputRules: true,
+		onUpdate: ({ editor: currentEditor }) => {
+			if (isSwitchingRef.current || !activeIdRef.current) {
+				return;
+			}
+			updateFileContent(activeIdRef.current, currentEditor.getHTML());
+		},
+	});
+
+	// Expose active editor instance to menubar Edit actions
+	useEffect(() => {
+		setEditor(activeTabId ? editor : null);
+		return () => setEditor(null);
+	}, [editor, activeTabId, setEditor]);
+
+	// Evict closed tabs from the EditorState cache
+	useEffect(() => {
+		const openSet = new Set(openedTabIds);
+		for (const cachedId of stateCacheRef.current.keys()) {
+			if (!openSet.has(cachedId)) {
+				stateCacheRef.current.delete(cachedId);
+			}
+		}
+	}, [openedTabIds]);
+
+	// Swap ProseMirror EditorState when activeTabId changes (preserving per-tab undo history & cursor)
+	useEffect(() => {
+		if (!editor) {
+			return;
+		}
+
+		const prevId = activeIdRef.current;
+		if (prevId === activeTabId) {
+			return;
+		}
+
+		// Save previous tab's state & scroll offset if it is still open
+		if (prevId && openedTabIds.includes(prevId)) {
+			stateCacheRef.current.set(prevId, {
+				state: editor.state,
+				scrollTop: scrollContainerRef.current?.scrollTop ?? 0,
+			});
+		}
+
+		activeIdRef.current = activeTabId;
+
+		if (!activeTabId) {
+			return;
+		}
+
+		const targetFile = useFileStore.getState().files.find(f => f.id === activeTabId);
+		if (!targetFile) {
+			return;
+		}
+
+		isSwitchingRef.current = true;
+		try {
+			const cached = stateCacheRef.current.get(activeTabId);
+			if (cached) {
+				editor.view.updateState(cached.state);
+				if (scrollContainerRef.current) {
+					scrollContainerRef.current.scrollTop = cached.scrollTop;
+				}
+			}
+			else {
+				const freshState = createEditorStateFromHtml(editor, targetFile.content);
+				editor.view.updateState(freshState);
+				if (scrollContainerRef.current) {
+					scrollContainerRef.current.scrollTop = 0;
+				}
+			}
+
+			// Trigger a no-op transaction so useEditorState subscribers refresh immediately
+			const tr = editor.state.tr.setMeta("addToHistory", false);
+			editor.view.dispatch(tr);
+			editor.commands.focus();
+		}
+		finally {
+			isSwitchingRef.current = false;
+		}
+	}, [editor, activeTabId, openedTabIds]);
 
 	return (
-		<div className="h-full relative">
-			<div className="h-full flex flex-col">
-				<Tabs value={activeTabId ?? ""} className="h-full" onValueChange={setTabById}>
-					<TabsList className="p-0 bg-transparent rounded-none w-full h-7">
-						<EditorMenuBar />
-					</TabsList>
-					<EditorList />
-				</Tabs>
-			</div>
+		<div className="flex h-full min-h-0 flex-col">
+			<Tabs
+				value={activeTabId ?? ""}
+				className="flex h-full min-h-0 flex-col"
+				onValueChange={value => void setTabById(value)}
+			>
+				<TabsList className="h-7 w-full flex-shrink-0 rounded-none bg-transparent p-0">
+					<EditorMenuBar />
+				</TabsList>
+
+				{activeTab && editor
+					? (
+							<div className="flex min-h-0 flex-1 flex-col">
+								<EditorHeader editor={editor} open={editorDetailOpen} />
+								<ContextMenu>
+									<ContextMenuTrigger asChild>
+										<div
+											ref={scrollContainerRef}
+											className="min-h-0 flex-1 overflow-y-auto"
+											spellCheck={false}
+										>
+											<EditorContent editor={editor} className="h-full" />
+										</div>
+									</ContextMenuTrigger>
+									<EditorContextMenuContent editor={editor} />
+								</ContextMenu>
+								<EditorFooter editor={editor} />
+							</div>
+						)
+					: (
+							<div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground">
+								<FilePlus className="size-10 opacity-40" />
+								<div className="space-y-1">
+									<p className="text-sm font-medium text-foreground">No open files</p>
+									<p className="text-xs">
+										Press {formatShortcut("Mod+T")} to open a new tab or select a file from the sidebar.
+									</p>
+								</div>
+								<Button type="button" size="sm" variant="outline" onClick={() => void addFile()}>
+									New File
+								</Button>
+							</div>
+						)}
+			</Tabs>
 		</div>
 	);
 }
 
-function EditorList() {
-	const { editorDetailOpen } = useFileContext();
-	const files = useFileStore(state => state.files);
-	const openedTabIds = useFileStore(state => state.openedTabIds);
-	const editorUpdate = useFileStore(state => state.editorUpdate);
-	const openedTab = useMemo(
-		() => selectOpenedTabs({ files, openedTabIds, activeTabId: null, _hasHydrated: true }),
-		[files, openedTabIds],
-	);
+function EditorHeader({ editor, open }: { editor: TipTapEditor; open: boolean }) {
+	const state = useEditorState({
+		editor,
+		selector: ({ editor: current }) => {
+			let headingLevel = "paragraph";
+			if (current.isActive("heading", { level: 1 })) {
+				headingLevel = "1";
+			}
+			else if (current.isActive("heading", { level: 2 })) {
+				headingLevel = "2";
+			}
+			else if (current.isActive("heading", { level: 3 })) {
+				headingLevel = "3";
+			}
+
+			return {
+				headingLevel,
+				isBold: current.isActive("bold"),
+				canBold: current.can().chain().focus().toggleBold().run(),
+				isItalic: current.isActive("italic"),
+				canItalic: current.can().chain().focus().toggleItalic().run(),
+				isStrike: current.isActive("strike"),
+				canStrike: current.can().chain().focus().toggleStrike().run(),
+				isBulletList: current.isActive("bulletList"),
+				isOrderedList: current.isActive("orderedList"),
+				isBlockquote: current.isActive("blockquote"),
+				isCode: current.isActive("code"),
+				canCode: current.can().chain().focus().toggleCode().run(),
+				isCodeBlock: current.isActive("codeBlock"),
+				canUndo: current.can().chain().focus().undo().run(),
+				canRedo: current.can().chain().focus().redo().run(),
+			};
+		},
+	});
 
 	return (
-		openedTab.map(file => (
-			<TabsContent key={file.id} value={file.id} className="h-[calc(100%_-_40px)] mt-0 focus-visible:!outline-0 focus-visible:ring-0">
-				<ContextMenu>
-					<ContextMenuTrigger className="relative flex h-full">
-						<EditorProvider
-							extensions={extensions}
-							content={file.content}
-							editorContainerProps={{ spellCheck: false, className: cn("absolute left-0 top-2 px-4 h-[90%] w-full transition-[top]", editorDetailOpen && "top-8") }}
-							editorProps={{ attributes: { class: "prose prose-sm sm:prose-base lg:prose-lg xl:prose-2xl focus:outline-none h-full [&_h1]:text-3xl [&_h2]:text-xl [&_h3]:text-lg [&_pre]:bg-zinc-900 dark:[&_pre]:bg-zinc-800" } }}
-							shouldRerenderOnTransaction={false}
-							slotBefore={<EditorHeader open={editorDetailOpen} />}
-							slotAfter={<EditorFooter />}
-							immediatelyRender
-							enableContentCheck={false}
-							autofocus="end"
-							onCreate={({ editor }) => {
-								editor.commands.focus();
-							}}
-							onUpdate={(props) => {
-								editorUpdate(props, file.id);
-							}}
-							enablePasteRules
-							enableInputRules
-						>
-							<EditorContextMenuContent />
-						</EditorProvider>
-					</ContextMenuTrigger>
-				</ContextMenu>
-			</TabsContent>
-		))
-	);
-}
-
-function EditorHeader({ open }: { open: boolean }) {
-	const { editor } = useCurrentEditor();
-	if (!editor)
-		return null;
-	return (
-		<div className={cn("flex items-center flex-wrap transition-[height] h-0 w-full overflow-hidden", open && "h-7 border-b")}>
+		<div
+			className={cn(
+				"flex w-full flex-shrink-0 flex-wrap items-center overflow-hidden transition-[height]",
+				open ? "h-7 border-b" : "h-0",
+			)}
+		>
 			<div className="flex items-center border-r">
 				<Select
-					defaultValue="paragraph"
+					value={state.headingLevel}
 					onValueChange={(value) => {
 						if (value === "paragraph") {
 							editor.chain().focus().setParagraph().run();
 						}
 						else {
-							editor.chain().focus().toggleHeading({ level: Number(value) as 1 | 2 | 3 }).run();
+							editor.chain().focus().setHeading({ level: Number(value) as 1 | 2 | 3 }).run();
 						}
 					}}
 				>
-					<SelectTrigger className="w-[180px] h-7 rounded-none">
-						<SelectValue placeholder="Select a fruit" className="text-xs" />
+					<SelectTrigger className="h-7 w-[140px] rounded-none border-0 border-r shadow-none">
+						<SelectValue placeholder="Text style" className="text-xs" />
 					</SelectTrigger>
 					<SelectContent>
 						<SelectItem className="text-xs" value="paragraph">Paragraph</SelectItem>
@@ -113,86 +276,82 @@ function EditorHeader({ open }: { open: boolean }) {
 					</SelectContent>
 				</Select>
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().toggleBold().run()}
-					disabled={
-						!editor.can()
-							.chain()
-							.focus()
-							.toggleBold()
-							.run()
-					}
-					className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("bold") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+					disabled={!state.canBold}
+					className={cn("size-7 flex-shrink-0 rounded-none", state.isBold && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 					variant="ghost"
 					size="icon"
 					title="Bold"
+					aria-label="Bold"
 				>
 					<Bold />
 				</Button>
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().toggleItalic().run()}
-					disabled={
-						!editor.can()
-							.chain()
-							.focus()
-							.toggleItalic()
-							.run()
-					}
-					className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("italic") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+					disabled={!state.canItalic}
+					className={cn("size-7 flex-shrink-0 rounded-none", state.isItalic && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 					variant="ghost"
 					size="icon"
 					title="Italic"
+					aria-label="Italic"
 				>
 					<Italic />
 				</Button>
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().toggleStrike().run()}
-					disabled={
-						!editor.can()
-							.chain()
-							.focus()
-							.toggleStrike()
-							.run()
-					}
-					className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("strike") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+					disabled={!state.canStrike}
+					className={cn("size-7 flex-shrink-0 rounded-none", state.isStrike && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 					variant="ghost"
 					size="icon"
-					title="Strike Through"
+					title="Strikethrough"
+					aria-label="Strikethrough"
 				>
 					<Strikethrough />
 				</Button>
 			</div>
 			<div className="flex items-center border-r">
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().toggleBulletList().run()}
-					className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("bulletList") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+					className={cn("size-7 flex-shrink-0 rounded-none", state.isBulletList && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 					variant="ghost"
 					size="icon"
 					title="Unordered List"
+					aria-label="Unordered List"
 				>
 					<List />
 				</Button>
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().toggleOrderedList().run()}
-					className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("orderedList") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+					className={cn("size-7 flex-shrink-0 rounded-none", state.isOrderedList && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 					variant="ghost"
 					size="icon"
 					title="Ordered List"
+					aria-label="Ordered List"
 				>
 					<ListOrdered />
 				</Button>
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().toggleBlockquote().run()}
-					className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("blockquote") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+					className={cn("size-7 flex-shrink-0 rounded-none", state.isBlockquote && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 					variant="ghost"
 					size="icon"
 					title="Blockquote"
+					aria-label="Blockquote"
 				>
 					<Quote />
 				</Button>
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().setHorizontalRule().run()}
 					title="Horizontal Rule"
-					className="size-7 rounded-none flex-shrink-0"
+					aria-label="Horizontal Rule"
+					className="size-7 flex-shrink-0 rounded-none"
 					variant="ghost"
 					size="icon"
 				>
@@ -200,58 +359,48 @@ function EditorHeader({ open }: { open: boolean }) {
 				</Button>
 			</div>
 			<Button
+				type="button"
 				onClick={() => editor.chain().focus().toggleCode().run()}
-				disabled={
-					!editor.can()
-						.chain()
-						.focus()
-						.toggleCode()
-						.run()
-				}
-				className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("code") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+				disabled={!state.canCode}
+				className={cn("size-7 flex-shrink-0 rounded-none", state.isCode && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 				variant="ghost"
 				size="icon"
-				title="Code"
+				title="Inline Code"
+				aria-label="Inline Code"
 			>
 				<Code />
 			</Button>
 			<Button
+				type="button"
 				onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-				className={cn("size-7 flex-shrink-0 rounded-none", editor.isActive("codeBlock") && "bg-primary border-0 hover:bg-primary/90 text-primary-foreground hover:text-primary-foreground")}
+				className={cn("size-7 flex-shrink-0 rounded-none", state.isCodeBlock && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 				variant="ghost"
 				size="icon"
 				title="Code Block"
+				aria-label="Code Block"
 			>
 				<CodeSquare />
 			</Button>
-			<div className="flex items-center border-l gap-x-2">
+			<div className="flex items-center gap-x-1 border-l">
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().undo().run()}
-					disabled={
-						!editor.can()
-							.chain()
-							.focus()
-							.undo()
-							.run()
-					}
-					className="size-7 rounded-none flex-shrink-0"
+					disabled={!state.canUndo}
+					className="size-7 flex-shrink-0 rounded-none"
 					title="Undo"
+					aria-label="Undo"
 					size="icon"
 					variant="ghost"
 				>
 					<Undo />
 				</Button>
 				<Button
+					type="button"
 					onClick={() => editor.chain().focus().redo().run()}
-					disabled={
-						!editor.can()
-							.chain()
-							.focus()
-							.redo()
-							.run()
-					}
-					className="size-7 rounded-none flex-shrink-0"
+					disabled={!state.canRedo}
+					className="size-7 flex-shrink-0 rounded-none"
 					title="Redo"
+					aria-label="Redo"
 					size="icon"
 					variant="ghost"
 				>
@@ -262,21 +411,19 @@ function EditorHeader({ open }: { open: boolean }) {
 	);
 }
 
-function EditorFooter() {
-	const { editor } = useCurrentEditor();
-	if (!editor)
-		return null;
+function EditorFooter({ editor }: { editor: TipTapEditor }) {
+	const counts = useEditorState({
+		editor,
+		selector: ({ editor: current }) => ({
+			characters: current.storage.characterCount.characters(),
+			words: current.storage.characterCount.words(),
+		}),
+	});
 
 	return (
-		<div className="fixed bottom-0 left-0 text-right bg-accent/20 space-x-2 mr-2 pb-0.5 text-xs text-muted-foreground tracking-wide w-svw pr-2">
-			<span>
-				Char:
-				{editor.storage.characterCount.characters()}
-			</span>
-			<span>
-				Words:
-				{editor.storage.characterCount.words()}
-			</span>
+		<div className="flex flex-shrink-0 items-center justify-end gap-x-3 border-t bg-accent/20 px-3 py-0.5 text-xs tracking-wide text-muted-foreground">
+			<span>Char: {counts.characters}</span>
+			<span>Words: {counts.words}</span>
 		</div>
 	);
 }

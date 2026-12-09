@@ -1,14 +1,23 @@
 import { Check } from "lucide-react";
-import { useTheme } from "next-themes";
 
-import { MenubarContent, MenubarItem, MenubarLabel, MenubarMenu, MenubarRadioGroup, MenubarRadioItem, MenubarSeparator, MenubarTrigger } from "@/components/ui/menubar";
+import {
+	MenubarContent,
+	MenubarItem,
+	MenubarLabel,
+	MenubarMenu,
+	MenubarRadioGroup,
+	MenubarRadioItem,
+	MenubarSeparator,
+	MenubarTrigger,
+} from "@/components/ui/menubar";
 import { cn } from "@/lib/utils";
-import { PRESET_OPTIONS, useSettingStore } from "@/store/setting.store";
+import { PRESET_OPTIONS, type TThemeMode, useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
 
 export default function ThemeToggle() {
-	const { setTheme, theme } = useTheme();
+	const themeMode = useSettingStore(state => state.themeMode);
+	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
 
 	return (
 		<MenubarMenu>
@@ -17,14 +26,17 @@ export default function ThemeToggle() {
 				<MenubarLabel className="text-xs">
 					Mode
 				</MenubarLabel>
-				<MenubarRadioGroup value={theme}>
-					<MenubarRadioItem className="text-xs rounded-sm" value="light" onClick={() => setTheme("light")}>
+				<MenubarRadioGroup
+					value={themeMode}
+					onValueChange={value => void updateThemeMode(value as TThemeMode)}
+				>
+					<MenubarRadioItem className="rounded-sm text-xs" value="light">
 						<span>Light</span>
 					</MenubarRadioItem>
-					<MenubarRadioItem className="text-xs rounded-sm" value="dark" onClick={() => setTheme("dark")}>
+					<MenubarRadioItem className="rounded-sm text-xs" value="dark">
 						<span>Dark</span>
 					</MenubarRadioItem>
-					<MenubarRadioItem className="text-xs rounded-sm" value="system" onClick={() => setTheme("system")}>
+					<MenubarRadioItem className="rounded-sm text-xs" value="system">
 						<span>System</span>
 					</MenubarRadioItem>
 				</MenubarRadioGroup>
@@ -46,11 +58,15 @@ function ThemeColorPreset() {
 			</MenubarLabel>
 			<MenubarRadioGroup value={colorPreset}>
 				{PRESET_OPTIONS.map(([key, value]) => (
-					<MenubarItem key={key} className="text-xs rounded-sm flex items-center gap-x-2" onClick={() => updateColorPreset(key)}>
+					<MenubarItem
+						key={key}
+						className="flex items-center gap-x-2 rounded-sm text-xs"
+						onClick={() => void updateColorPreset(key)}
+					>
 						<span style={{ backgroundColor: value }} className={cn("size-2.5 rounded-full")} />
 						<span className="capitalize">{key}</span>
 						{key === colorPreset && (
-							<div className="flex-1 flex justify-end">
+							<div className="flex flex-1 justify-end">
 								<Check className="size-3.5" />
 							</div>
 						)}
