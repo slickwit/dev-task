@@ -2,7 +2,7 @@
 
 # DevTask~
 
-![Version](https://img.shields.io/badge/version-1.3.0-blue)
+![Version](https://img.shields.io/badge/version-1.4.0-blue)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 
@@ -28,14 +28,14 @@ With **DevTask~**, you get:
 
 ## Download
 
-Latest version: **`v1.3.0`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
+Latest version: **`v1.4.0`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
 
 | Platform | Architecture | Installer | Download |
 | --- | --- | --- | --- |
-| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.3.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_x64-setup.exe) |
-| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.3.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_x64_en-US.msi) |
-| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.3.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_aarch64.dmg) |
-| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.3.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_x64.dmg) |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.4.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.4.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.4.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.4.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_x64.dmg) |
 
 ## Roadmap & Features
 
@@ -46,7 +46,7 @@ Latest version: **`v1.3.0`** — see all builds and release notes on the [GitHub
 - [x] **Resizable Sidebar, Pinning & Auto-Titling:** Drag-to-resize sidebar with max-width clamping, pinned favorite notes section, and auto-titled untitled notes.
 - [x] **Quick Search & Command Palette:** `Ctrl+K` / `Cmd+K` full-text search across notes and quick actions.
 - [x] **Code Block Copy, JSON Formatting & In-Note Checklists/Links:** Copy button, JSON prettifier, 24 languages, nested checklists, and clickable links.
-- [x] **Export/Import:** Export and import notes as Markdown or JSON workspace backups.
+- [x] **Export/Import:** Export single notes, full workspace backups, or selectively export chosen notes & todos as Markdown (`.md`) or JSON (`.json`).
 - [x] **System Tray & Global Hotkey:** Close to system tray with quick tray menu and summon/hide anytime with `Ctrl+Shift+Space`.
 - [x] **Encrypted / Locked Notes:** Protect sensitive notes locally with Rust AES-256-GCM + Argon2id encryption (`Ctrl+Shift+L`).
 
@@ -87,8 +87,8 @@ pnpm build
 Installers for Windows and macOS are built automatically via GitHub Actions ([.github/workflows/release.yml](./.github/workflows/release.yml)) whenever a version tag is pushed:
 
 ```bash
-git tag v1.3.0
-git push origin v1.3.0
+git tag v1.4.0
+git push origin v1.4.0
 ```
 
 This creates a draft GitHub Release with all `.exe`, `.msi`, and `.dmg` installers attached for review before publishing.

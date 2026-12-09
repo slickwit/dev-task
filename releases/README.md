@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.4.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.4.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.4.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.4.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.4.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.4.0/dev-task_1.4.0_x64.dmg) |
+
+### Highlights
+
+- **Selective Export / Backup (`.md` & `.json`):** Added a new **Export Selected Notes & Todos** dialog (`Ctrl+Shift+B`, File menu, or `Ctrl+K`) where you can choose `.json` (re-importable backup preserving pinned & encrypted notes) or `.md` (combined Markdown document with headings and todo checklists), filter notes, select All / Pinned / None, and cherry-pick individual todos.
+
 ## v1.3.0
 
 ### Downloads

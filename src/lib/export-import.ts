@@ -202,6 +202,209 @@ export function markdownToHtml(markdown: string): string {
 	return htmlParts.join("");
 }
 
+function serializeInlineNodes(node: Node): string {
+	if (node.nodeType === Node.TEXT_NODE) {
+		return node.textContent ?? "";
+	}
+	if (node.nodeType !== Node.ELEMENT_NODE) {
+		return "";
+	}
+	const el = node as HTMLElement;
+	const tag = el.tagName.toLowerCase();
+	if (tag === "br") {
+		return "\n";
+	}
+	const inner = Array.from(el.childNodes).map(serializeInlineNodes).join("");
+	switch (tag) {
+		case "strong":
+		case "b":
+			return inner
+				? `**${inner}**`
+				: "";
+		case "em":
+		case "i":
+			return inner
+				? `*${inner}*`
+				: "";
+		case "s":
+		case "del":
+		case "strike":
+			return inner
+				? `~~${inner}~~`
+				: "";
+		case "code":
+			return inner
+				? `\`${inner}\``
+				: "";
+		case "a": {
+			const href = el.getAttribute("href");
+			return href
+				? `[${inner || href}](${href})`
+				: inner;
+		}
+		default:
+			return inner;
+	}
+}
+
+function serializeBlockNodes(nodes: NodeListOf<ChildNode> | ChildNode[], listDepth = 0): string {
+	const blocks: string[] = [];
+	const indent = "  ".repeat(listDepth);
+
+	for (const node of Array.from(nodes)) {
+		if (node.nodeType === Node.TEXT_NODE) {
+			const text = (node.textContent ?? "").trim();
+			if (text) {
+				blocks.push(text);
+			}
+			continue;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE) {
+			continue;
+		}
+
+		const el = node as HTMLElement;
+		const tag = el.tagName.toLowerCase();
+
+		if (/^h[1-6]$/.test(tag)) {
+			const level = Number(tag[1]);
+			const text = Array.from(el.childNodes).map(serializeInlineNodes).join("").trim();
+			if (text) {
+				blocks.push(`${"#".repeat(level)} ${text}`);
+			}
+			continue;
+		}
+
+		if (tag === "p") {
+			const text = Array.from(el.childNodes).map(serializeInlineNodes).join("").trim();
+			if (text) {
+				blocks.push(text);
+			}
+			continue;
+		}
+
+		if (tag === "hr") {
+			blocks.push("---");
+			continue;
+		}
+
+		if (tag === "pre") {
+			const codeEl = el.querySelector("code");
+			const className = codeEl?.getAttribute("class") ?? "";
+			const langMatch = className.match(/language-([\w+-]+)/i);
+			const lang = langMatch?.[1] ?? "";
+			const codeText = (codeEl?.textContent ?? el.textContent ?? "").replace(/\n$/, "");
+			blocks.push(`\`\`\`${lang}\n${codeText}\n\`\`\``);
+			continue;
+		}
+
+		if (tag === "blockquote") {
+			const inner = serializeBlockNodes(el.childNodes, listDepth);
+			if (inner) {
+				blocks.push(inner.split("\n").map(line => `> ${line}`).join("\n"));
+			}
+			continue;
+		}
+
+		if (tag === "ul" || tag === "ol") {
+			const isTaskList = el.getAttribute("data-type") === "taskList";
+			const items: string[] = [];
+			let index = 1;
+			for (const child of Array.from(el.children)) {
+				if (child.tagName.toLowerCase() !== "li") {
+					continue;
+				}
+				const li = child as HTMLElement;
+				const checked = li.getAttribute("data-checked") === "true";
+				const prefix = isTaskList || li.getAttribute("data-type") === "taskItem"
+					? `${indent}- [${checked ? "x" : " "}] `
+					: tag === "ol"
+						? `${indent}${index}. `
+						: `${indent}- `;
+				index += 1;
+
+				const nestedLists: ChildNode[] = [];
+				const inlineChildren: ChildNode[] = [];
+				for (const liChild of Array.from(li.childNodes)) {
+					if (liChild.nodeType === Node.ELEMENT_NODE) {
+						const childTag = (liChild as HTMLElement).tagName.toLowerCase();
+						if (childTag === "ul" || childTag === "ol") {
+							nestedLists.push(liChild);
+							continue;
+						}
+						if (childTag === "label") {
+							continue;
+						}
+					}
+					inlineChildren.push(liChild);
+				}
+
+				const lineText = inlineChildren.map(serializeInlineNodes).join("").trim();
+				const nestedText = nestedLists.length > 0
+					? serializeBlockNodes(nestedLists, listDepth + 1)
+					: "";
+				items.push(nestedText
+					? `${prefix}${lineText}\n${nestedText}`
+					: `${prefix}${lineText}`);
+			}
+			if (items.length > 0) {
+				blocks.push(items.join("\n"));
+			}
+			continue;
+		}
+
+		const fallback = serializeBlockNodes(el.childNodes, listDepth);
+		if (fallback) {
+			blocks.push(fallback);
+		}
+	}
+
+	return blocks.join("\n\n");
+}
+
+/**
+ * Converts TipTap HTML content to clean Markdown without requiring the note to be active.
+ */
+export function htmlToMarkdown(html: string): string {
+	if (!html.trim()) {
+		return "";
+	}
+	if (typeof DOMParser === "undefined") {
+		return extractPlainTextFromHtml(html);
+	}
+	const doc = new DOMParser().parseFromString(html, "text/html");
+	return serializeBlockNodes(doc.body.childNodes).trim();
+}
+
+/**
+ * Builds a single Markdown export from selected notes and/or todos.
+ */
+export function serializeSelectedMarkdown(files: TFile[], todos: TTodoItem[]): string {
+	const sections: string[] = [];
+
+	if (files.length === 1 && todos.length === 0) {
+		return htmlToMarkdown(files[0].content);
+	}
+
+	for (const file of files) {
+		const title = getFileDisplayName(file, MAX_FILE_NAME_LENGTH);
+		const body = htmlToMarkdown(file.content);
+		sections.push(body
+			? `# ${title}\n\n${body}`
+			: `# ${title}`);
+	}
+
+	const validTodos = todos.filter(item => item.todo.trim().length > 0);
+	if (validTodos.length > 0) {
+		const checklist = validTodos
+			.map(item => `- [${item.completed ? "x" : " "}] ${item.todo.trim()}`)
+			.join("\n");
+		sections.push(`# Todo List\n\n${checklist}`);
+	}
+
+	return sections.join("\n\n---\n\n");
+}
+
 export function serializeWorkspaceBackup(files: TFile[], todos: TTodoItem[]): string {
 	const payload: TWorkspaceBackup = {
 		app: "dev-task",
@@ -364,14 +567,30 @@ export async function exportWorkspaceBackup(): Promise<ExportImportFeedback> {
 	await useFileStore.getState().flushPendingSave();
 	const files = useFileStore.getState().files;
 	const todos = useTodoStore.getState().todos;
-	const json = serializeWorkspaceBackup(files, todos);
+	return exportSelectedAsJson(files, todos);
+}
+
+export async function exportSelectedAsJson(
+	selectedFiles: TFile[],
+	selectedTodos: TTodoItem[],
+): Promise<ExportImportFeedback> {
+	if (selectedFiles.length === 0 && selectedTodos.length === 0) {
+		return { ok: false, message: "Select at least one note or todo to export." };
+	}
+
+	await useFileStore.getState().flushPendingSave();
+	const latestById = new Map(useFileStore.getState().files.map(f => [f.id, f]));
+	const freshFiles = selectedFiles
+		.map(f => latestById.get(f.id) ?? f);
+
+	const json = serializeWorkspaceBackup(freshFiles, selectedTodos);
 	const dateStamp = new Date().toISOString().slice(0, 10);
 	const defaultName = `dev-task-backup-${dateStamp}.json`;
 
 	try {
 		if (isTauri()) {
 			const targetPath = await saveDialog({
-				title: "Export DevTask~ Workspace Backup",
+				title: "Export Selected DevTask~ Backup (.json)",
 				defaultPath: defaultName,
 				filters: [
 					{
@@ -384,15 +603,77 @@ export async function exportWorkspaceBackup(): Promise<ExportImportFeedback> {
 				return { ok: false, message: "", cancelled: true };
 			}
 			await writeTextFile(targetPath, json);
-			return { ok: true, message: `Exported backup (${files.length} notes, ${todos.length} todos)` };
+			return {
+				ok: true,
+				message: `Exported backup (${freshFiles.length} note${freshFiles.length === 1
+					? ""
+					: "s"}, ${selectedTodos.length} todo${selectedTodos.length === 1
+					? ""
+					: "s"})`,
+			};
 		}
 
 		downloadInBrowser(defaultName, json, "application/json;charset=utf-8");
 		return { ok: true, message: `Exported ${defaultName}` };
 	}
 	catch (error) {
-		console.error("Failed to export backup:", error);
+		console.error("Failed to export selected backup:", error);
 		return { ok: false, message: "Failed to export backup." };
+	}
+}
+
+export async function exportSelectedAsMarkdown(
+	selectedFiles: TFile[],
+	selectedTodos: TTodoItem[],
+): Promise<ExportImportFeedback> {
+	const unlockedIds = new Set(useFileStore.getState().unlockedFileIds);
+	const exportableFiles = selectedFiles.filter(f => !f.encrypted || unlockedIds.has(f.id));
+	const validTodos = selectedTodos.filter(t => t.todo.trim().length > 0);
+
+	if (exportableFiles.length === 0 && validTodos.length === 0) {
+		return { ok: false, message: "Select at least one unlocked note or todo to export." };
+	}
+
+	const markdown = serializeSelectedMarkdown(exportableFiles, validTodos);
+	const dateStamp = new Date().toISOString().slice(0, 10);
+	const defaultName = exportableFiles.length === 1 && validTodos.length === 0
+		? `${sanitizeFilename(getFileDisplayName(exportableFiles[0]))}.md`
+		: `dev-task-export-${dateStamp}.md`;
+
+	try {
+		if (isTauri()) {
+			const targetPath = await saveDialog({
+				title: "Export Selected as Markdown (.md)",
+				defaultPath: defaultName,
+				filters: [
+					{
+						name: "Markdown",
+						extensions: ["md"],
+					},
+				],
+			});
+			if (!targetPath) {
+				return { ok: false, message: "", cancelled: true };
+			}
+			await writeTextFile(targetPath, markdown);
+			return {
+				ok: true,
+				message: `Exported Markdown (${exportableFiles.length} note${exportableFiles.length === 1
+					? ""
+					: "s"}${validTodos.length > 0
+					? `, ${validTodos.length} todo${validTodos.length === 1
+						? ""
+						: "s"}`
+					: ""})`,
+			};
+		}
+
+		downloadInBrowser(defaultName, markdown, "text/markdown;charset=utf-8");
+		return { ok: true, message: `Exported ${defaultName}` };
+	}
+	catch (error) {
+		console.error("Failed to export selected markdown:", error);
+		return { ok: false, message: "Failed to export Markdown." };
 	}
 }
 

@@ -43,6 +43,7 @@ const SHORTCUT_GROUPS = [
 			["Save / Save All", "Mod+S"],
 			["Import Note (.md / .txt)", "Mod+O"],
 			["Export Note (.md)", "Mod+Shift+E"],
+			["Export Selected (.md / .json)", "Mod+Shift+B"],
 			["Import / Export Backup", "Mod+Alt+O"],
 		],
 	},

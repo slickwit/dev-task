@@ -34,7 +34,7 @@ import WindowsControls from "./windows-controls";
 // ----------------------------------------------------------------------
 
 export default function Menu() {
-	const { openQuickAddTodo, openCommandPalette, openEncryptDialog, notify } = useFileContext();
+	const { openQuickAddTodo, openCommandPalette, openEncryptDialog, openSelectiveExport, notify } = useFileContext();
 	const aboutDialog = useBoolean(false);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
@@ -255,11 +255,18 @@ export default function Menu() {
 							</MenubarItem>
 							<MenubarItem
 								className="text-xs"
+								onClick={openSelectiveExport}
+							>
+								Export Selected (.md / .json)…
+								<MenubarShortcut>{formatShortcut("Mod+Shift+B")}</MenubarShortcut>
+							</MenubarItem>
+							<MenubarItem
+								className="text-xs"
 								onClick={async () => {
 									notify(await exportWorkspaceBackup());
 								}}
 							>
-								Export Backup (.json)…
+								Export All Backup (.json)…
 								<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
 							</MenubarItem>
 						</MenubarContent>

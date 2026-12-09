@@ -8,6 +8,7 @@ import CloseUnsavedTabDialog from "@/components/dialogs/close-unsaved-tab-dialog
 import CommandPalette from "@/components/dialogs/command-palette";
 import EncryptNoteDialog from "@/components/dialogs/encrypt-note-dialog";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
+import SelectiveExportDialog from "@/components/dialogs/selective-export-dialog";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
 import {
@@ -28,6 +29,7 @@ interface IFileContext {
 	openQuickAddTodo: () => void;
 	openCommandPalette: () => void;
 	openEncryptDialog: (id?: string) => void;
+	openSelectiveExport: () => void;
 	requestCloseTab: (id?: string) => void;
 	notify: (feedback: ExportImportFeedback) => void;
 }
@@ -57,6 +59,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const showMenu = useBoolean(false);
 	const quickAddTodoDialog = useBoolean(false);
 	const commandPaletteDialog = useBoolean(false);
+	const selectiveExportDialog = useBoolean(false);
 	const [pendingCloseFile, setPendingCloseFile] = React.useState<TFile | null>(null);
 	const [pendingEncryptFile, setPendingEncryptFile] = React.useState<TFile | null>(null);
 	const [toast, setToast] = React.useState<{ ok: boolean; message: string } | null>(null);
@@ -270,6 +273,10 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 					e.preventDefault();
 					openEncryptDialog();
 					break;
+				case "b":
+					e.preventDefault();
+					selectiveExportDialog.onTrue();
+					break;
 				default:
 					break;
 			}
@@ -282,6 +289,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openQuickAddTodo: quickAddTodoDialog.onTrue,
 		openCommandPalette: commandPaletteDialog.onTrue,
 		openEncryptDialog,
+		openSelectiveExport: selectiveExportDialog.onTrue,
 		requestCloseTab,
 		notify,
 	}), [
@@ -290,6 +298,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		quickAddTodoDialog.onTrue,
 		commandPaletteDialog.onTrue,
 		openEncryptDialog,
+		selectiveExportDialog.onTrue,
 		requestCloseTab,
 		notify,
 	]);
@@ -308,6 +317,12 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onOpenQuickAddTodo={quickAddTodoDialog.onTrue}
 				onToggleToolbar={showMenu.onToggle}
 				onOpenEncryptDialog={openEncryptDialog}
+				onOpenSelectiveExport={selectiveExportDialog.onTrue}
+				onNotify={notify}
+			/>
+			<SelectiveExportDialog
+				open={selectiveExportDialog.value}
+				onClose={selectiveExportDialog.onFalse}
 				onNotify={notify}
 			/>
 			<EncryptNoteDialog

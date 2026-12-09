@@ -4,9 +4,11 @@ import type { TFile } from "@/store/file.store";
 
 import {
 	extractNoteNameFromPath,
+	htmlToMarkdown,
 	markdownToHtml,
 	parseWorkspaceBackup,
 	sanitizeFilename,
+	serializeSelectedMarkdown,
 	serializeWorkspaceBackup,
 } from "@/lib/export-import";
 import { useFileStore } from "@/store/file.store";
@@ -71,6 +73,50 @@ describe("export/import helpers", () => {
 
 		expect(parseWorkspaceBackup("{not json").ok).toBe(false);
 		expect(parseWorkspaceBackup(JSON.stringify({ app: "other" })).ok).toBe(false);
+	});
+
+	it("converts TipTap HTML back into Markdown and combines selected notes and todos", () => {
+		const html = [
+			"<h2>Deploy Steps</h2>",
+			"<p>Run <strong>pnpm build</strong> with <code>tsc</code>.</p>",
+			"<pre><code class=\"language-bash\">pnpm test</code></pre>",
+			"<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>Shipped</p></li></ul>",
+		].join("");
+
+		const md = htmlToMarkdown(html);
+		expect(md).toContain("## Deploy Steps");
+		expect(md).toContain("**pnpm build**");
+		expect(md).toContain("`tsc`");
+		expect(md).toContain("```bash\npnpm test\n```");
+		expect(md).toContain("- [x] Shipped");
+
+		const combined = serializeSelectedMarkdown(
+			[
+				{
+					id: "1",
+					fileName: "Guide",
+					content: "<p>Hello</p>",
+					saved: true,
+					createdAt: 1,
+					updatedAt: null,
+				},
+				{
+					id: "2",
+					fileName: "Notes",
+					content: "<p>World</p>",
+					saved: true,
+					createdAt: 2,
+					updatedAt: null,
+				},
+			],
+			[
+				{ todo: "Tag release", completed: false },
+			],
+		);
+		expect(combined).toContain("# Guide\n\nHello");
+		expect(combined).toContain("---");
+		expect(combined).toContain("# Notes\n\nWorld");
+		expect(combined).toContain("# Todo List\n\n- [ ] Tag release");
 	});
 });
 

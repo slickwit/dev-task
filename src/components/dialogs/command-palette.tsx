@@ -50,6 +50,7 @@ interface CommandPaletteProps {
 	onOpenQuickAddTodo: () => void;
 	onToggleToolbar: () => void;
 	onOpenEncryptDialog: (id?: string) => void;
+	onOpenSelectiveExport: () => void;
 	onNotify: (feedback: ExportImportFeedback) => void;
 }
 
@@ -70,6 +71,7 @@ export default function CommandPalette({
 	onOpenQuickAddTodo,
 	onToggleToolbar,
 	onOpenEncryptDialog,
+	onOpenSelectiveExport,
 	onNotify,
 }: CommandPaletteProps) {
 	const [query, setQuery] = useState("");
@@ -225,6 +227,15 @@ export default function CommandPalette({
 				},
 			},
 			{
+				id: "cmd:selective-export",
+				kind: "command",
+				title: "Export Selected Notes & Todos (.md / .json)",
+				subtitle: "Choose specific notes and todos to export as Markdown or JSON",
+				shortcut: formatShortcut("Mod+Shift+B"),
+				icon: <FolderOutput className="size-4 text-primary" />,
+				onSelect: () => onOpenSelectiveExport(),
+			},
+			{
 				id: "cmd:export-backup",
 				kind: "command",
 				title: "Export Workspace Backup (.json)",
@@ -338,6 +349,7 @@ export default function CommandPalette({
 		onOpenQuickAddTodo,
 		onToggleToolbar,
 		onOpenEncryptDialog,
+		onOpenSelectiveExport,
 		onNotify,
 		themeMode,
 		updateThemeMode,
