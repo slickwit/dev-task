@@ -1,5 +1,3 @@
-"use client";
-
 import * as MenubarPrimitive from "@radix-ui/react-menubar";
 import { Check, ChevronRight, Circle } from "lucide-react";
 import * as React from "react";
@@ -180,7 +178,7 @@ MenubarSeparator.displayName = MenubarPrimitive.Separator.displayName;
 function MenubarShortcut({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
 	return <span className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)} {...props} />;
 }
-MenubarShortcut.displayname = "MenubarShortcut";
+MenubarShortcut.displayName = "MenubarShortcut";
 
 export {
 	Menubar,

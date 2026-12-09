@@ -35,7 +35,9 @@ export default function QuickAddTodo({ open = false, onClose }: QuickAddTodoProp
 	const addMultipleTodo = useTodoStore(state => state.addMultiple);
 	const methods = useForm<z.infer<typeof todoSchema>>({
 		defaultValues: {
-			todos: [{ todo: "", completed: false }],
+			todos: [
+				{ todo: "", completed: false },
+			],
 		},
 		resolver: zodResolver(todoSchema),
 	});
@@ -43,13 +45,21 @@ export default function QuickAddTodo({ open = false, onClose }: QuickAddTodoProp
 
 	useEffect(() => {
 		if (!open) {
-			methods.reset({ todos: [{ todo: "", completed: false }] });
+			methods.reset({
+				todos: [
+					{ todo: "", completed: false },
+				],
+			});
 		}
 	}, [open, methods]);
 
 	const onSubmit = async (data: z.infer<typeof todoSchema>) => {
 		await addMultipleTodo(data.todos);
-		methods.reset({ todos: [{ todo: "", completed: false }] });
+		methods.reset({
+			todos: [
+				{ todo: "", completed: false },
+			],
+		});
 		onClose();
 	};
 
@@ -135,10 +145,12 @@ export default function QuickAddTodo({ open = false, onClose }: QuickAddTodoProp
 									type="button"
 									className="w-full"
 									onClick={() => {
-										replace([{
-											todo: "",
-											completed: false,
-										}]);
+										replace([
+											{
+												todo: "",
+												completed: false,
+											},
+										]);
 									}}
 									disabled={fields.length <= 1}
 								>

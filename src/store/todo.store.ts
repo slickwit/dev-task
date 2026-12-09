@@ -102,13 +102,19 @@ export function buildTodoDocument(todos: TTodoItem[]): JSONContent {
 		? todos.map(item => ({
 				type: "taskItem",
 				attrs: { checked: item.completed },
-				content: item.todo ? [{ type: "text", text: item.todo }] : [],
+				content: item.todo
+					? [
+							{ type: "text", text: item.todo },
+						]
+					: [],
 			}))
-		: [{
-				type: "taskItem",
-				attrs: { checked: false },
-				content: [],
-			}];
+		: [
+				{
+					type: "taskItem",
+					attrs: { checked: false },
+					content: [],
+				},
+			];
 
 	return {
 		type: "doc",
@@ -140,7 +146,9 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 		const newTodos: TTodoItem[] = Array.isArray(taskList?.content)
 			? taskList.content.map(item => ({
 					todo: extractTextFromNode(item),
-					completed: Boolean(item.attrs?.checked),
+					completed: "attrs" in item
+						? Boolean(item.attrs?.checked)
+						: false,
 				}))
 			: [];
 
@@ -149,14 +157,20 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 	},
 
 	quickAdd: async (todo, completed) => {
-		const newTodos = [...get().todos, { completed, todo }];
+		const newTodos = [
+			...get().todos,
+			{ completed, todo },
+		];
 		set({ todos: newTodos });
 		debounceSaveTodos.cancel();
 		await saveTodosStorage(newTodos);
 	},
 
 	addMultiple: async (todos) => {
-		const newTodos = [...get().todos, ...todos];
+		const newTodos = [
+			...get().todos,
+			...todos,
+		];
 		set({ todos: newTodos });
 		debounceSaveTodos.cancel();
 		await saveTodosStorage(newTodos);
@@ -171,7 +185,9 @@ async function hydrateTodoStore() {
 	try {
 		if (!isTauri()) {
 			useTodoStore.setState({
-				todos: [{ todo: "First Item", completed: false }],
+				todos: [
+					{ todo: "First Item", completed: false },
+				],
 			});
 			return;
 		}
@@ -187,10 +203,12 @@ async function hydrateTodoStore() {
 			}
 		}
 		else {
-			const defaultVal: TTodoItem[] = [{
-				todo: "First Item",
-				completed: false,
-			}];
+			const defaultVal: TTodoItem[] = [
+				{
+					todo: "First Item",
+					completed: false,
+				},
+			];
 			useTodoStore.setState({ todos: defaultVal });
 			await saveTodosStorage(defaultVal);
 		}

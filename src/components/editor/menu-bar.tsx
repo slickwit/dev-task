@@ -16,7 +16,12 @@ export default function EditorMenuBar() {
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const closeTab = useFileStore(state => state.closeTab);
 	const openedTab = useMemo(
-		() => selectOpenedTabs({ files, openedTabIds, activeTabId: null, _hasHydrated: true }),
+		() => selectOpenedTabs({
+			files,
+			openedTabIds,
+			activeTabId: null,
+			_hasHydrated: true,
+		}),
 		[files, openedTabIds],
 	);
 
@@ -68,7 +73,9 @@ export default function EditorMenuBar() {
 					title="Editor Formatting Toolbar"
 					aria-label="Toggle editor formatting toolbar"
 				>
-					{editorDetailOpen ? <ChevronUp /> : <ChevronDown />}
+					{editorDetailOpen
+						? <ChevronUp />
+						: <ChevronDown />}
 				</Button>
 			</div>
 		</div>

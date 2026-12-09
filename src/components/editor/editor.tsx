@@ -61,7 +61,9 @@ export default function Editor() {
 	const setEditor = useEditorStore(state => state.setEditor);
 	const { editorDetailOpen } = useFileContext();
 
-	const activeTab = activeTabId ? files.find(f => f.id === activeTabId) ?? null : null;
+	const activeTab = activeTabId
+		? files.find(f => f.id === activeTabId) ?? null
+		: null;
 
 	const stateCacheRef = useRef<Map<string, CachedTabState>>(new Map());
 	const activeIdRef = useRef<string | null>(null);
@@ -261,7 +263,9 @@ function EditorHeader({ editor, open }: { editor: TipTapEditor; open: boolean })
 							editor.chain().focus().setParagraph().run();
 						}
 						else {
-							editor.chain().focus().setHeading({ level: Number(value) as 1 | 2 | 3 }).run();
+							editor.chain().focus().setHeading({
+								level: Number(value) as 1 | 2 | 3,
+							}).run();
 						}
 					}}
 				>

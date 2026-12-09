@@ -20,7 +20,16 @@ export const THEME_MODES = ["light", "dark", "system"] as const;
 
 const tauriSettingStore = new LazyStore(".settings.dat", { autoSave: 600 });
 
-export const themePresetSchema = z.enum(["default", "orange", "coffee", "rose", "zinc", "midnight", "purple", "green"]);
+export const themePresetSchema = z.enum([
+	"default",
+	"orange",
+	"coffee",
+	"rose",
+	"zinc",
+	"midnight",
+	"purple",
+	"green",
+]);
 export const themeModeSchema = z.enum(THEME_MODES);
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
@@ -89,7 +98,9 @@ export const useSettingStore = create<ISettingState & ISettingAction>()(set => (
 async function hydrateSettingStore() {
 	try {
 		if (!isTauri()) {
-			const storedLocalMode = typeof localStorage !== "undefined" ? localStorage.getItem("theme") : null;
+			const storedLocalMode = typeof localStorage !== "undefined"
+				? localStorage.getItem("theme")
+				: null;
 			const parsedLocalMode = themeModeSchema.safeParse(storedLocalMode);
 			const mode = parsedLocalMode.success ? parsedLocalMode.data : "system";
 			applyThemeModeToDom(mode);

@@ -32,7 +32,9 @@ export default function CodeBlockComponent({
 				))}
 			</select>
 			<pre>
-				<NodeViewContent as="code" />
+				<code className="block">
+					<NodeViewContent />
+				</code>
 			</pre>
 		</NodeViewWrapper>
 	);

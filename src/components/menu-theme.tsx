@@ -1,5 +1,7 @@
 import { Check } from "lucide-react";
 
+import type { TThemeMode } from "@/store/setting.store";
+
 import {
 	MenubarContent,
 	MenubarItem,
@@ -11,7 +13,7 @@ import {
 	MenubarTrigger,
 } from "@/components/ui/menubar";
 import { cn } from "@/lib/utils";
-import { PRESET_OPTIONS, type TThemeMode, useSettingStore } from "@/store/setting.store";
+import { PRESET_OPTIONS, useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
 

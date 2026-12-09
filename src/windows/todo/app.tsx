@@ -28,7 +28,13 @@ export default function App() {
 	const externalRevision = useTodoStore(state => state.externalRevision);
 
 	const editor = useEditor({
-		extensions: [CustomDocument, Paragraph, Text, TaskList, CustomTaskItem],
+		extensions: [
+			CustomDocument,
+			Paragraph,
+			Text,
+			TaskList,
+			CustomTaskItem,
+		],
 		content: buildTodoDocument(todos),
 		editorProps: {
 			attributes: {
@@ -46,7 +52,7 @@ export default function App() {
 		if (!editor || externalRevision === 0) {
 			return;
 		}
-		editor.commands.setContent(buildTodoDocument(todos), false);
+		editor.commands.setContent(buildTodoDocument(todos), { emitUpdate: false });
 	}, [editor, externalRevision]);
 
 	return (

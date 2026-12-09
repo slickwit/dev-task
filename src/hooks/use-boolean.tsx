@@ -1,11 +1,15 @@
-"use client";
 import { useCallback, useState } from "react";
 
 // ----------------------------------------------------------------------
-type TParams = boolean | string | number | null | undefined | ((...args: any) => boolean);
 
-export function useBoolean(defaultValue: TParams = false) {
-	const [value, setValue] = useState(!!defaultValue);
+type BooleanInit = boolean | (() => boolean);
+
+export function useBoolean(defaultValue: BooleanInit = false) {
+	const [value, setValue] = useState<boolean>(() =>
+		typeof defaultValue === "function"
+			? defaultValue()
+			: Boolean(defaultValue),
+	);
 
 	const onTrue = useCallback(() => {
 		setValue(true);

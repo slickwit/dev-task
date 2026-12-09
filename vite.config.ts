@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
@@ -7,20 +8,41 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vitejs.dev/config/
 export default defineConfig(async () => ({
-	plugins: [react()],
+	plugins: [
+		tailwindcss(),
+		react(),
+	],
 
 	build: {
 		rollupOptions: {
 			input: {
-				main: path.resolve(__dirname, "index.html"),
-				todo: path.resolve(__dirname, "todo/index.html"),
+				main: path.resolve(import.meta.dirname, "index.html"),
+				todo: path.resolve(import.meta.dirname, "todo/index.html"),
+			},
+			output: {
+				manualChunks(id: string) {
+					if (id.includes("node_modules")) {
+						if (id.includes("highlight.js") || id.includes("lowlight")) {
+							return "vendor-highlight";
+						}
+						if (id.includes("prosemirror")) {
+							return "vendor-prosemirror";
+						}
+						if (id.includes("@tiptap") || id.includes("tiptap-markdown")) {
+							return "vendor-tiptap";
+						}
+						if (id.includes("@radix-ui") || id.includes("lucide-react")) {
+							return "vendor-ui";
+						}
+					}
+				},
 			},
 		},
 	},
 
 	resolve: {
 		alias: {
-			"@": path.resolve(__dirname, "src"),
+			"@": path.resolve(import.meta.dirname, "src"),
 		},
 	},
 

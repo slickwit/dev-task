@@ -256,7 +256,14 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 
 		const now = Date.now();
 		const updatedFiles = files.map(f =>
-			f.id === id ? { ...f, content, saved: false, updatedAt: now } : f,
+			f.id === id
+				? {
+						...f,
+						content,
+						saved: false,
+						updatedAt: now,
+					}
+				: f,
 		);
 
 		set({ files: updatedFiles });
@@ -319,7 +326,9 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 
 		const now = Date.now();
 		const updatedFiles = files.map(f =>
-			f.id === id ? { ...f, fileName: trimmedName, updatedAt: now } : f,
+			f.id === id
+				? { ...f, fileName: trimmedName, updatedAt: now }
+				: f,
 		);
 
 		set({ files: updatedFiles });
@@ -345,7 +354,13 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 
 		debounceSave.cancel();
 		const updatedFiles = files.map(f =>
-			f.id === targetId ? { ...f, saved: true, updatedAt: Date.now() } : f,
+			f.id === targetId
+				? {
+						...f,
+						saved: true,
+						updatedAt: Date.now(),
+					}
+				: f,
 		);
 
 		set({ files: updatedFiles });
@@ -359,7 +374,13 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 	saveAll: async () => {
 		const { files, openedTabIds, activeTabId } = get();
 		debounceSave.cancel();
-		const updatedFiles = files.map(f => (f.saved ? f : { ...f, saved: true, updatedAt: Date.now() }));
+		const updatedFiles = files.map(f => (f.saved
+			? f
+			: {
+					...f,
+					saved: true,
+					updatedAt: Date.now(),
+				}));
 
 		set({ files: updatedFiles });
 		await saveFileStorage({
