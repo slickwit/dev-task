@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 
+import { ErrorBoundary } from "@/components/error-boundary";
 import LayoutProvider from "@/components/providers/layout-provider";
 
 import "../../globals.css";
@@ -12,9 +13,11 @@ import App from "./app";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 	<React.StrictMode>
-		<ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-			<TodoProvider />
-		</ThemeProvider>
+		<ErrorBoundary>
+			<ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+				<TodoProvider />
+			</ThemeProvider>
+		</ErrorBoundary>
 	</React.StrictMode>,
 );
 

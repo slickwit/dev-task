@@ -1,9 +1,10 @@
 import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { useMemo } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { TabsTrigger } from "@/components/ui/tabs";
-import { useFileStore } from "@/store/file.store";
+import { selectOpenedTabs, useFileStore } from "@/store/file.store";
 
 import { useFileContext } from "../providers/file-provider";
 
@@ -11,8 +12,13 @@ import { useFileContext } from "../providers/file-provider";
 
 export default function EditorMenuBar() {
 	const { editorDetailOpen, editorDetailToggle } = useFileContext();
-	const openedTab = useFileStore(state => state.openedTab);
+	const files = useFileStore(state => state.files);
+	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const closeTab = useFileStore(state => state.closeTab);
+	const openedTab = useMemo(
+		() => selectOpenedTabs({ files, openedTabIds, activeTabId: null, _hasHydrated: true }),
+		[files, openedTabIds],
+	);
 
 	return (
 		<div className="w-full flex flex-col border-b">

@@ -1,15 +1,14 @@
 import { useCurrentEditor } from "@tiptap/react";
-import { useState } from "react";
 
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut } from "@/components/ui/context-menu";
 import { useFileStore } from "@/store/file.store";
 
-import QuickAddTodo from "../dialogs/quick-add-todo";
+import { useFileContext } from "../providers/file-provider";
 
 // ----------------------------------------------------------------------
 
 export default function EditorContextMenuContent() {
-	const [openTodo, setOpenTodo] = useState(false);
+	const { openQuickAddTodo } = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const closeTab = useFileStore(state => state.closeTab);
 	const { editor } = useCurrentEditor();
@@ -47,7 +46,7 @@ export default function EditorContextMenuContent() {
 					Code Block
 					<ContextMenuShortcut>⌘ Alt C</ContextMenuShortcut>
 				</ContextMenuItem>
-				<ContextMenuItem inset onClick={() => { setOpenTodo(true); }}>
+				<ContextMenuItem inset onClick={openQuickAddTodo}>
 					Quick Add Todo
 				</ContextMenuItem>
 				<ContextMenuSeparator />
@@ -80,7 +79,6 @@ export default function EditorContextMenuContent() {
 					<ContextMenuShortcut>⌘Y</ContextMenuShortcut>
 				</ContextMenuItem>
 			</ContextMenuContent>
-			<QuickAddTodo open={openTodo} onClose={() => { setOpenTodo(false); }} />
 		</>
 	);
 }

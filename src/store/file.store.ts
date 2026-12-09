@@ -1,18 +1,18 @@
 import type { EditorEvents } from "@tiptap/core";
 
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LazyStore } from "@tauri-apps/plugin-store";
-import { v4 as uuid } from "uuid";
 import { z } from "zod";
 import { create } from "zustand";
 
 import { debounceAsync } from "@/lib/debounce";
 
 // ----------------------------------------------------------------------
+
 const tauriFileStore = new LazyStore(".files.dat", { autoSave: 600 });
 
-const debounceSave = debounceAsync(saveFileStorage);
-
-const fileSchema = z.object({
+export const fileSchema = z.object({
 	id: z.string().min(1),
 	fileName: z.string().nullable(),
 	content: z.string(),
@@ -21,262 +21,484 @@ const fileSchema = z.object({
 	updatedAt: z.number().nullable(),
 });
 
-const fileStoreSchema = z.object({
-	activeTab: fileSchema.nullable(),
-	openedTab: z.array(fileSchema),
+export const persistedFileStoreSchema = z.object({
+	activeTabId: z.string().nullable(),
+	openedTabIds: z.array(z.string()),
 	files: z.array(fileSchema),
 });
 
 export type TFile = z.infer<typeof fileSchema>;
+export type TPersistedFileStore = z.infer<typeof persistedFileStoreSchema>;
 
-interface IFileStoreState extends z.infer<typeof fileStoreSchema> {
+export interface IFileStoreState extends TPersistedFileStore {
 	_hasHydrated: boolean;
 }
 
 interface IFileStoreActions {
-	setTabById: (id: string) => void;
-	setTab: (index: number) => void;
-	closeTab: (id?: string) => void;
+	setTabById: (id: string) => Promise<void>;
+	setTab: (index: number) => Promise<void>;
+	closeTab: (id?: string) => Promise<void>;
 	editorUpdate: (editorUpdate: EditorEvents["update"], id: string) => void;
-	addFile: (fileName?: string) => boolean;
+	updateFileContent: (id: string, content: string) => void;
+	addFile: (fileName?: string) => Promise<boolean>;
 	updateFileName: (fileName: string, id: string) => Promise<boolean>;
-	saveFile: (id?: string) => void;
-	saveAll: () => void;
-	deleteFile: (id?: string) => void;
+	saveFile: (id?: string) => Promise<void>;
+	saveAll: () => Promise<void>;
+	deleteFile: (id?: string) => Promise<void>;
+	flushPendingSave: () => Promise<void>;
 }
 
 const defaultState: IFileStoreState = {
-	activeTab: null,
+	activeTabId: null,
 	files: [],
-	openedTab: [],
+	openedTabIds: [],
 	_hasHydrated: false,
 };
 
-export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, get) => ({
-	...defaultState,
-	setTabById: async (id: string) => {
-		const { openedTab, files } = get();
-		const inOpenTab = openedTab.find(f => f.id === id);
-		if (inOpenTab) {
-			set({
-				activeTab: inOpenTab,
-			});
-			await tauriFileStore.set("activeTab", inOpenTab);
+function createEmptyFile(fileName: string | null = null): TFile {
+	return {
+		id: crypto.randomUUID(),
+		fileName,
+		content: "",
+		saved: true,
+		createdAt: Date.now(),
+		updatedAt: null,
+	};
+}
+
+export function migrateFileStoreData(raw: {
+	files?: unknown;
+	openedTabIds?: unknown;
+	activeTabId?: unknown;
+	openedTab?: unknown;
+	activeTab?: unknown;
+}): { data: TPersistedFileStore; migrated: boolean } | null {
+	const filesResult = z.array(fileSchema).safeParse(raw.files);
+	if (!filesResult.success) {
+		return null;
+	}
+
+	const fileMap = new Map<string, TFile>();
+	for (const file of filesResult.data) {
+		fileMap.set(file.id, file);
+	}
+
+	let migrated = false;
+	let openedTabIds: string[] = [];
+	let activeTabId: string | null = null;
+
+	const parsedOpenedIds = z.array(z.string()).safeParse(raw.openedTabIds);
+	if (parsedOpenedIds.success) {
+		openedTabIds = parsedOpenedIds.data;
+	}
+	else if (raw.openedTab !== undefined) {
+		const legacyOpened = z.array(fileSchema).safeParse(raw.openedTab);
+		if (legacyOpened.success) {
+			migrated = true;
+			for (const legacyFile of legacyOpened.data) {
+				const existing = fileMap.get(legacyFile.id);
+				if (!existing) {
+					fileMap.set(legacyFile.id, legacyFile);
+				}
+				else if (!legacyFile.saved && existing.saved) {
+					fileMap.set(legacyFile.id, legacyFile);
+				}
+				openedTabIds.push(legacyFile.id);
+			}
+		}
+	}
+
+	const parsedActiveId = z.string().nullable().safeParse(raw.activeTabId);
+	if (parsedActiveId.success) {
+		activeTabId = parsedActiveId.data;
+	}
+	else if (raw.activeTab !== undefined) {
+		migrated = true;
+		if (raw.activeTab === null) {
+			activeTabId = null;
 		}
 		else {
-			const file = files.find(f => f.id === id);
-			if (file) {
-				set({
-					activeTab: file,
-					openedTab: [...openedTab, file],
-				});
-				await tauriFileStore.set("activeTab", file);
+			const legacyActive = fileSchema.safeParse(raw.activeTab);
+			if (legacyActive.success) {
+				if (!fileMap.has(legacyActive.data.id)) {
+					fileMap.set(legacyActive.data.id, legacyActive.data);
+				}
+				activeTabId = legacyActive.data.id;
 			}
 		}
-	},
-	setTab: async (index: number) => {
-		const { openedTab } = get();
-		const selectedTab = openedTab[index];
-		if (selectedTab) {
-			set({
-				activeTab: selectedTab,
-			});
-		}
-	},
-	closeTab: async (id?: string) => {
-		const { openedTab, activeTab, files } = get();
-		const selectedTabId = id ?? activeTab?.id;
-		const closedIndex = openedTab.findIndex(file => file.id === selectedTabId);
-		const selectedTab = openedTab[closedIndex];
-		const filteredTab = openedTab.filter(f => f.id !== selectedTabId);
+	}
 
-		if (!selectedTab.fileName && selectedTab.content === "" && selectedTab.saved) {
-			const updatedFiles = files.filter(f => f.id !== selectedTab.id);
-			set({ files: updatedFiles });
-			await tauriFileStore.set("files", updatedFiles);
+	// Deduplicate openedTabIds and filter out dangling references
+	const seen = new Set<string>();
+	openedTabIds = openedTabIds.filter((id) => {
+		if (!fileMap.has(id) || seen.has(id)) {
+			return false;
+		}
+		seen.add(id);
+		return true;
+	});
+
+	// Ensure activeTabId points to an existing file and is present in openedTabIds
+	if (activeTabId !== null && !fileMap.has(activeTabId)) {
+		activeTabId = openedTabIds[0] ?? null;
+	}
+	if (activeTabId !== null && !seen.has(activeTabId)) {
+		openedTabIds.push(activeTabId);
+	}
+
+	return {
+		data: {
+			files: Array.from(fileMap.values()),
+			openedTabIds,
+			activeTabId,
+		},
+		migrated,
+	};
+}
+
+async function saveFileStorage({ files, openedTabIds, activeTabId }: TPersistedFileStore) {
+	if (!isTauri()) {
+		return;
+	}
+	await Promise.all([
+		tauriFileStore.set("files", files),
+		tauriFileStore.set("openedTabIds", openedTabIds),
+		tauriFileStore.set("activeTabId", activeTabId),
+	]);
+	await tauriFileStore.save();
+}
+
+const debounceSave = debounceAsync(saveFileStorage, 250);
+
+export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, get) => ({
+	...defaultState,
+
+	setTabById: async (id: string) => {
+		const { openedTabIds, files } = get();
+		const targetFile = files.find(f => f.id === id);
+		if (!targetFile) {
+			return;
 		}
 
-		const newActiveTab = id && id !== activeTab?.id ? activeTab : filteredTab[closedIndex] ?? filteredTab[closedIndex - 1] ?? null;
-		if (closedIndex !== -1) {
-			set({
-				activeTab: newActiveTab,
-				openedTab: filteredTab,
-			});
-		}
-		await Promise.all([tauriFileStore.set("openedTab", filteredTab), tauriFileStore.set("activeTab", newActiveTab)]);
-	},
-	editorUpdate: ({ editor }: EditorEvents["update"], id: string) => {
-		const { openedTab, files, activeTab } = get();
-		const content = editor.getHTML();
+		const nextOpenedTabIds = openedTabIds.includes(id)
+			? openedTabIds
+			: [...openedTabIds, id];
 
-		const updatedOpenedTab = openedTab.map((file) => {
-			if (file.id === id) {
-				return {
-					...file,
-					content,
-					saved: false,
-				};
-			}
-			return file;
-		});
-		const updatedFiles = files.map(f => (f.id === id ? { ...f, content, saved: false } : f));
 		set({
-			openedTab: updatedOpenedTab,
-			files: updatedFiles,
+			activeTabId: id,
+			openedTabIds: nextOpenedTabIds,
 		});
-		const updatedActiveTab = activeTab ? { ...activeTab, content, saved: false } : null;
-		debounceSave({ activeTab: updatedActiveTab, openedTab: updatedOpenedTab, files: updatedFiles });
+		await saveFileStorage({
+			files,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: id,
+		});
 	},
-	addFile: (fileName) => {
-		if (fileName) {
-			const exist = get().files.some(f => f.fileName === fileName);
-			if (exist)
-				return false;
+
+	setTab: async (index: number) => {
+		const { openedTabIds, files } = get();
+		const selectedId = openedTabIds[index];
+		if (!selectedId) {
+			return;
 		}
-		const newFileName = fileName ?? null;
-		const newFile: TFile = {
-			id: uuid(),
-			fileName: newFileName,
-			content: "",
-			saved: true,
-			createdAt: new Date().getTime(),
-			updatedAt: null,
-		};
-		set(state => ({
-			activeTab: newFile,
-			files: [...state.files, newFile],
-			openedTab: [...state.openedTab, newFile],
-		}));
+		set({ activeTabId: selectedId });
+		await saveFileStorage({
+			files,
+			openedTabIds,
+			activeTabId: selectedId,
+		});
+	},
+
+	closeTab: async (id?: string) => {
+		const { openedTabIds, activeTabId, files } = get();
+		const selectedTabId = id ?? activeTabId;
+		if (!selectedTabId) {
+			return;
+		}
+
+		const closedIndex = openedTabIds.indexOf(selectedTabId);
+		if (closedIndex === -1) {
+			return;
+		}
+
+		const selectedTab = files.find(f => f.id === selectedTabId);
+		const nextOpenedTabIds = openedTabIds.filter(tabId => tabId !== selectedTabId);
+
+		let nextFiles = files;
+		if (selectedTab && !selectedTab.fileName && selectedTab.content === "" && selectedTab.saved) {
+			nextFiles = files.filter(f => f.id !== selectedTabId);
+		}
+
+		const nextActiveTabId
+			= selectedTabId !== activeTabId
+				? activeTabId
+				: nextOpenedTabIds[closedIndex] ?? nextOpenedTabIds[closedIndex - 1] ?? null;
+
+		set({
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: nextActiveTabId,
+		});
+
+		await saveFileStorage({
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: nextActiveTabId,
+		});
+	},
+
+	updateFileContent: (id: string, content: string) => {
+		const { files, openedTabIds, activeTabId } = get();
+		const existing = files.find(f => f.id === id);
+		if (!existing || existing.content === content) {
+			return;
+		}
+
+		const now = Date.now();
+		const updatedFiles = files.map(f =>
+			f.id === id ? { ...f, content, saved: false, updatedAt: now } : f,
+		);
+
+		set({ files: updatedFiles });
+		debounceSave({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
+	},
+
+	editorUpdate: ({ editor }: EditorEvents["update"], id: string) => {
+		get().updateFileContent(id, editor.getHTML());
+	},
+
+	addFile: async (fileName) => {
+		const trimmedName = fileName?.trim() || null;
+		const { files, openedTabIds } = get();
+
+		if (trimmedName) {
+			const exists = files.some(f => f.fileName === trimmedName);
+			if (exists) {
+				return false;
+			}
+		}
+
+		const newFile = createEmptyFile(trimmedName);
+		const nextFiles = [...files, newFile];
+		const nextOpenedTabIds = [...openedTabIds, newFile.id];
+
+		set({
+			activeTabId: newFile.id,
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+		});
+
+		await saveFileStorage({
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: newFile.id,
+		});
 		return true;
 	},
+
 	updateFileName: async (fileName, id) => {
-		if (fileName && id) {
-			const { files, activeTab, openedTab } = get();
-			const exist = files.some(f => f.fileName === fileName);
-			if (exist)
-				return false;
-			const updatedFiles = files.map(f => (f.id === id ? { ...f, fileName, updatedAt: new Date().getTime() } : f));
-			const updatedOpenedTab = openedTab.map(f => (f.id === id ? { ...f, fileName, updatedAt: new Date().getTime() } : f));
-			const updatedActiveTab = activeTab?.id === id ? { ...activeTab, fileName, updatedAt: new Date().getTime() } : activeTab;
-			set({
-				files: updatedFiles,
-				openedTab: updatedOpenedTab,
-				activeTab: updatedActiveTab,
-			});
-			await saveFileStorage({ files: updatedFiles, openedTab: updatedOpenedTab, activeTab: updatedActiveTab });
-			return true;
+		const trimmedName = fileName.trim();
+		if (!trimmedName || !id) {
+			return false;
 		}
-		return false;
+
+		const { files, activeTabId, openedTabIds } = get();
+		const target = files.find(f => f.id === id);
+		if (!target) {
+			return false;
+		}
+
+		const exists = files.some(f => f.id !== id && f.fileName === trimmedName);
+		if (exists) {
+			return false;
+		}
+
+		const now = Date.now();
+		const updatedFiles = files.map(f =>
+			f.id === id ? { ...f, fileName: trimmedName, updatedAt: now } : f,
+		);
+
+		set({ files: updatedFiles });
+		await saveFileStorage({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
+		return true;
 	},
+
 	saveFile: async (id?: string) => {
-		if (id) {
-			const { files, openedTab, activeTab } = get();
-			const newFiles = files.filter(f => f.id !== id);
-			const newOpenedTab = openedTab.map((f) => {
-				if (f.id === id) {
-					const u = {
-						...f,
-						saved: true,
-					};
-					newFiles.push(u);
-					return u;
-				}
-				return f;
-			});
-			const newState: z.infer<typeof fileStoreSchema> = {
-				activeTab: activeTab?.id === id ? { ...activeTab, saved: true } : null,
-				files: newFiles,
-				openedTab: newOpenedTab,
-			};
-			set(newState);
-			await saveFileStorage(newState);
+		const { files, openedTabIds, activeTabId } = get();
+		const targetId = id ?? activeTabId;
+		if (!targetId) {
+			return;
 		}
+
+		const targetExists = files.some(f => f.id === targetId);
+		if (!targetExists) {
+			return;
+		}
+
+		debounceSave.cancel();
+		const updatedFiles = files.map(f =>
+			f.id === targetId ? { ...f, saved: true, updatedAt: Date.now() } : f,
+		);
+
+		set({ files: updatedFiles });
+		await saveFileStorage({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
 	},
+
 	saveAll: async () => {
-		const { files, openedTab, activeTab } = get();
-		const updatedState = {
-			files: files.map(f => ({ ...f, saved: true })),
-			openedTab: openedTab.map(f => ({ ...f, saved: true })),
-			activeTab: activeTab ? { ...activeTab, saved: true } : null,
-		};
-		set(updatedState);
-		await saveFileStorage(updatedState);
+		const { files, openedTabIds, activeTabId } = get();
+		debounceSave.cancel();
+		const updatedFiles = files.map(f => (f.saved ? f : { ...f, saved: true, updatedAt: Date.now() }));
+
+		set({ files: updatedFiles });
+		await saveFileStorage({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
 	},
+
 	deleteFile: async (id?: string) => {
-		const { files, openedTab, activeTab } = get();
-		const selId = id ?? activeTab?.id;
-		const updatedState: z.infer<typeof fileStoreSchema> = {
-			files: files.filter(f => f.id !== selId),
-			openedTab: openedTab.filter(f => f.id !== selId),
-			activeTab: id === activeTab?.id ? null : activeTab,
-		};
-		set(updatedState);
-		await saveFileStorage(updatedState);
+		const { files, openedTabIds, activeTabId } = get();
+		const selId = id ?? activeTabId;
+		if (!selId) {
+			return;
+		}
+
+		const closedIndex = openedTabIds.indexOf(selId);
+		const nextFiles = files.filter(f => f.id !== selId);
+		const nextOpenedTabIds = openedTabIds.filter(tabId => tabId !== selId);
+		const nextActiveTabId
+			= selId !== activeTabId
+				? activeTabId
+				: closedIndex !== -1
+					? nextOpenedTabIds[closedIndex] ?? nextOpenedTabIds[closedIndex - 1] ?? null
+					: nextOpenedTabIds[0] ?? null;
+
+		set({
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: nextActiveTabId,
+		});
+
+		await saveFileStorage({
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: nextActiveTabId,
+		});
+	},
+
+	flushPendingSave: async () => {
+		await debounceSave.flush();
 	},
 }));
 
-(async function () {
-	// await tauriFileStore.clear();
-	const [unParsedFiles, unParsedActiveTab, unParsedOpenedTab] = await Promise.all([
-		tauriFileStore.get("files"),
-		tauriFileStore.get("activeTab"),
-		tauriFileStore.get("openedTab"),
-	]);
+export function selectActiveTab(state: IFileStoreState): TFile | null {
+	if (!state.activeTabId) {
+		return null;
+	}
+	return state.files.find(f => f.id === state.activeTabId) ?? null;
+}
 
-	if (unParsedFiles) {
-		const parsedFiles = fileStoreSchema.pick({ files: true }).parse({
-			files: unParsedFiles,
-			activeTab: unParsedActiveTab ?? null,
-			openedTab: unParsedOpenedTab ?? [],
-		});
-		const parsedActiveTab = unParsedActiveTab === null ? null : fileSchema.parse(unParsedActiveTab);
-		const parsedOpenedTab = fileStoreSchema.pick({ openedTab: true }).parse({ openedTab: unParsedOpenedTab ?? [] });
-		const inOpenedTab = parsedOpenedTab.openedTab.some(f => f.id === parsedActiveTab?.id);
-		if (!inOpenedTab) {
-			const file = parsedFiles.files.find(f => f.id === parsedActiveTab?.id);
-			if (file) {
-				parsedOpenedTab.openedTab.push(file);
+export function selectOpenedTabs(state: IFileStoreState): TFile[] {
+	const byId = new Map(state.files.map(f => [f.id, f]));
+	const result: TFile[] = [];
+	for (const id of state.openedTabIds) {
+		const file = byId.get(id);
+		if (file) {
+			result.push(file);
+		}
+	}
+	return result;
+}
+
+async function hydrateFileStore() {
+	try {
+		if (!isTauri()) {
+			const defFile = createEmptyFile();
+			useFileStore.setState({
+				activeTabId: defFile.id,
+				files: [defFile],
+				openedTabIds: [defFile.id],
+			});
+			return;
+		}
+
+		const [rawFiles, rawOpenedTabIds, rawActiveTabId, legacyOpenedTab, legacyActiveTab] = await Promise.all([
+			tauriFileStore.get("files"),
+			tauriFileStore.get("openedTabIds"),
+			tauriFileStore.get("activeTabId"),
+			tauriFileStore.get("openedTab"),
+			tauriFileStore.get("activeTab"),
+		]);
+
+		const migratedResult = rawFiles !== undefined
+			? migrateFileStoreData({
+					files: rawFiles,
+					openedTabIds: rawOpenedTabIds,
+					activeTabId: rawActiveTabId,
+					openedTab: legacyOpenedTab,
+					activeTab: legacyActiveTab,
+				})
+			: null;
+
+		if (migratedResult) {
+			useFileStore.setState(migratedResult.data);
+			if (migratedResult.migrated) {
+				await saveFileStorage(migratedResult.data);
+				await Promise.all([
+					tauriFileStore.delete("openedTab"),
+					tauriFileStore.delete("activeTab"),
+				]);
+				await tauriFileStore.save();
 			}
 		}
-		const parsedData: z.infer<typeof fileStoreSchema> = {
-			activeTab: parsedActiveTab,
-			files: parsedFiles.files,
-			openedTab: parsedOpenedTab.openedTab,
-		};
-
-		useFileStore.setState(parsedData);
+		else {
+			const defFile = createEmptyFile();
+			const defaultStoreValue: TPersistedFileStore = {
+				activeTabId: defFile.id,
+				files: [defFile],
+				openedTabIds: [defFile.id],
+			};
+			useFileStore.setState(defaultStoreValue);
+			await saveFileStorage(defaultStoreValue);
+		}
 	}
-	else {
-		const defValue: TFile = {
-			fileName: null,
-			id: uuid(),
-			content: "",
-			saved: true,
-			createdAt: new Date().getTime(),
-			updatedAt: null,
-		};
-		const defaultStoreValue: z.infer<typeof fileStoreSchema> = {
-			activeTab: defValue,
-			files: [defValue],
-			openedTab: [defValue],
-		};
-
-		useFileStore.setState({ ...defaultStoreValue });
-		await Promise.all([
-			tauriFileStore.set("files", defaultStoreValue.files),
-			tauriFileStore.set("openedTab", defaultStoreValue.openedTab),
-			tauriFileStore.set("activeTab", defaultStoreValue.activeTab),
-		]);
+	catch (error) {
+		console.error("Failed to hydrate file store:", error);
+		const defFile = createEmptyFile();
+		useFileStore.setState({
+			activeTabId: defFile.id,
+			files: [defFile],
+			openedTabIds: [defFile.id],
+		});
 	}
+	finally {
+		useFileStore.setState({ _hasHydrated: true });
+	}
+}
 
-	useFileStore.setState({ _hasHydrated: true });
-})();
+void hydrateFileStore();
 
-async function saveFileStorage({ files, openedTab, activeTab }: z.infer<typeof fileStoreSchema>) {
-	await Promise.all([
-		tauriFileStore.set("files", files),
-		tauriFileStore.set("openedTab", openedTab),
-		tauriFileStore.set("activeTab", activeTab),
-		tauriFileStore.save(),
-	]);
+if (typeof window !== "undefined") {
+	window.addEventListener("beforeunload", () => {
+		void debounceSave.flush();
+	});
+
+	if (isTauri()) {
+		void getCurrentWindow().onCloseRequested(async () => {
+			await debounceSave.flush();
+		});
+	}
 }

@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import NewUpdateFile from "@/components/dialogs/new-update-file";
+import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
 import { useFileStore } from "@/store/file.store";
@@ -8,10 +8,9 @@ import { useFileStore } from "@/store/file.store";
 // ----------------------------------------------------------------------
 
 interface IFileContext {
-	newFileOpen: boolean;
-	newFileClose: () => void;
 	editorDetailOpen: boolean;
 	editorDetailToggle: () => void;
+	openQuickAddTodo: () => void;
 }
 
 const FileContext = React.createContext<IFileContext | null>(null);
@@ -19,74 +18,98 @@ const FileContext = React.createContext<IFileContext | null>(null);
 function useFileContext() {
 	const context = React.useContext(FileContext);
 	if (!context) {
-		throw new Error("useFileContextr must be used within a FileProvider.");
+		throw new Error("useFileContext must be used within a FileProvider.");
 	}
 	return context;
 }
 
+function isEditableInputTarget(target: EventTarget | null): boolean {
+	if (!(target instanceof HTMLElement)) {
+		return false;
+	}
+	const tagName = target.tagName;
+	if (tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT") {
+		return true;
+	}
+	return Boolean(target.closest("[role='dialog']"));
+}
+
 function FileProvider({ children }: { children?: React.ReactNode }) {
 	const showMenu = useBoolean(false);
+	const quickAddTodoDialog = useBoolean(false);
 	const hydrated = useFileStore(state => state._hasHydrated);
-	const activeTab = useFileStore(state => state.activeTab);
+	const activeTabId = useFileStore(state => state.activeTabId);
 	const addFile = useFileStore(state => state.addFile);
 	const closeTab = useFileStore(state => state.closeTab);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
 	const setTab = useFileStore(state => state.setTab);
 
-	const newFileDialog = useBoolean(false);
-
 	useEventListener("keydown", (e: KeyboardEvent) => {
-		if (e.metaKey || e.ctrlKey) {
-			if (!e.shiftKey) {
-				switch (e.key.toLowerCase()) {
-					case "n":
-					case "t":
-						e.preventDefault();
-						addFile();
-						break;
-					case "w":
-						e.preventDefault();
-						closeTab();
-						break;
-					case "s":
-						saveFile(activeTab?.id);
-						break;
-					case "1":
-					case "2":
-					case "3":
-					case "4":
-					case "5":
-					case "6":
-					case "7":
-					case "8":
-					case "9":
-						e.preventDefault();
-						setTab(Number(e.key) - 1);
-						break;
-					default:
-						break;
-				}
+		if (!(e.metaKey || e.ctrlKey)) {
+			return;
+		}
+		if (isEditableInputTarget(e.target)) {
+			return;
+		}
+
+		if (!e.shiftKey) {
+			switch (e.key.toLowerCase()) {
+				case "n":
+				case "t":
+					e.preventDefault();
+					void addFile();
+					break;
+				case "w":
+					e.preventDefault();
+					void closeTab();
+					break;
+				case "s":
+					e.preventDefault();
+					void saveFile(activeTabId ?? undefined);
+					break;
+				case "1":
+				case "2":
+				case "3":
+				case "4":
+				case "5":
+				case "6":
+				case "7":
+				case "8":
+				case "9":
+					e.preventDefault();
+					void setTab(Number(e.key) - 1);
+					break;
+				default:
+					break;
 			}
-			else {
-				switch (e.key.toUpperCase()) {
-					case "S":
-						saveAll();
-						break;
-					default:
-						break;
-				}
+		}
+		else {
+			switch (e.key.toLowerCase()) {
+				case "s":
+					e.preventDefault();
+					void saveAll();
+					break;
+				default:
+					break;
 			}
 		}
 	});
 
-	if (!hydrated)
+	const contextValue = React.useMemo<IFileContext>(() => ({
+		editorDetailOpen: showMenu.value,
+		editorDetailToggle: showMenu.onToggle,
+		openQuickAddTodo: quickAddTodoDialog.onTrue,
+	}), [showMenu.value, showMenu.onToggle, quickAddTodoDialog.onTrue]);
+
+	if (!hydrated) {
 		return null;
+	}
 
 	return (
-		<FileContext.Provider value={{ newFileOpen: newFileDialog.value, newFileClose: newFileDialog.onFalse, editorDetailOpen: showMenu.value, editorDetailToggle: showMenu.onToggle }}>
+		<FileContext.Provider value={contextValue}>
 			{children}
-			<NewUpdateFile open={newFileDialog.value} onClose={newFileDialog.onFalse} />
+			<QuickAddTodo open={quickAddTodoDialog.value} onClose={quickAddTodoDialog.onFalse} />
 		</FileContext.Provider>
 	);
 }

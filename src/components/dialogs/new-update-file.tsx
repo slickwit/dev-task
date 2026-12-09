@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,37 +14,65 @@ import { useFileStore } from "@/store/file.store";
 
 // ----------------------------------------------------------------------
 
-export default function NewUpdateFile({ open = false, onClose, id, name }: { open: boolean; onClose: () => void; id?: string; name?: string | null }) {
+interface NewUpdateFileProps {
+	open: boolean;
+	onClose: () => void;
+	id?: string;
+	name?: string | null;
+}
+
+export default function NewUpdateFile({ open = false, onClose, id, name }: NewUpdateFileProps) {
 	const addFile = useFileStore(state => state.addFile);
 	const updateFileName = useFileStore(state => state.updateFileName);
-	const [error, setError] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 	const [fileName, setFileName] = useState(() => name ?? "");
+
+	useEffect(() => {
+		if (open) {
+			setFileName(name ?? "");
+			setError(null);
+		}
+	}, [open, id, name]);
 
 	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		if (fileName.trim() !== "") {
-			if (!id) {
-				const success = addFile(fileName);
-				if (success) {
-					onClose();
-					setFileName("");
-					return;
-				}
-			}
-			else if (fileName || fileName === null) {
-				const success = await updateFileName(fileName, id);
-				if (success) {
-					onClose();
-					setFileName("");
-					return;
-				}
-			}
-			setError(true);
+		const trimmed = fileName.trim();
+		if (trimmed === "") {
+			setError("File name is required.");
+			return;
 		}
+
+		if (!id) {
+			const success = await addFile(trimmed);
+			if (success) {
+				setFileName("");
+				setError(null);
+				onClose();
+				return;
+			}
+			setError("File name already exists.");
+			return;
+		}
+
+		const success = await updateFileName(trimmed, id);
+		if (success) {
+			setFileName("");
+			setError(null);
+			onClose();
+			return;
+		}
+		setError("File name already exists.");
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onClose}>
+		<Dialog
+			open={open}
+			onOpenChange={(isOpen) => {
+				if (!isOpen) {
+					onClose();
+				}
+			}}
+		>
 			<DialogContent className="sm:max-w-[500px]">
 				<DialogHeader>
 					<DialogTitle>{id ? "Rename File" : "New File"}</DialogTitle>
@@ -57,14 +85,14 @@ export default function NewUpdateFile({ open = false, onClose, id, name }: { ope
 							placeholder="File name"
 							onChange={(e) => {
 								setFileName(e.currentTarget.value);
-								setError(false);
+								setError(null);
 							}}
 							autoFocus
 							autoComplete="off"
 							autoCorrect="off"
 							className={cn(error && "border-red-600 text-red-600")}
 						/>
-						{error && <p className="text-sm text-red-600 ml-1.5">File name already exists.</p>}
+						{error && <p className="mt-1 ml-1.5 text-sm text-red-600">{error}</p>}
 					</div>
 					<DialogFooter>
 						<Button type="submit">{id ? "Update" : "Create"}</Button>

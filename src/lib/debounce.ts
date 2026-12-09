@@ -1,8 +1,13 @@
-//
+export interface DebouncedAsyncFn<T extends (...args: any[]) => Promise<any>> {
+	(...args: Parameters<T>): void;
+	flush: () => Promise<void>;
+	cancel: () => void;
+}
 
-// ----------------------------------------------------------------------
-
-export function debounce<T extends (...args: any[]) => void>(fn: T, delay: number = 250): (...args: Parameters<T>) => void {
+export function debounce<T extends (...args: any[]) => void>(
+	fn: T,
+	delay: number = 250,
+): (...args: Parameters<T>) => void {
 	let timerId: ReturnType<typeof setTimeout> | null = null;
 
 	return (...args: Parameters<T>) => {
@@ -11,6 +16,7 @@ export function debounce<T extends (...args: any[]) => void>(fn: T, delay: numbe
 		}
 
 		timerId = setTimeout(() => {
+			timerId = null;
 			fn(...args);
 		}, delay);
 	};
@@ -19,28 +25,86 @@ export function debounce<T extends (...args: any[]) => void>(fn: T, delay: numbe
 export function debounceAsync<T extends (...args: any[]) => Promise<any>>(
 	fn: T,
 	delay: number = 250,
-): (...args: Parameters<T>) => void {
+): DebouncedAsyncFn<T> {
 	let timerId: ReturnType<typeof setTimeout> | null = null;
 	let isPending = false;
+	let queuedArgs: Parameters<T> | null = null;
+	let activePromise: Promise<void> | null = null;
 
-	return (...args: Parameters<T>) => {
-		// If there's already an ongoing call, cancel it and wait for the new one
+	const run = async (args: Parameters<T>) => {
+		isPending = true;
+		let currentArgs: Parameters<T> | null = args;
+
+		try {
+			while (currentArgs !== null) {
+				const nextArgs = currentArgs;
+				currentArgs = null;
+				await fn(...nextArgs);
+				if (queuedArgs !== null) {
+					currentArgs = queuedArgs;
+					queuedArgs = null;
+				}
+			}
+		}
+		finally {
+			isPending = false;
+			activePromise = null;
+		}
+	};
+
+	const invoke = (args: Parameters<T>) => {
+		if (isPending) {
+			queuedArgs = args;
+			return;
+		}
+		activePromise = run(args);
+	};
+
+	const debounced = ((...args: Parameters<T>) => {
+		queuedArgs = args;
 		if (timerId !== null) {
 			clearTimeout(timerId);
 		}
 
-		// Set a new timeout
-		timerId = setTimeout(async () => {
-			// Only invoke the function if there is no pending invocation
-			if (!isPending) {
-				isPending = true;
-				try {
-					await fn(...args); // Await the result of the async function
-				}
-				finally {
-					isPending = false; // Reset the pending flag after execution
-				}
+		timerId = setTimeout(() => {
+			timerId = null;
+			if (queuedArgs !== null) {
+				const nextArgs = queuedArgs;
+				queuedArgs = null;
+				invoke(nextArgs);
 			}
 		}, delay);
+	}) as DebouncedAsyncFn<T>;
+
+	debounced.flush = async () => {
+		if (timerId !== null) {
+			clearTimeout(timerId);
+			timerId = null;
+		}
+
+		if (queuedArgs !== null) {
+			const nextArgs = queuedArgs;
+			queuedArgs = null;
+			if (isPending) {
+				queuedArgs = nextArgs;
+			}
+			else {
+				activePromise = run(nextArgs);
+			}
+		}
+
+		if (activePromise) {
+			await activePromise;
+		}
 	};
+
+	debounced.cancel = () => {
+		if (timerId !== null) {
+			clearTimeout(timerId);
+			timerId = null;
+		}
+		queuedArgs = null;
+	};
+
+	return debounced;
 }

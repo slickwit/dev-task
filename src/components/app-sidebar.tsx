@@ -17,7 +17,7 @@ import { useBoolean } from "@/hooks/use-boolean";
 import { useFileStore } from "@/store/file.store";
 
 export default function AppSidebar() {
-	const activeTab = useFileStore(state => state.activeTab);
+	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
 	const setTabById = useFileStore(state => state.setTabById);
 	const deleteFile = useFileStore(state => state.deleteFile);
@@ -63,7 +63,7 @@ export default function AppSidebar() {
 										<ContextMenuTrigger>
 											<SidebarMenuItem>
 												<SidebarMenuButton
-													isActive={f.id === activeTab?.id}
+													isActive={f.id === activeTabId}
 													onClick={() => {
 														setTabById(f.id);
 													}}

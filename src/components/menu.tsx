@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Code, ExternalLink, Globe, Mic } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { useFileContext } from "@/components/providers/file-provider";
 import {
 	Menubar,
 	MenubarContent,
@@ -21,6 +22,7 @@ import WindowsControls from "./windows-controls";
 // ----------------------------------------------------------------------
 
 export default function Menu() {
+	const { openQuickAddTodo } = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
@@ -75,7 +77,7 @@ export default function Menu() {
 							<MenubarItem className="text-xs" onClick={() => addFile()}>
 								New Tab <MenubarShortcut>⌘T</MenubarShortcut>
 							</MenubarItem>
-							<MenubarItem className="text-xs" disabled>
+							<MenubarItem className="text-xs" onClick={openQuickAddTodo}>
 								Quick Add Todo
 							</MenubarItem>
 							<MenubarSeparator />

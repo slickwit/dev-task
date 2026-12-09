@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { z } from "zod";
 import { create } from "zustand";
@@ -12,12 +13,13 @@ export const PRESET_OPTIONS = [
 	["zinc", "#18181B"],
 	["midnight", "#d3d3d3"],
 	["purple", "#7738DC"],
+	["green", "#005b4c"],
 ] as const;
 
 const tauriSettingStore = new LazyStore(".settings.dat", { autoSave: 600 });
 
 const settingSchema = z.object({
-	themeColorPreset: z.enum(["default", "orange", "coffee", "rose", "zinc", "midnight", "purple"]),
+	themeColorPreset: z.enum(["default", "orange", "coffee", "rose", "zinc", "midnight", "purple", "green"]),
 });
 
 interface ISettingState extends z.infer<typeof settingSchema> {
@@ -30,31 +32,41 @@ const defaultState: ISettingState = {
 };
 
 interface ISettingAction {
-	update: <T extends ISettingState, K extends keyof T>(name: K, newValue: T[K]) => void;
-	updateColorPreset: (theme: ISettingState["themeColorPreset"]) => void;
+	updateColorPreset: (theme: ISettingState["themeColorPreset"]) => Promise<void>;
 }
 
 export const useSettingStore = create<ISettingState & ISettingAction>()(set => ({
 	...defaultState,
-	update: async (name, newValue) => {
-		set({ [name]: newValue });
-		await tauriSettingStore.set(name as string, newValue);
-	},
 	updateColorPreset: async (name) => {
 		set({ themeColorPreset: name });
 		document.documentElement?.setAttribute?.("data-theme", name);
-		await tauriSettingStore.set("themeColorPreset", name);
+		if (isTauri()) {
+			await tauriSettingStore.set("themeColorPreset", name);
+			await tauriSettingStore.save();
+		}
 	},
 }));
 
-(async function () {
-	const unparsedColorPreset = await tauriSettingStore.get("themeColorPreset");
-	if (unparsedColorPreset) {
-		const parsedSetting = settingSchema.safeParse({ themeColorPreset: unparsedColorPreset });
-		if (parsedSetting.data) {
-			document.documentElement?.setAttribute?.("data-theme", parsedSetting.data.themeColorPreset);
-			useSettingStore.setState(parsedSetting.data);
+async function hydrateSettingStore() {
+	try {
+		if (!isTauri()) {
+			return;
+		}
+		const unparsedColorPreset = await tauriSettingStore.get("themeColorPreset");
+		if (unparsedColorPreset !== undefined) {
+			const parsedSetting = settingSchema.safeParse({ themeColorPreset: unparsedColorPreset });
+			if (parsedSetting.success) {
+				document.documentElement?.setAttribute?.("data-theme", parsedSetting.data.themeColorPreset);
+				useSettingStore.setState(parsedSetting.data);
+			}
 		}
 	}
-	useSettingStore.setState({ _hasHydrated: true });
-})();
+	catch (error) {
+		console.error("Failed to hydrate setting store:", error);
+	}
+	finally {
+		useSettingStore.setState({ _hasHydrated: true });
+	}
+}
+
+void hydrateSettingStore();

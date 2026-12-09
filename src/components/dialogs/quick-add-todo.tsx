@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
-import { FormProvider, useFieldArray, useForm } from "react-hook-form";
+import { useEffect } from "react";
+import { Controller, FormProvider, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -38,18 +39,31 @@ export default function QuickAddTodo({ open = false, onClose }: QuickAddTodoProp
 		},
 		resolver: zodResolver(todoSchema),
 	});
-	const values = methods.watch();
-	const { fields, update, append, remove } = useFieldArray({ control: methods.control, name: "todos" });
+	const { fields, append, remove, replace } = useFieldArray({ control: methods.control, name: "todos" });
+
+	useEffect(() => {
+		if (!open) {
+			methods.reset({ todos: [{ todo: "", completed: false }] });
+		}
+	}, [open, methods]);
 
 	const onSubmit = async (data: z.infer<typeof todoSchema>) => {
-		onClose();
-		addMultipleTodo(data.todos);
+		await addMultipleTodo(data.todos);
 		methods.reset({ todos: [{ todo: "", completed: false }] });
+		onClose();
 	};
 
 	const errors = methods.formState.errors.todos;
+
 	return (
-		<Dialog open={open} onOpenChange={onClose}>
+		<Dialog
+			open={open}
+			onOpenChange={(isOpen) => {
+				if (!isOpen) {
+					onClose();
+				}
+			}}
+		>
 			<DialogContent className="sm:max-w-[500px]">
 				<DialogHeader>
 					<DialogTitle>Quick Add Todo Item</DialogTitle>
@@ -57,40 +71,54 @@ export default function QuickAddTodo({ open = false, onClose }: QuickAddTodoProp
 				<FormProvider {...methods}>
 					<form onSubmit={methods.handleSubmit(onSubmit)}>
 						<div className="mb-4 flex flex-col gap-y-2">
-							{fields.map(({ id, completed }, i) => (
-								<div key={id} className="flex items-center gap-x-2">
-									<Checkbox
-										title="Completed"
-										checked={completed}
-										onCheckedChange={(value) => {
-											update(i, { todo: values.todos[i].todo, completed: !!value });
-										}}
+							{fields.map((field, i) => (
+								<div key={field.id} className="flex items-center gap-x-2">
+									<Controller
+										control={methods.control}
+										name={`todos.${i}.completed`}
+										render={({ field: checkboxField }) => (
+											<Checkbox
+												title="Completed"
+												checked={checkboxField.value}
+												onCheckedChange={value => checkboxField.onChange(value === true)}
+											/>
+										)}
 									/>
 									<div className="w-full">
 										<Input
 											id={`todos.${i}.todo`}
 											{...methods.register(`todos.${i}.todo`)}
 											placeholder="Todo Item"
-											autoFocus
+											autoFocus={i === fields.length - 1}
 											autoComplete="off"
 											autoCorrect="off"
 											spellCheck={false}
 											className={cn(!!errors?.[i]?.todo?.message && "border-red-600 text-red-600")}
 										/>
-										{!!errors?.[i]?.todo?.message && <p className="text-sm text-red-600 ml-1.5">{errors?.[i]?.todo?.message}</p>}
+										{!!errors?.[i]?.todo?.message && (
+											<p className="ml-1.5 text-sm text-red-600">{errors[i]?.todo?.message}</p>
+										)}
 									</div>
 									<div className="flex flex-shrink-0">
 										<Button
+											type="button"
 											size="icon"
+											variant="ghost"
+											disabled={fields.length <= 1}
+											aria-label="Remove todo item"
 											onClick={() => {
 												remove(i);
 											}}
-										><X />
+										>
+											<X />
 										</Button>
 									</div>
 								</div>
 							))}
-							<div className="w-full flex gap-x-2 mt-6">
+							{errors?.root?.message && (
+								<p className="ml-1.5 text-sm text-red-600">{errors.root.message}</p>
+							)}
+							<div className="mt-6 flex w-full gap-x-2">
 								<Button
 									type="button"
 									className="w-full"
@@ -100,19 +128,21 @@ export default function QuickAddTodo({ open = false, onClose }: QuickAddTodoProp
 											completed: false,
 										});
 									}}
-								>Add More
+								>
+									Add More
 								</Button>
 								<Button
 									type="button"
 									className="w-full"
 									onClick={() => {
-										methods.setValue("todos", [{
+										replace([{
 											todo: "",
 											completed: false,
 										}]);
 									}}
-									disabled={values.todos.length <= 1}
-								> Clear
+									disabled={fields.length <= 1}
+								>
+									Clear
 								</Button>
 							</div>
 						</div>

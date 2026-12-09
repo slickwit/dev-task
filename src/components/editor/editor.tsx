@@ -1,5 +1,6 @@
 import { EditorProvider, useCurrentEditor } from "@tiptap/react";
 import { Bold, Code, CodeSquare, Italic, List, ListOrdered, Quote, Redo, SeparatorHorizontal, Strikethrough, Undo } from "lucide-react";
+import { useMemo } from "react";
 
 import "./tiptap.css";
 
@@ -12,7 +13,7 @@ import {
 	TabsList,
 } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { useFileStore } from "@/store/file.store";
+import { selectOpenedTabs, useFileStore } from "@/store/file.store";
 
 import { useFileContext } from "../providers/file-provider";
 import EditorContextMenuContent from "./editor-context-menu-content";
@@ -22,13 +23,13 @@ import EditorMenuBar from "./menu-bar";
 // ----------------------------------------------------------------------
 
 export default function Editor() {
-	const activeTab = useFileStore(state => state.activeTab);
+	const activeTabId = useFileStore(state => state.activeTabId);
 	const setTabById = useFileStore(state => state.setTabById);
 
 	return (
 		<div className="h-full relative">
 			<div className="h-full flex flex-col">
-				<Tabs value={activeTab?.id ?? ""} className="h-full" onValueChange={setTabById}>
+				<Tabs value={activeTabId ?? ""} className="h-full" onValueChange={setTabById}>
 					<TabsList className="p-0 bg-transparent rounded-none w-full h-7">
 						<EditorMenuBar />
 					</TabsList>
@@ -41,8 +42,13 @@ export default function Editor() {
 
 function EditorList() {
 	const { editorDetailOpen } = useFileContext();
-	const openedTab = useFileStore(state => state.openedTab);
+	const files = useFileStore(state => state.files);
+	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const editorUpdate = useFileStore(state => state.editorUpdate);
+	const openedTab = useMemo(
+		() => selectOpenedTabs({ files, openedTabIds, activeTabId: null, _hasHydrated: true }),
+		[files, openedTabIds],
+	);
 
 	return (
 		openedTab.map(file => (
