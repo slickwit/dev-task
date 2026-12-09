@@ -119,7 +119,7 @@ export default function AppSidebar() {
 					<button
 						type="button"
 						onClick={() => void handleOpenExternalLink()}
-						className="w-36"
+						className="w-36 max-w-full"
 						title="Support on Buy Me A Coffee"
 						aria-label="Support on Buy Me A Coffee"
 					>

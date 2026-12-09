@@ -18,6 +18,10 @@ export const PRESET_OPTIONS = [
 
 export const THEME_MODES = ["light", "dark", "system"] as const;
 
+export const SIDEBAR_MIN_WIDTH = 160;
+export const SIDEBAR_MAX_WIDTH = 400;
+export const SIDEBAR_DEFAULT_WIDTH = 192;
+
 const tauriSettingStore = new LazyStore(".settings.dat", { autoSave: 600 });
 
 export const themePresetSchema = z.enum([
@@ -31,6 +35,7 @@ export const themePresetSchema = z.enum([
 	"green",
 ]);
 export const themeModeSchema = z.enum(THEME_MODES);
+export const sidebarWidthSchema = z.number().min(SIDEBAR_MIN_WIDTH).max(SIDEBAR_MAX_WIDTH);
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
 export type TThemeMode = z.infer<typeof themeModeSchema>;
@@ -38,18 +43,21 @@ export type TThemeMode = z.infer<typeof themeModeSchema>;
 interface ISettingState {
 	themeColorPreset: TThemeColorPreset;
 	themeMode: TThemeMode;
+	sidebarWidth: number;
 	_hasHydrated: boolean;
 }
 
 const defaultState: ISettingState = {
 	themeColorPreset: "default",
 	themeMode: "system",
+	sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
 	_hasHydrated: false,
 };
 
 interface ISettingAction {
 	updateColorPreset: (theme: TThemeColorPreset) => Promise<void>;
 	updateThemeMode: (mode: TThemeMode) => Promise<void>;
+	updateSidebarWidth: (width: number) => Promise<void>;
 }
 
 export function applyColorPresetToDom(preset: TThemeColorPreset) {
@@ -93,6 +101,15 @@ export const useSettingStore = create<ISettingState & ISettingAction>()(set => (
 			await tauriSettingStore.save();
 		}
 	},
+
+	updateSidebarWidth: async (width) => {
+		const clamped = Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)));
+		set({ sidebarWidth: clamped });
+		if (isTauri()) {
+			await tauriSettingStore.set("sidebarWidth", clamped);
+			await tauriSettingStore.save();
+		}
+	},
 }));
 
 async function hydrateSettingStore() {
@@ -109,9 +126,10 @@ async function hydrateSettingStore() {
 			return;
 		}
 
-		const [rawPreset, rawMode] = await Promise.all([
+		const [rawPreset, rawMode, rawSidebarWidth] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
 			tauriSettingStore.get("themeMode"),
+			tauriSettingStore.get("sidebarWidth"),
 		]);
 
 		let preset: TThemeColorPreset = "default";
@@ -135,11 +153,17 @@ async function hydrateSettingStore() {
 			}
 		}
 
+		const parsedWidth = sidebarWidthSchema.safeParse(rawSidebarWidth);
+		const sidebarWidth = parsedWidth.success
+			? parsedWidth.data
+			: SIDEBAR_DEFAULT_WIDTH;
+
 		applyColorPresetToDom(preset);
 		applyThemeModeToDom(mode);
 		useSettingStore.setState({
 			themeColorPreset: preset,
 			themeMode: mode,
+			sidebarWidth,
 		});
 
 		void tauriSettingStore.onKeyChange<unknown>("themeColorPreset", (value) => {
