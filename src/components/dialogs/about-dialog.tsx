@@ -1,4 +1,7 @@
+import { getVersion } from "@tauri-apps/api/app";
+import { isTauri } from "@tauri-apps/api/core";
 import { Code } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import {
 	Dialog,
@@ -8,6 +11,8 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { formatShortcut } from "@/lib/tauri";
+
+import packageJson from "../../../package.json";
 
 interface AboutDialogProps {
 	open: boolean;
@@ -24,6 +29,15 @@ const SHORTCUTS = [
 ] as const;
 
 export default function AboutDialog({ open, onClose }: AboutDialogProps) {
+	const [version, setVersion] = useState(packageJson.version);
+
+	useEffect(() => {
+		if (!open || !isTauri()) {
+			return;
+		}
+		void getVersion().then(setVersion).catch(() => {});
+	}, [open]);
+
 	return (
 		<Dialog
 			open={open}
@@ -38,6 +52,9 @@ export default function AboutDialog({ open, onClose }: AboutDialogProps) {
 					<DialogTitle className="flex items-center gap-2">
 						<Code className="size-5 text-primary" />
 						<span>DevTask~</span>
+						<span className="rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
+							v{version}
+						</span>
 					</DialogTitle>
 					<DialogDescription>
 						Desktop scratchpad for developer notes, code snippets, and quick todos.

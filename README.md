@@ -2,6 +2,10 @@
 
 # DevTask~
 
+![Version](https://img.shields.io/badge/version-0.6.0-blue)
+![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+
 ![Example image](example.png)
 
 </div>
@@ -14,24 +18,32 @@ With **DevTask~**, you get:
 
 - Seamless note-taking for your code snippets, ideas, and todos.
 - Auto-saving with reliable local persistence across sessions.
-- Syntax-highlighted code blocks and Markdown paste support.
+- Syntax-highlighted code blocks, Markdown paste, and copy-as-Markdown support.
 - Separate always-on-top Todo window with live multi-window synchronization.
-- Multiple themes and light/dark/system mode support.
-
-## Roadmap & Features
-
-- [x] **Markdown Parser:** Parse Markdown formatting when pasting text.
-- [x] **Separate Todo List:** Dedicated always-on-top Todo window synced live with the main window.
-- [x] **Multiple Themes:** Multiple color presets plus light/dark/system mode.
-- [x] **Menu & Shortcuts:** Working File/Edit/Theme menus and OS-aware keyboard shortcuts.
-- [ ] **Export/Import:** Export and import notes as Markdown or JSON files.
-- [ ] **Splashscreen:** Add optional app splashscreen.
+- Resizable sidebar, multiple color themes, and light/dark/system mode support.
 
 ## Download
 
-Pre-built installers for Windows and macOS are published on the [GitHub Releases](https://github.com/slickwit/dev-task/releases/latest) page.
+Latest version: **`v0.6.0`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
 
-### Run locally
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_0.6.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v0.6.0/dev-task_0.6.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_0.6.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v0.6.0/dev-task_0.6.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_0.6.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.6.0/dev-task_0.6.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_0.6.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.6.0/dev-task_0.6.0_x64.dmg) |
+
+## Roadmap & Features
+
+- [x] **Markdown Parser:** Parse Markdown formatting when pasting text and copy notes as Markdown.
+- [x] **Separate Todo List:** Dedicated always-on-top Todo window synced live with the main window.
+- [x] **Multiple Themes:** Multiple color presets plus light/dark/system mode synced across windows.
+- [x] **Menu, Context Menu & Shortcuts:** Working File/Edit/Theme menus, rich editor context menu, and OS-aware shortcuts.
+- [x] **Resizable Sidebar:** Drag-to-resize sidebar with automatic max-width clamping and persistence.
+- [ ] **Export/Import:** Export and import notes as Markdown or JSON files.
+- [ ] **Splashscreen:** Add optional app splashscreen.
+
+## Run Locally
 
 1. **Clone the Repository:**
 
@@ -62,3 +74,14 @@ pnpm lint
 pnpm test
 pnpm build
 ```
+
+## Publishing a Release
+
+Installers for Windows and macOS are built automatically via GitHub Actions ([.github/workflows/release.yml](./.github/workflows/release.yml)) whenever a version tag is pushed:
+
+```bash
+git tag v0.6.0
+git push origin v0.6.0
+```
+
+This creates a draft GitHub Release with all `.exe`, `.msi`, and `.dmg` installers attached for review before publishing.
