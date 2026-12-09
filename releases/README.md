@@ -2,6 +2,22 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.5.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.5.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.5.0/dev-task_1.5.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.5.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.5.0/dev-task_1.5.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.5.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.5.0/dev-task_1.5.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.5.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.5.0/dev-task_1.5.0_x64.dmg) |
+
+### Highlights
+
+- **Built-In Theme Contrast Overhaul:** Rebuilt all 8 built-in themes (`default`, `orange`, `coffee`, `rose`, `zinc`, `midnight`, `purple`, `green`) with a 3-level surface hierarchy (sidebar, editor, elevated cards/menus), soft charcoal dark surfaces, neutral hover accents, mode-tuned WCAG-readable primaries, and consistent destructive reds.
+- **Custom Themes (Create, Manage & JSON Export/Import):** Separated **Custom Themes** section in the Theme menu with a live Light & Dark preview creator/editor (pick 3 hex colors and contrast/surfaces are generated automatically), live multi-window sync to the Todo window, and `.json` theme export/import.
+
 ## v1.4.0
 
 ### Downloads

@@ -23,4 +23,41 @@ describe("setting store tray preference", () => {
 		await useSettingStore.getState().updateCloseToTray(true);
 		expect(useSettingStore.getState().closeToTray).toBe(true);
 	});
+
+	it("creates, activates, imports, and deletes custom themes cleanly", async () => {
+		useSettingStore.setState({
+			customThemes: [],
+			activeCustomThemeId: null,
+			themeColorPreset: "default",
+		});
+
+		const created = await useSettingStore.getState().saveCustomTheme({
+			name: "Ocean",
+			primary: "#0284c7",
+			lightBackground: "#f8fafc",
+			darkBackground: "#101720",
+		});
+
+		expect(useSettingStore.getState().customThemes).toHaveLength(1);
+		expect(useSettingStore.getState().activeCustomThemeId).toBe(created.id);
+
+		// Importing a theme with a colliding name deduplicates cleanly
+		const imported = await useSettingStore.getState().importCustomThemes([
+			{
+				id: "imported-1",
+				name: "Ocean",
+				primary: "#0ea5e9",
+				lightBackground: "#f8fafc",
+				darkBackground: "#101720",
+			},
+		], false);
+
+		expect(imported[0].name).toBe("Ocean (2)");
+		expect(useSettingStore.getState().customThemes).toHaveLength(2);
+
+		// Deleting the active custom theme falls back to built-in preset
+		await useSettingStore.getState().deleteCustomTheme(created.id);
+		expect(useSettingStore.getState().activeCustomThemeId).toBeNull();
+		expect(useSettingStore.getState().customThemes).toHaveLength(1);
+	});
 });

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { applyColorPresetToDom, applyThemeModeToDom, useSettingStore } from "@/store/setting.store";
+import { applyResolvedThemeToDom, useSettingStore } from "@/store/setting.store";
 
 interface ThemeProviderProps {
 	children?: React.ReactNode;
@@ -9,23 +9,33 @@ interface ThemeProviderProps {
 export default function ThemeProvider({ children }: ThemeProviderProps) {
 	const themeMode = useSettingStore(state => state.themeMode);
 	const themeColorPreset = useSettingStore(state => state.themeColorPreset);
+	const customThemes = useSettingStore(state => state.customThemes);
+	const activeCustomThemeId = useSettingStore(state => state.activeCustomThemeId);
 
 	useEffect(() => {
-		applyColorPresetToDom(themeColorPreset);
-	}, [themeColorPreset]);
-
-	useEffect(() => {
-		applyThemeModeToDom(themeMode);
+		applyResolvedThemeToDom({
+			themeColorPreset,
+			themeMode,
+			customThemes,
+			activeCustomThemeId,
+		});
 
 		if (themeMode !== "system") {
 			return;
 		}
 
 		const mql = window.matchMedia("(prefers-color-scheme: dark)");
-		const handleChange = () => applyThemeModeToDom("system");
+		const handleChange = () => {
+			applyResolvedThemeToDom(useSettingStore.getState());
+		};
 		mql.addEventListener("change", handleChange);
 		return () => mql.removeEventListener("change", handleChange);
-	}, [themeMode]);
+	}, [
+		themeColorPreset,
+		themeMode,
+		customThemes,
+		activeCustomThemeId,
+	]);
 
 	return <>{children}</>;
 }

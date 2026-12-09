@@ -3,17 +3,25 @@ import { LazyStore } from "@tauri-apps/plugin-store";
 import { z } from "zod";
 import { create } from "zustand";
 
+import type { TCustomTheme } from "@/lib/custom-theme";
+
+import {
+	applyCustomThemeVarsToDom,
+	clearCustomThemeVarsFromDom,
+	customThemeSchema,
+} from "@/lib/custom-theme";
+
 // ----------------------------------------------------------------------
 
 export const PRESET_OPTIONS = [
-	["default", "#88a3f1"],
-	["orange", "#F97316"],
-	["coffee", "#bb8658"],
-	["rose", "#E11D48"],
-	["zinc", "#18181B"],
-	["midnight", "#d3d3d3"],
-	["purple", "#7738DC"],
-	["green", "#005b4c"],
+	["default", "#2962e0"],
+	["orange", "#e8650c"],
+	["coffee", "#a56231"],
+	["rose", "#dd1d4a"],
+	["zinc", "#252529"],
+	["midnight", "#214ec9"],
+	["purple", "#7230db"],
+	["green", "#178c68"],
 ] as const;
 
 export const THEME_MODES = ["light", "dark", "system"] as const;
@@ -38,6 +46,7 @@ export const themeModeSchema = z.enum(THEME_MODES);
 export const sidebarWidthSchema = z.number().min(SIDEBAR_MIN_WIDTH).max(SIDEBAR_MAX_WIDTH);
 export const confirmCloseUnsavedSchema = z.boolean();
 export const closeToTraySchema = z.boolean();
+export const customThemesListSchema = z.array(customThemeSchema);
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
 export type TThemeMode = z.infer<typeof themeModeSchema>;
@@ -45,6 +54,8 @@ export type TThemeMode = z.infer<typeof themeModeSchema>;
 interface ISettingState {
 	themeColorPreset: TThemeColorPreset;
 	themeMode: TThemeMode;
+	customThemes: TCustomTheme[];
+	activeCustomThemeId: string | null;
 	sidebarWidth: number;
 	confirmCloseUnsaved: boolean;
 	closeToTray: boolean;
@@ -54,6 +65,8 @@ interface ISettingState {
 const defaultState: ISettingState = {
 	themeColorPreset: "default",
 	themeMode: "system",
+	customThemes: [],
+	activeCustomThemeId: null,
 	sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
 	confirmCloseUnsaved: true,
 	closeToTray: true,
@@ -63,15 +76,26 @@ const defaultState: ISettingState = {
 interface ISettingAction {
 	updateColorPreset: (theme: TThemeColorPreset) => Promise<void>;
 	updateThemeMode: (mode: TThemeMode) => Promise<void>;
+	selectCustomTheme: (id: string) => Promise<void>;
+	saveCustomTheme: (input: Omit<TCustomTheme, "id"> & { id?: string }, activate?: boolean) => Promise<TCustomTheme>;
+	deleteCustomTheme: (id: string) => Promise<void>;
+	importCustomThemes: (incoming: TCustomTheme[], activateFirst?: boolean) => Promise<TCustomTheme[]>;
 	updateSidebarWidth: (width: number) => Promise<void>;
 	updateConfirmCloseUnsaved: (confirm: boolean) => Promise<void>;
 	updateCloseToTray: (enabled: boolean) => Promise<void>;
+}
+
+export function resolveIsDarkMode(mode: TThemeMode): boolean {
+	const prefersDark = typeof window !== "undefined"
+		&& window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+	return mode === "dark" || (mode === "system" && prefersDark);
 }
 
 export function applyColorPresetToDom(preset: TThemeColorPreset) {
 	if (typeof document === "undefined") {
 		return;
 	}
+	clearCustomThemeVarsFromDom();
 	document.documentElement.setAttribute("data-theme", preset);
 }
 
@@ -79,28 +103,48 @@ export function applyThemeModeToDom(mode: TThemeMode) {
 	if (typeof document === "undefined") {
 		return;
 	}
-	const prefersDark = typeof window !== "undefined"
-		&& window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-	const isDark = mode === "dark" || (mode === "system" && prefersDark);
+	const isDark = resolveIsDarkMode(mode);
 	document.documentElement.classList.toggle("dark", isDark);
 	document.documentElement.style.colorScheme = isDark ? "dark" : "light";
 }
 
-export const useSettingStore = create<ISettingState & ISettingAction>()(set => ({
+export function applyResolvedThemeToDom(state: Pick<
+	ISettingState,
+	"themeColorPreset" | "themeMode" | "customThemes" | "activeCustomThemeId"
+>) {
+	applyThemeModeToDom(state.themeMode);
+	const activeCustom = state.activeCustomThemeId
+		? state.customThemes.find(t => t.id === state.activeCustomThemeId) ?? null
+		: null;
+	if (activeCustom) {
+		applyCustomThemeVarsToDom(activeCustom, resolveIsDarkMode(state.themeMode));
+	}
+	else {
+		applyColorPresetToDom(state.themeColorPreset);
+	}
+}
+
+export const useSettingStore = create<ISettingState & ISettingAction>()((set, get) => ({
 	...defaultState,
 
 	updateColorPreset: async (name) => {
-		set({ themeColorPreset: name });
-		applyColorPresetToDom(name);
+		set({
+			themeColorPreset: name,
+			activeCustomThemeId: null,
+		});
+		applyResolvedThemeToDom(get());
 		if (isTauri()) {
-			await tauriSettingStore.set("themeColorPreset", name);
+			await Promise.all([
+				tauriSettingStore.set("themeColorPreset", name),
+				tauriSettingStore.set("activeCustomThemeId", null),
+			]);
 			await tauriSettingStore.save();
 		}
 	},
 
 	updateThemeMode: async (mode) => {
 		set({ themeMode: mode });
-		applyThemeModeToDom(mode);
+		applyResolvedThemeToDom(get());
 		if (typeof localStorage !== "undefined") {
 			localStorage.setItem("theme", mode);
 		}
@@ -108,6 +152,125 @@ export const useSettingStore = create<ISettingState & ISettingAction>()(set => (
 			await tauriSettingStore.set("themeMode", mode);
 			await tauriSettingStore.save();
 		}
+	},
+
+	selectCustomTheme: async (id) => {
+		const exists = get().customThemes.some(t => t.id === id);
+		if (!exists) {
+			return;
+		}
+		set({ activeCustomThemeId: id });
+		applyResolvedThemeToDom(get());
+		if (isTauri()) {
+			await tauriSettingStore.set("activeCustomThemeId", id);
+			await tauriSettingStore.save();
+		}
+	},
+
+	saveCustomTheme: async (input, activate = true) => {
+		const { customThemes, activeCustomThemeId } = get();
+		const normalized: TCustomTheme = {
+			id: input.id ?? crypto.randomUUID(),
+			name: input.name.trim(),
+			primary: input.primary.toLowerCase(),
+			lightBackground: input.lightBackground.toLowerCase(),
+			darkBackground: input.darkBackground.toLowerCase(),
+		};
+
+		const existingIndex = customThemes.findIndex(t => t.id === normalized.id);
+		const nextThemes = existingIndex >= 0
+			? customThemes.map(t => (t.id === normalized.id
+					? normalized
+					: t))
+			: [...customThemes, normalized];
+		const nextActiveId = activate ? normalized.id : activeCustomThemeId;
+
+		set({
+			customThemes: nextThemes,
+			activeCustomThemeId: nextActiveId,
+		});
+		applyResolvedThemeToDom(get());
+
+		if (isTauri()) {
+			await Promise.all([
+				tauriSettingStore.set("customThemes", nextThemes),
+				tauriSettingStore.set("activeCustomThemeId", nextActiveId),
+			]);
+			await tauriSettingStore.save();
+		}
+
+		return normalized;
+	},
+
+	deleteCustomTheme: async (id) => {
+		const { customThemes, activeCustomThemeId } = get();
+		const nextThemes = customThemes.filter(t => t.id !== id);
+		const nextActiveId = activeCustomThemeId === id
+			? null
+			: activeCustomThemeId;
+
+		set({
+			customThemes: nextThemes,
+			activeCustomThemeId: nextActiveId,
+		});
+		applyResolvedThemeToDom(get());
+
+		if (isTauri()) {
+			await Promise.all([
+				tauriSettingStore.set("customThemes", nextThemes),
+				tauriSettingStore.set("activeCustomThemeId", nextActiveId),
+			]);
+			await tauriSettingStore.save();
+		}
+	},
+
+	importCustomThemes: async (incoming, activateFirst = true) => {
+		if (incoming.length === 0) {
+			return [];
+		}
+
+		const { customThemes, activeCustomThemeId } = get();
+		const usedNames = new Set(customThemes.map(t => t.name.toLowerCase()));
+		const added: TCustomTheme[] = incoming.map((item) => {
+			let resolvedName = item.name.trim();
+			if (usedNames.has(resolvedName.toLowerCase())) {
+				let suffix = 2;
+				while (usedNames.has(`${resolvedName} (${suffix})`.toLowerCase())) {
+					suffix += 1;
+				}
+				resolvedName = `${resolvedName} (${suffix})`;
+			}
+			usedNames.add(resolvedName.toLowerCase());
+			return {
+				id: crypto.randomUUID(),
+				name: resolvedName,
+				primary: item.primary.toLowerCase(),
+				lightBackground: item.lightBackground.toLowerCase(),
+				darkBackground: item.darkBackground.toLowerCase(),
+			};
+		});
+
+		const nextThemes = [
+			...customThemes,
+			...added,
+		];
+		const nextActiveId = activateFirst ? added[0].id : activeCustomThemeId;
+
+		set({
+			customThemes: nextThemes,
+			activeCustomThemeId: nextActiveId,
+		});
+		applyResolvedThemeToDom(get());
+
+		if (isTauri()) {
+			await Promise.all([
+				tauriSettingStore.set("customThemes", nextThemes),
+				tauriSettingStore.set("activeCustomThemeId", nextActiveId),
+			]);
+			await tauriSettingStore.save();
+		}
+
+		return added;
 	},
 
 	updateSidebarWidth: async (width) => {
@@ -147,18 +310,27 @@ async function hydrateSettingStore() {
 				: null;
 			const parsedLocalMode = themeModeSchema.safeParse(storedLocalMode);
 			const mode = parsedLocalMode.success ? parsedLocalMode.data : "system";
-			applyThemeModeToDom(mode);
-			applyColorPresetToDom("default");
 			useSettingStore.setState({ themeMode: mode });
+			applyResolvedThemeToDom(useSettingStore.getState());
 			return;
 		}
 
-		const [rawPreset, rawMode, rawSidebarWidth, rawConfirmClose, rawCloseToTray] = await Promise.all([
+		const [
+			rawPreset,
+			rawMode,
+			rawSidebarWidth,
+			rawConfirmClose,
+			rawCloseToTray,
+			rawCustomThemes,
+			rawActiveCustomId,
+		] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
 			tauriSettingStore.get("themeMode"),
 			tauriSettingStore.get("sidebarWidth"),
 			tauriSettingStore.get("confirmCloseUnsaved"),
 			tauriSettingStore.get("closeToTray"),
+			tauriSettingStore.get("customThemes"),
+			tauriSettingStore.get("activeCustomThemeId"),
 		]);
 
 		let preset: TThemeColorPreset = "default";
@@ -173,7 +345,6 @@ async function hydrateSettingStore() {
 			mode = parsedMode.data;
 		}
 		else if (typeof localStorage !== "undefined") {
-			// Migrate legacy next-themes localStorage setting if present
 			const legacyMode = themeModeSchema.safeParse(localStorage.getItem("theme"));
 			if (legacyMode.success) {
 				mode = legacyMode.data;
@@ -197,15 +368,26 @@ async function hydrateSettingStore() {
 			? parsedCloseToTray.data
 			: true;
 
-		applyColorPresetToDom(preset);
-		applyThemeModeToDom(mode);
+		const parsedCustomThemes = customThemesListSchema.safeParse(rawCustomThemes);
+		const customThemes = parsedCustomThemes.success
+			? parsedCustomThemes.data
+			: [];
+
+		const activeCustomThemeId = typeof rawActiveCustomId === "string"
+			&& customThemes.some(t => t.id === rawActiveCustomId)
+			? rawActiveCustomId
+			: null;
+
 		useSettingStore.setState({
 			themeColorPreset: preset,
 			themeMode: mode,
+			customThemes,
+			activeCustomThemeId,
 			sidebarWidth,
 			confirmCloseUnsaved,
 			closeToTray,
 		});
+		applyResolvedThemeToDom(useSettingStore.getState());
 
 		void invoke("set_close_to_tray", { enabled: closeToTray }).catch((error) => {
 			console.error("Failed to sync initial closeToTray setting:", error);
@@ -214,16 +396,34 @@ async function hydrateSettingStore() {
 		void tauriSettingStore.onKeyChange<unknown>("themeColorPreset", (value) => {
 			const parsed = themePresetSchema.safeParse(value);
 			if (parsed.success && parsed.data !== useSettingStore.getState().themeColorPreset) {
-				applyColorPresetToDom(parsed.data);
 				useSettingStore.setState({ themeColorPreset: parsed.data });
+				applyResolvedThemeToDom(useSettingStore.getState());
 			}
 		});
 
 		void tauriSettingStore.onKeyChange<unknown>("themeMode", (value) => {
 			const parsed = themeModeSchema.safeParse(value);
 			if (parsed.success && parsed.data !== useSettingStore.getState().themeMode) {
-				applyThemeModeToDom(parsed.data);
 				useSettingStore.setState({ themeMode: parsed.data });
+				applyResolvedThemeToDom(useSettingStore.getState());
+			}
+		});
+
+		void tauriSettingStore.onKeyChange<unknown>("customThemes", (value) => {
+			const parsed = customThemesListSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ customThemes: parsed.data });
+				applyResolvedThemeToDom(useSettingStore.getState());
+			}
+		});
+
+		void tauriSettingStore.onKeyChange<unknown>("activeCustomThemeId", (value) => {
+			const nextId = typeof value === "string"
+				? value
+				: null;
+			if (nextId !== useSettingStore.getState().activeCustomThemeId) {
+				useSettingStore.setState({ activeCustomThemeId: nextId });
+				applyResolvedThemeToDom(useSettingStore.getState());
 			}
 		});
 	}
