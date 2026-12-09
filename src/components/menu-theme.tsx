@@ -33,7 +33,9 @@ export default function ThemeToggle() {
 	return (
 		<>
 			<MenubarMenu>
-				<MenubarTrigger className="rounded-none">Theme</MenubarTrigger>
+				<MenubarTrigger className="h-6 rounded-md px-2 text-xs font-normal text-muted-foreground hover:bg-sidebar-accent hover:text-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground">
+					Theme
+				</MenubarTrigger>
 				<MenubarContent forceMount sideOffset={0} className="w-56 rounded-sm">
 					<MenubarLabel className="text-xs">
 						Mode

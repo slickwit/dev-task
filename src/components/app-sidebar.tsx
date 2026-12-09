@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Coffee, File, Lock, LockOpen, Pin, PinOff, Plus } from "lucide-react";
+import { Coffee, File, FilePlus, Lock, LockOpen, Pencil, Pin, PinOff, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TFile } from "@/store/file.store";
@@ -221,6 +221,7 @@ export default function AppSidebar() {
 								)}
 					</ContextMenuItem>
 					<ContextMenuItem onClick={newFileDialog.onTrue}>
+						<FilePlus className="mr-2 size-3.5" />
 						New File
 					</ContextMenuItem>
 					<ContextMenuSeparator />
@@ -232,12 +233,16 @@ export default function AppSidebar() {
 						updateFileDialog.onTrue();
 					}}
 					>
+						<Pencil className="mr-2 size-3.5" />
 						Rename
 					</ContextMenuItem>
-					<ContextMenuItem onClick={() => {
-						void deleteFile(f.id);
-					}}
+					<ContextMenuItem
+						className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+						onClick={() => {
+							void deleteFile(f.id);
+						}}
 					>
+						<Trash2 className="mr-2 size-3.5" />
 						Delete
 					</ContextMenuItem>
 				</ContextMenuContent>

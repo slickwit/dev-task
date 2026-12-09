@@ -158,236 +158,254 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 	return (
 		<>
 			<header
-				className="titlebar z-50 flex h-9 w-full flex-shrink-0 items-center justify-between border-b bg-background px-0.5"
+				className="titlebar z-50 grid h-9 w-full flex-shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b bg-sidebar pl-1.5"
 				data-tauri-drag-region
 			>
-				<Menubar className="gap-0 rounded-none border-0 bg-transparent p-0 shadow-none [&>button]:h-9">
-					<MenubarMenu>
-						<MenubarTrigger className="h-9 rounded-none font-bold text-primary">
-							<Code className="mr-1 h-3.5 w-4" />
-							<span className="text-xs font-bold">DevTask~</span>
-						</MenubarTrigger>
-						<MenubarContent sideOffset={0} className="w-64 rounded-sm">
-							<MenubarItem className="text-xs" onClick={aboutDialog.onTrue}>
-								About App
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarCheckboxItem
-								className="text-xs"
-								checked={closeToTray}
-								onCheckedChange={checked => void updateCloseToTray(Boolean(checked))}
-							>
-								Close to System Tray
-							</MenubarCheckboxItem>
-							<MenubarItem className="text-xs" onClick={() => void handleHideToTray()}>
-								Hide to Tray
-								<MenubarShortcut>Ctrl+Shift+Space</MenubarShortcut>
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarItem className="text-xs" onClick={() => void handleQuitApp()}>
-								Quit DevTask~
-							</MenubarItem>
-						</MenubarContent>
-					</MenubarMenu>
-					<MenubarMenu>
-						<MenubarTrigger className="relative rounded-none">File</MenubarTrigger>
-						<MenubarContent sideOffset={0} className="w-72 rounded-sm">
-							<MenubarItem className="text-xs" onClick={() => void addFile()}>
-								New Tab <MenubarShortcut>{formatShortcut("Mod+T")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem className="text-xs" onClick={openQuickAddTodo}>
-								Quick Add Todo <MenubarShortcut>{formatShortcut("Mod+Shift+T")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								disabled={!activeTabId}
-								onClick={() => void togglePinFile()}
-							>
-								{isActivePinned ? "Unpin Note" : "Pin Note"}
-								<MenubarShortcut>{formatShortcut("Mod+Shift+P")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								disabled={!activeTabId || (isActiveEncrypted && !isActiveUnlocked)}
-								onClick={() => openEncryptDialog()}
-							>
-								{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock Note…"}
-								<MenubarShortcut>{formatShortcut("Mod+Shift+L")}</MenubarShortcut>
-							</MenubarItem>
-							{unlockedFileIds.length > 0 && (
+				<div className="flex min-w-0 items-center">
+					<Menubar className="h-auto gap-0.5 space-x-0 rounded-none border-0 bg-transparent p-0 shadow-none">
+						<MenubarMenu>
+							<MenubarTrigger className="h-6 gap-1.5 rounded-md px-2 text-xs font-semibold text-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent">
+								<Code className="size-3.5 text-primary" />
+								<span>DevTask~</span>
+							</MenubarTrigger>
+							<MenubarContent sideOffset={0} className="w-64 rounded-sm">
+								<MenubarItem className="text-xs" onClick={aboutDialog.onTrue}>
+									About App
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarCheckboxItem
+									className="text-xs"
+									checked={closeToTray}
+									onCheckedChange={checked => void updateCloseToTray(Boolean(checked))}
+								>
+									Close to System Tray
+								</MenubarCheckboxItem>
+								<MenubarItem className="text-xs" onClick={() => void handleHideToTray()}>
+									Hide to Tray
+									<MenubarShortcut>Ctrl+Shift+Space</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem className="text-xs" onClick={() => void handleQuitApp()}>
+									Quit DevTask~
+								</MenubarItem>
+							</MenubarContent>
+						</MenubarMenu>
+						<MenubarMenu>
+							<MenubarTrigger className="relative h-6 rounded-md px-2 text-xs font-normal text-muted-foreground hover:bg-sidebar-accent hover:text-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground">
+								File
+							</MenubarTrigger>
+							<MenubarContent sideOffset={0} className="w-72 rounded-sm">
+								<MenubarItem className="text-xs" onClick={() => void addFile()}>
+									New Tab <MenubarShortcut>{formatShortcut("Mod+T")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem className="text-xs" onClick={openQuickAddTodo}>
+									Quick Add Todo <MenubarShortcut>{formatShortcut("Mod+Shift+T")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									disabled={!activeTabId}
+									onClick={() => void togglePinFile()}
+								>
+									{isActivePinned ? "Unpin Note" : "Pin Note"}
+									<MenubarShortcut>{formatShortcut("Mod+Shift+P")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									disabled={!activeTabId || (isActiveEncrypted && !isActiveUnlocked)}
+									onClick={() => openEncryptDialog()}
+								>
+									{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock Note…"}
+									<MenubarShortcut>{formatShortcut("Mod+Shift+L")}</MenubarShortcut>
+								</MenubarItem>
+								{unlockedFileIds.length > 0 && (
+									<MenubarItem
+										className="text-xs"
+										onClick={async () => {
+											await lockAllFiles();
+											notify({ ok: true, message: "All unlocked notes locked." });
+										}}
+									>
+										Lock All Unlocked Notes ({unlockedFileIds.length})
+									</MenubarItem>
+								)}
+								<MenubarSeparator />
+								<MenubarItem
+									className="text-xs"
+									disabled={!activeTabId}
+									onClick={() => void saveFile()}
+								>
+									Save <MenubarShortcut>{formatShortcut("Mod+S")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem className="text-xs" onClick={() => void saveAll()}>
+									Save All <MenubarShortcut>{formatShortcut("Mod+Shift+S")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
 								<MenubarItem
 									className="text-xs"
 									onClick={async () => {
-										await lockAllFiles();
-										notify({ ok: true, message: "All unlocked notes locked." });
+										notify(await importMarkdownNotes());
 									}}
 								>
-									Lock All Unlocked Notes ({unlockedFileIds.length})
+									Import Note (.md / .txt)…
+									<MenubarShortcut>{formatShortcut("Mod+O")}</MenubarShortcut>
 								</MenubarItem>
-							)}
-							<MenubarSeparator />
-							<MenubarItem
-								className="text-xs"
-								disabled={!activeTabId}
-								onClick={() => void saveFile()}
-							>
-								Save <MenubarShortcut>{formatShortcut("Mod+S")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem className="text-xs" onClick={() => void saveAll()}>
-								Save All <MenubarShortcut>{formatShortcut("Mod+Shift+S")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarItem
-								className="text-xs"
-								onClick={async () => {
-									notify(await importMarkdownNotes());
-								}}
-							>
-								Import Note (.md / .txt)…
-								<MenubarShortcut>{formatShortcut("Mod+O")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								disabled={!activeTabId}
-								onClick={async () => {
-									notify(await exportActiveNoteAsMarkdown());
-								}}
-							>
-								Export Note (.md)…
-								<MenubarShortcut>{formatShortcut("Mod+Shift+E")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarItem
-								className="text-xs"
-								onClick={async () => {
-									notify(await importWorkspaceBackup());
-								}}
-							>
-								Import Backup (.json)…
-								<MenubarShortcut>{formatShortcut("Mod+Alt+O")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								onClick={openSelectiveExport}
-							>
-								Export Selected (.md / .json)…
-								<MenubarShortcut>{formatShortcut("Mod+Shift+B")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								onClick={async () => {
-									notify(await exportWorkspaceBackup());
-								}}
-							>
-								Export All Backup (.json)…
-								<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
-							</MenubarItem>
-						</MenubarContent>
-					</MenubarMenu>
-					<MenubarMenu>
-						<MenubarTrigger className="rounded-none">Edit</MenubarTrigger>
-						<MenubarContent sideOffset={0} className="rounded-sm">
-							<MenubarItem
-								className="text-xs"
-								disabled={!editor || !editor.can().chain().focus().undo().run()}
-								onClick={() => editor?.chain().focus().undo().run()}
-							>
-								Undo <MenubarShortcut>{formatShortcut("Mod+Z")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								disabled={!editor || !editor.can().chain().focus().redo().run()}
-								onClick={() => editor?.chain().focus().redo().run()}
-							>
-								Redo <MenubarShortcut>{formatShortcut("Mod+Shift+Z")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarItem
-								className="text-xs"
-								disabled={!editor}
-								onClick={() => void handleCut()}
-							>
-								Cut <MenubarShortcut>{formatShortcut("Mod+X")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								disabled={!editor}
-								onClick={() => void handleCopy()}
-							>
-								Copy <MenubarShortcut>{formatShortcut("Mod+C")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem
-								className="text-xs"
-								disabled={!editor}
-								onClick={() => void handlePaste()}
-							>
-								Paste <MenubarShortcut>{formatShortcut("Mod+V")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarSeparator />
-							<MenubarItem
-								className="text-xs"
-								disabled={!editor}
-								onClick={() => editor?.chain().focus().selectAll().run()}
-							>
-								Select All <MenubarShortcut>{formatShortcut("Mod+A")}</MenubarShortcut>
-							</MenubarItem>
-						</MenubarContent>
-					</MenubarMenu>
+								<MenubarItem
+									className="text-xs"
+									disabled={!activeTabId}
+									onClick={async () => {
+										notify(await exportActiveNoteAsMarkdown());
+									}}
+								>
+									Export Note (.md)…
+									<MenubarShortcut>{formatShortcut("Mod+Shift+E")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem
+									className="text-xs"
+									onClick={async () => {
+										notify(await importWorkspaceBackup());
+									}}
+								>
+									Import Backup (.json)…
+									<MenubarShortcut>{formatShortcut("Mod+Alt+O")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									onClick={openSelectiveExport}
+								>
+									Export Selected (.md / .json)…
+									<MenubarShortcut>{formatShortcut("Mod+Shift+B")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									onClick={async () => {
+										notify(await exportWorkspaceBackup());
+									}}
+								>
+									Export All Backup (.json)…
+									<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
+								</MenubarItem>
+							</MenubarContent>
+						</MenubarMenu>
+						<MenubarMenu>
+							<MenubarTrigger className="h-6 rounded-md px-2 text-xs font-normal text-muted-foreground hover:bg-sidebar-accent hover:text-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground">
+								Edit
+							</MenubarTrigger>
+							<MenubarContent sideOffset={0} className="rounded-sm">
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor || !editor.can().chain().focus().undo().run()}
+									onClick={() => editor?.chain().focus().undo().run()}
+								>
+									Undo <MenubarShortcut>{formatShortcut("Mod+Z")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor || !editor.can().chain().focus().redo().run()}
+									onClick={() => editor?.chain().focus().redo().run()}
+								>
+									Redo <MenubarShortcut>{formatShortcut("Mod+Shift+Z")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor}
+									onClick={() => void handleCut()}
+								>
+									Cut <MenubarShortcut>{formatShortcut("Mod+X")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor}
+									onClick={() => void handleCopy()}
+								>
+									Copy <MenubarShortcut>{formatShortcut("Mod+C")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor}
+									onClick={() => void handlePaste()}
+								>
+									Paste <MenubarShortcut>{formatShortcut("Mod+V")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor}
+									onClick={() => editor?.chain().focus().selectAll().run()}
+								>
+									Select All <MenubarShortcut>{formatShortcut("Mod+A")}</MenubarShortcut>
+								</MenubarItem>
+							</MenubarContent>
+						</MenubarMenu>
 
-					<MenubarMenu>
-						<MenubarTrigger className="rounded-none">View</MenubarTrigger>
-						<MenubarContent sideOffset={0} className="w-60 rounded-sm">
-							<MenubarCheckboxItem
-								className="text-xs"
-								checked={sidebarOpen}
-								onCheckedChange={() => onToggleSidebar?.()}
-							>
-								Sidebar
-								<MenubarShortcut>{formatShortcut("Mod+\\")}</MenubarShortcut>
-							</MenubarCheckboxItem>
-							<MenubarCheckboxItem
-								className="text-xs"
-								checked={editorDetailOpen}
-								onCheckedChange={editorDetailToggle}
-							>
-								Formatting Toolbar
-							</MenubarCheckboxItem>
-							<MenubarSeparator />
-							<MenubarItem className="text-xs" onClick={openCommandPalette}>
-								Quick Search…
-								<MenubarShortcut>{formatShortcut("Mod+K")}</MenubarShortcut>
-							</MenubarItem>
-							<MenubarItem className="text-xs" onClick={() => void handleOpenTodo()}>
-								Open Todo Window
-							</MenubarItem>
-						</MenubarContent>
-					</MenubarMenu>
+						<MenubarMenu>
+							<MenubarTrigger className="h-6 rounded-md px-2 text-xs font-normal text-muted-foreground hover:bg-sidebar-accent hover:text-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-foreground">
+								View
+							</MenubarTrigger>
+							<MenubarContent sideOffset={0} className="w-60 rounded-sm">
+								<MenubarCheckboxItem
+									className="text-xs"
+									checked={sidebarOpen}
+									onCheckedChange={() => onToggleSidebar?.()}
+								>
+									Sidebar
+									<MenubarShortcut>{formatShortcut("Mod+\\")}</MenubarShortcut>
+								</MenubarCheckboxItem>
+								<MenubarCheckboxItem
+									className="text-xs"
+									checked={editorDetailOpen}
+									onCheckedChange={editorDetailToggle}
+								>
+									Formatting Toolbar
+								</MenubarCheckboxItem>
+								<MenubarSeparator />
+								<MenubarItem className="text-xs" onClick={openCommandPalette}>
+									Quick Search…
+									<MenubarShortcut>{formatShortcut("Mod+K")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem className="text-xs" onClick={() => void handleOpenTodo()}>
+									Open Todo Window
+								</MenubarItem>
+							</MenubarContent>
+						</MenubarMenu>
 
-					<ThemeToggle />
-				</Menubar>
-				<div className="flex items-center gap-x-2">
+						<ThemeToggle />
+					</Menubar>
+				</div>
+
+				{/* Centered VS Code / Cursor-style command search bar */}
+				<div className="flex items-center justify-center px-2" data-tauri-drag-region>
 					<Button
 						type="button"
 						variant="ghost"
 						onClick={openCommandPalette}
-						className="h-7 gap-2 rounded-sm border bg-muted/40 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-						title={`Quick Search (${formatShortcut("Mod+K")})`}
+						className="h-6 w-48 justify-between gap-2 rounded-md border border-border/80 bg-background/70 px-2.5 text-xs font-normal text-muted-foreground hover:border-border hover:bg-background hover:text-foreground sm:w-72 md:w-80"
+						title={`Quick Search & Commands (${formatShortcut("Mod+K")})`}
 						aria-label="Open Quick Search"
 					>
-						<Search className="size-3.5" />
-						<span className="hidden sm:inline">Search…</span>
-						<kbd className="hidden rounded border bg-background px-1 font-mono text-[10px] sm:inline">
+						<span className="flex min-w-0 items-center gap-1.5 truncate">
+							<Search className="size-3 flex-shrink-0 opacity-70" />
+							<span className="truncate text-[11px]">Search notes &amp; commands…</span>
+						</span>
+						<kbd className="hidden flex-shrink-0 rounded border border-border/80 bg-muted/60 px-1 py-0 font-mono text-[10px] text-muted-foreground sm:inline">
 							{formatShortcut("Mod+K")}
 						</kbd>
 					</Button>
+				</div>
+
+				<div className="flex h-full items-center justify-end gap-2">
 					<Button
 						type="button"
 						variant="ghost"
 						onClick={() => void handleOpenTodo()}
-						className="h-7 gap-1.5 rounded-sm border border-primary/25 bg-primary/10 px-2.5 text-xs font-medium text-primary hover:bg-primary/20 hover:text-primary"
+						className="h-6 gap-1.5 rounded-md border border-border/70 bg-background/50 px-2 text-[11px] font-medium text-foreground/85 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+						title="Open Always-on-Top Todo Window"
 					>
-						Todo List <ExternalLink className="size-3" />
+						<span>Todo</span>
+						<ExternalLink className="size-3 opacity-80" />
 					</Button>
+					<div className="h-4 w-px bg-border/80" />
 					<WindowsControls />
 				</div>
 			</header>
