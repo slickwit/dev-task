@@ -1,7 +1,9 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { File, Plus } from "lucide-react";
+import { File, Pin, PinOff, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import type { TFile } from "@/store/file.store";
 
 import BuyMeCoffeImage from "@/assets/bmc-button.png";
 import NewUpdateFile from "@/components/dialogs/new-update-file";
@@ -25,6 +27,7 @@ export default function AppSidebar() {
 	const files = useFileStore(state => state.files);
 	const setTabById = useFileStore(state => state.setTabById);
 	const deleteFile = useFileStore(state => state.deleteFile);
+	const togglePinFile = useFileStore(state => state.togglePinFile);
 
 	const [selFileDetail, setSelFileDetail] = useState<{ name?: string | null; id?: string }>({
 		name: undefined,
@@ -34,6 +37,20 @@ export default function AppSidebar() {
 	const newFileDialog = useBoolean();
 	const contentRef = useRef<HTMLDivElement | null>(null);
 	const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+
+	const { pinnedFiles, unpinnedFiles } = useMemo(() => {
+		const pinned: TFile[] = [];
+		const unpinned: TFile[] = [];
+		for (const file of files) {
+			if (file.pinned) {
+				pinned.push(file);
+			}
+			else {
+				unpinned.push(file);
+			}
+		}
+		return { pinnedFiles: pinned, unpinnedFiles: unpinned };
+	}, [files]);
 
 	const activeUpdatedAt = useMemo(() => {
 		if (!activeTabId) {
@@ -77,6 +94,79 @@ export default function AppSidebar() {
 		}
 	};
 
+	const renderFileItem = (f: TFile) => {
+		const displayName = getFileDisplayName(f);
+		return (
+			<ContextMenu key={f.id}>
+				<SidebarMenuItem
+					ref={(el) => {
+						if (el) {
+							itemRefs.current.set(f.id, el);
+						}
+						else {
+							itemRefs.current.delete(f.id);
+						}
+					}}
+				>
+					<ContextMenuTrigger asChild>
+						<SidebarMenuButton
+							isActive={f.id === activeTabId}
+							title={displayName}
+							onClick={() => {
+								void setTabById(f.id);
+							}}
+							className="truncate rounded-none text-sm hover:bg-primary hover:text-primary-foreground data-[state=open]:bg-primary data-[state=open]:text-primary-foreground [&>svg]:size-3.5"
+						>
+							{f.pinned
+								? <Pin className="text-primary group-hover/menu-item:text-current" />
+								: <File />}
+							<span className={cn("truncate", !f.fileName && "italic opacity-85")}>
+								{displayName}
+							</span>
+						</SidebarMenuButton>
+					</ContextMenuTrigger>
+				</SidebarMenuItem>
+				<ContextMenuContent className="w-44">
+					<ContextMenuItem onClick={() => void togglePinFile(f.id)}>
+						{f.pinned
+							? (
+									<>
+										<PinOff className="mr-2 size-3.5" />
+										Unpin Note
+									</>
+								)
+							: (
+									<>
+										<Pin className="mr-2 size-3.5" />
+										Pin Note
+									</>
+								)}
+					</ContextMenuItem>
+					<ContextMenuItem onClick={newFileDialog.onTrue}>
+						New File
+					</ContextMenuItem>
+					<ContextMenuSeparator />
+					<ContextMenuItem onClick={() => {
+						setSelFileDetail({
+							id: f.id,
+							name: f.fileName,
+						});
+						updateFileDialog.onTrue();
+					}}
+					>
+						Rename
+					</ContextMenuItem>
+					<ContextMenuItem onClick={() => {
+						void deleteFile(f.id);
+					}}
+					>
+						Delete
+					</ContextMenuItem>
+				</ContextMenuContent>
+			</ContextMenu>
+		);
+	};
+
 	return (
 		<>
 			<Sidebar>
@@ -96,63 +186,27 @@ export default function AppSidebar() {
 				<ContextMenu>
 					<ContextMenuTrigger asChild>
 						<SidebarContent ref={contentRef}>
-							<SidebarMenu className="gap-0">
-								{files.map((f) => {
-									const displayName = getFileDisplayName(f);
-									return (
-										<ContextMenu key={f.id}>
-											<SidebarMenuItem
-												ref={(el) => {
-													if (el) {
-														itemRefs.current.set(f.id, el);
-													}
-													else {
-														itemRefs.current.delete(f.id);
-													}
-												}}
-											>
-												<ContextMenuTrigger asChild>
-													<SidebarMenuButton
-														isActive={f.id === activeTabId}
-														title={displayName}
-														onClick={() => {
-															void setTabById(f.id);
-														}}
-														className="truncate rounded-none text-sm hover:bg-primary hover:text-primary-foreground data-[state=open]:bg-primary data-[state=open]:text-primary-foreground [&>svg]:size-3.5"
-													>
-														<File />
-														<span className={cn("truncate", !f.fileName && "italic opacity-85")}>
-															{displayName}
-														</span>
-													</SidebarMenuButton>
-												</ContextMenuTrigger>
-											</SidebarMenuItem>
-											<ContextMenuContent className="w-40">
-												<ContextMenuItem onClick={newFileDialog.onTrue}>
-													New File
-												</ContextMenuItem>
-												<ContextMenuSeparator />
-												<ContextMenuItem onClick={() => {
-													setSelFileDetail({
-														id: f.id,
-														name: f.fileName,
-													});
-													updateFileDialog.onTrue();
-												}}
-												>
-													Rename
-												</ContextMenuItem>
-												<ContextMenuItem onClick={() => {
-													void deleteFile(f.id);
-												}}
-												>
-													Delete
-												</ContextMenuItem>
-											</ContextMenuContent>
-										</ContextMenu>
-									);
-								})}
-							</SidebarMenu>
+							{pinnedFiles.length > 0 && (
+								<div className="border-b pb-1">
+									<div className="flex items-center gap-1 px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+										<Pin className="size-2.5" />
+										<span>Pinned</span>
+									</div>
+									<SidebarMenu className="gap-0">
+										{pinnedFiles.map(renderFileItem)}
+									</SidebarMenu>
+								</div>
+							)}
+							<div>
+								{pinnedFiles.length > 0 && unpinnedFiles.length > 0 && (
+									<div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+										Notes
+									</div>
+								)}
+								<SidebarMenu className="gap-0">
+									{unpinnedFiles.map(renderFileItem)}
+								</SidebarMenu>
+							</div>
 						</SidebarContent>
 					</ContextMenuTrigger>
 					<ContextMenuContent className="w-40">

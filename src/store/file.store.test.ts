@@ -124,4 +124,24 @@ describe("useFileStore actions", () => {
 		await expect(useFileStore.getState().updateFileName("  gamma  ", "1")).resolves.toBe(true);
 		expect(useFileStore.getState().files[0].fileName).toBe("gamma");
 	});
+
+	it("togglePinFile toggles pinned status on specified or active file", async () => {
+		const f1 = makeFile({ id: "1", fileName: "alpha" });
+		const f2 = makeFile({ id: "2", fileName: "beta" });
+		useFileStore.setState({
+			files: [f1, f2],
+			openedTabIds: ["1", "2"],
+			activeTabId: "1",
+		});
+
+		await useFileStore.getState().togglePinFile();
+		expect(useFileStore.getState().files[0].pinned).toBe(true);
+		expect(useFileStore.getState().files[1].pinned).toBeFalsy();
+
+		await useFileStore.getState().togglePinFile("2");
+		expect(useFileStore.getState().files[1].pinned).toBe(true);
+
+		await useFileStore.getState().togglePinFile("1");
+		expect(useFileStore.getState().files[0].pinned).toBe(false);
+	});
 });

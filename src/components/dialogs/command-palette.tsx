@@ -9,6 +9,8 @@ import {
 	FolderOutput,
 	Moon,
 	PanelTop,
+	Pin,
+	PinOff,
 	Save,
 	Search,
 	Sun,
@@ -75,6 +77,8 @@ export default function CommandPalette({
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
+	const togglePinFile = useFileStore(state => state.togglePinFile);
+	const isActivePinned = Boolean(activeTabId && files.find(f => f.id === activeTabId)?.pinned);
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
 
@@ -121,6 +125,20 @@ export default function CommandPalette({
 						await invoke("todo_create_window");
 					}
 				},
+			},
+			{
+				id: "cmd:toggle-pin",
+				kind: "command",
+				title: isActivePinned
+					? "Unpin Current Note"
+					: "Pin Current Note",
+				subtitle: isActivePinned
+					? "Move note out of the Pinned section"
+					: "Pin note to the top of the sidebar",
+				icon: isActivePinned
+					? <PinOff className="size-4 text-primary" />
+					: <Pin className="size-4 text-primary" />,
+				onSelect: () => togglePinFile(),
 			},
 			{
 				id: "cmd:save",
@@ -218,8 +236,12 @@ export default function CommandPalette({
 			subtitle: result.snippet || "Empty note",
 			shortcut: result.file.id === activeTabId
 				? "Active"
-				: undefined,
-			icon: <File className="size-4 text-muted-foreground" />,
+				: result.file.pinned
+					? "Pinned"
+					: undefined,
+			icon: result.file.pinned
+				? <Pin className="size-4 text-primary" />
+				: <File className="size-4 text-muted-foreground" />,
 			isUntitled: !result.file.fileName,
 			onSelect: () => setTabById(result.file.id),
 		}));
@@ -235,6 +257,8 @@ export default function CommandPalette({
 		addFile,
 		saveFile,
 		saveAll,
+		togglePinFile,
+		isActivePinned,
 		setTabById,
 		onOpenQuickAddTodo,
 		onToggleToolbar,

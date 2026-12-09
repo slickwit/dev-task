@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pin, X } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -96,8 +96,11 @@ export default function EditorMenuBar() {
 								<TabsTrigger
 									value={file.id}
 									title={displayName}
-									className="relative h-7 min-w-28 max-w-44 justify-between rounded-none border-r pl-2 pr-6 font-normal hover:bg-foreground/5 before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[1.5px] before:w-full before:bg-primary before:content-[''] data-[state=active]:before:block"
+									className="relative h-7 min-w-28 max-w-44 justify-start gap-1 rounded-none border-r pl-2 pr-6 font-normal hover:bg-foreground/5 before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[1.5px] before:w-full before:bg-primary before:content-[''] data-[state=active]:before:block"
 								>
+									{file.pinned && (
+										<Pin className="size-3 flex-shrink-0 text-primary" />
+									)}
 									<span className={cn("min-w-0 truncate text-left text-xs", !file.fileName && "italic opacity-85")}>
 										{displayName}
 									</span>

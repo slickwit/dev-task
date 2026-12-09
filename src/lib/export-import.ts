@@ -429,6 +429,7 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 			parsed.data.files.map(f => ({
 				fileName: f.fileName,
 				content: f.content,
+				pinned: f.pinned,
 				createdAt: f.createdAt,
 				updatedAt: f.updatedAt,
 			})),

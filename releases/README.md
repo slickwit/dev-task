@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v0.9.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_0.9.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v0.9.0/dev-task_0.9.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_0.9.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v0.9.0/dev-task_0.9.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_0.9.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.9.0/dev-task_0.9.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_0.9.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.9.0/dev-task_0.9.0_x64.dmg) |
+
+### Highlights
+
+- **Pin / Star Favorite Notes:** Pin notes from the sidebar right-click menu, editor context menu, or `Ctrl+K` Command Palette. Pinned notes stay grouped in a dedicated **Pinned** section at the top of the sidebar, show a pin indicator on tabs, prioritize in Quick Search, and are preserved in JSON workspace backups.
+
 ## v0.8.0
 
 ### Downloads

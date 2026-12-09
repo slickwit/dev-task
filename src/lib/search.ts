@@ -54,7 +54,7 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 				file,
 				displayName,
 				snippet: buildSnippet(plainText, ""),
-				score: file.updatedAt ?? file.createdAt,
+				score: (file.pinned ? 1e15 : 0) + (file.updatedAt ?? file.createdAt),
 			});
 			continue;
 		}

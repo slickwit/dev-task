@@ -17,6 +17,7 @@ export const fileSchema = z.object({
 	fileName: z.string().nullable(),
 	content: z.string(),
 	saved: z.boolean(),
+	pinned: z.boolean().optional(),
 	createdAt: z.number(),
 	updatedAt: z.number().nullable(),
 });
@@ -45,7 +46,8 @@ interface IFileStoreActions {
 	saveFile: (id?: string) => Promise<void>;
 	saveAll: () => Promise<void>;
 	deleteFile: (id?: string) => Promise<void>;
-	importFiles: (incoming: Array<{ fileName: string | null; content: string; createdAt?: number; updatedAt?: number | null }>) => Promise<TFile[]>;
+	togglePinFile: (id?: string) => Promise<void>;
+	importFiles: (incoming: Array<{ fileName: string | null; content: string; pinned?: boolean; createdAt?: number; updatedAt?: number | null }>) => Promise<TFile[]>;
 	flushPendingSave: () => Promise<void>;
 }
 
@@ -62,6 +64,7 @@ function createEmptyFile(fileName: string | null = null): TFile {
 		fileName,
 		content: "",
 		saved: true,
+		pinned: false,
 		createdAt: Date.now(),
 		updatedAt: null,
 	};
@@ -421,6 +424,31 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		});
 	},
 
+	togglePinFile: async (id?: string) => {
+		const { files, openedTabIds, activeTabId } = get();
+		const targetId = id ?? activeTabId;
+		if (!targetId) {
+			return;
+		}
+		const targetExists = files.some(f => f.id === targetId);
+		if (!targetExists) {
+			return;
+		}
+
+		const updatedFiles = files.map(f =>
+			f.id === targetId
+				? { ...f, pinned: !f.pinned }
+				: f,
+		);
+
+		set({ files: updatedFiles });
+		await saveFileStorage({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
+	},
+
 	importFiles: async (incoming) => {
 		if (incoming.length === 0) {
 			return [];
@@ -451,6 +479,7 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 				fileName: resolvedName,
 				content: item.content,
 				saved: true,
+				pinned: Boolean(item.pinned),
 				createdAt: item.createdAt ?? Date.now(),
 				updatedAt: item.updatedAt ?? null,
 			};

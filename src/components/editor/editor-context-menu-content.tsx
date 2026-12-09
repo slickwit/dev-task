@@ -19,6 +19,8 @@ import {
 	ListTodo,
 	PanelTop,
 	Pilcrow,
+	Pin,
+	PinOff,
 	PlusSquare,
 	Quote,
 	Redo,
@@ -54,6 +56,10 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 	const { openQuickAddTodo, editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
+	const togglePinFile = useFileStore(state => state.togglePinFile);
+	const activeTabId = useFileStore(state => state.activeTabId);
+	const files = useFileStore(state => state.files);
+	const isActivePinned = Boolean(activeTabId && files.find(f => f.id === activeTabId)?.pinned);
 	const quickAddTodo = useTodoStore(state => state.quickAdd);
 
 	const state = useEditorState({
@@ -343,6 +349,21 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 				<Save className="mr-2 size-3.5" />
 				Save
 				<ContextMenuShortcut>{formatShortcut("Mod+S")}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem onClick={() => void togglePinFile()}>
+				{isActivePinned
+					? (
+							<>
+								<PinOff className="mr-2 size-3.5" />
+								Unpin Note
+							</>
+						)
+					: (
+							<>
+								<Pin className="mr-2 size-3.5" />
+								Pin Note
+							</>
+						)}
 			</ContextMenuItem>
 			<ContextMenuItem onClick={editorDetailToggle}>
 				<PanelTop className="mr-2 size-3.5" />
