@@ -425,7 +425,7 @@ function EditorFooter({ editor }: { editor: TipTapEditor }) {
 	});
 
 	return (
-		<div className="flex flex-shrink-0 items-center justify-end gap-x-3 border-t bg-accent/20 px-3 py-0.5 text-xs tracking-wide text-muted-foreground">
+		<div className="flex flex-shrink-0 items-center justify-end gap-x-3 bg-transparent px-3 py-1 text-xs tracking-wide text-muted-foreground">
 			<span>Char: {counts.characters}</span>
 			<span>Words: {counts.words}</span>
 		</div>
