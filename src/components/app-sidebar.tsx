@@ -1,7 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { File, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import BuyMeCoffeImage from "@/assets/bmc-button.png";
 import NewUpdateFile from "@/components/dialogs/new-update-file";
@@ -32,6 +32,35 @@ export default function AppSidebar() {
 	});
 	const updateFileDialog = useBoolean();
 	const newFileDialog = useBoolean();
+	const contentRef = useRef<HTMLDivElement | null>(null);
+	const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+
+	const activeUpdatedAt = useMemo(() => {
+		if (!activeTabId) {
+			return null;
+		}
+		return files.find(f => f.id === activeTabId)?.updatedAt ?? null;
+	}, [files, activeTabId]);
+
+	useEffect(() => {
+		if (!activeTabId) {
+			return;
+		}
+		const itemEl = itemRefs.current.get(activeTabId);
+		const containerEl = contentRef.current;
+		if (!itemEl || !containerEl) {
+			return;
+		}
+		const itemRect = itemEl.getBoundingClientRect();
+		const containerRect = containerEl.getBoundingClientRect();
+		const isOutOfView = itemRect.top < containerRect.top || itemRect.bottom > containerRect.bottom;
+		if (isOutOfView) {
+			itemEl.scrollIntoView({
+				behavior: "smooth",
+				block: "nearest",
+			});
+		}
+	}, [activeTabId, activeUpdatedAt]);
 
 	const handleOpenExternalLink = async () => {
 		const url = "https://www.buymeacoffee.com/dykennethrx";
@@ -66,13 +95,22 @@ export default function AppSidebar() {
 				</SidebarHeader>
 				<ContextMenu>
 					<ContextMenuTrigger asChild>
-						<SidebarContent>
+						<SidebarContent ref={contentRef}>
 							<SidebarMenu className="gap-0">
 								{files.map((f) => {
 									const displayName = getFileDisplayName(f);
 									return (
 										<ContextMenu key={f.id}>
-											<SidebarMenuItem>
+											<SidebarMenuItem
+												ref={(el) => {
+													if (el) {
+														itemRefs.current.set(f.id, el);
+													}
+													else {
+														itemRefs.current.delete(f.id);
+													}
+												}}
+											>
 												<ContextMenuTrigger asChild>
 													<SidebarMenuButton
 														isActive={f.id === activeTabId}
