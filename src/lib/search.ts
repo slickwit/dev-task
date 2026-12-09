@@ -1,0 +1,91 @@
+import type { TFile } from "@/store/file.store";
+
+import { extractPlainTextFromHtml, getFileDisplayName } from "@/lib/file-display";
+
+export interface FileSearchResult {
+	file: TFile;
+	displayName: string;
+	snippet: string;
+	score: number;
+}
+
+const MAX_SNIPPET_LENGTH = 84;
+
+function buildSnippet(plainText: string, queryLower: string): string {
+	const collapsed = plainText.replace(/\s+/g, " ").trim();
+	if (!collapsed) {
+		return "";
+	}
+	if (!queryLower) {
+		return collapsed.length <= MAX_SNIPPET_LENGTH
+			? collapsed
+			: `${collapsed.slice(0, MAX_SNIPPET_LENGTH - 1).trimEnd()}…`;
+	}
+
+	const matchIndex = collapsed.toLowerCase().indexOf(queryLower);
+	if (matchIndex === -1) {
+		return collapsed.length <= MAX_SNIPPET_LENGTH
+			? collapsed
+			: `${collapsed.slice(0, MAX_SNIPPET_LENGTH - 1).trimEnd()}…`;
+	}
+
+	const start = Math.max(0, matchIndex - 24);
+	const end = Math.min(collapsed.length, start + MAX_SNIPPET_LENGTH);
+	const prefix = start > 0
+		? "…"
+		: "";
+	const suffix = end < collapsed.length
+		? "…"
+		: "";
+	return `${prefix}${collapsed.slice(start, end).trim()}${suffix}`;
+}
+
+export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[] {
+	const query = rawQuery.trim().toLowerCase();
+
+	const results: FileSearchResult[] = [];
+
+	for (const file of files) {
+		const displayName = getFileDisplayName(file);
+		const plainText = extractPlainTextFromHtml(file.content);
+
+		if (!query) {
+			results.push({
+				file,
+				displayName,
+				snippet: buildSnippet(plainText, ""),
+				score: file.updatedAt ?? file.createdAt,
+			});
+			continue;
+		}
+
+		const titleLower = displayName.toLowerCase();
+		const textLower = plainText.toLowerCase();
+
+		let score = 0;
+		if (titleLower === query) {
+			score = 1000;
+		}
+		else if (titleLower.startsWith(query)) {
+			score = 700;
+		}
+		else if (titleLower.includes(query)) {
+			score = 500;
+		}
+
+		if (textLower.includes(query)) {
+			score += 200;
+		}
+
+		if (score > 0) {
+			results.push({
+				file,
+				displayName,
+				snippet: buildSnippet(plainText, query),
+				score,
+			});
+		}
+	}
+
+	return results.sort((a, b) => b.score - a.score);
+}

@@ -16,6 +16,7 @@ import {
 	Heading3,
 	List,
 	ListOrdered,
+	ListTodo,
 	PanelTop,
 	Pilcrow,
 	PlusSquare,
@@ -273,6 +274,10 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 					<ContextMenuItem onClick={() => editor.chain().focus().toggleOrderedList().run()}>
 						<ListOrdered className="mr-2 size-3.5" />
 						Ordered List
+					</ContextMenuItem>
+					<ContextMenuItem onClick={() => editor.chain().focus().toggleTaskList().run()}>
+						<ListTodo className="mr-2 size-3.5" />
+						Task Checklist
 					</ContextMenuItem>
 					<ContextMenuItem onClick={() => editor.chain().focus().toggleBlockquote().run()}>
 						<Quote className="mr-2 size-3.5" />

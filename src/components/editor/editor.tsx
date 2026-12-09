@@ -1,5 +1,7 @@
 import type { Editor as TipTapEditor } from "@tiptap/core";
 
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { DOMParser } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -11,6 +13,7 @@ import {
 	Italic,
 	List,
 	ListOrdered,
+	ListTodo,
 	Quote,
 	Redo,
 	SeparatorHorizontal,
@@ -76,6 +79,32 @@ export default function Editor() {
 		editorProps: {
 			attributes: {
 				class: "min-h-full px-6 py-4 focus:outline-none [&_h1]:text-3xl [&_h2]:text-xl [&_h3]:text-lg [&_pre]:bg-zinc-900 dark:[&_pre]:bg-zinc-800",
+			},
+			handleClick: (_view, _pos, event) => {
+				const target = event.target;
+				if (!(target instanceof HTMLElement)) {
+					return false;
+				}
+				const link = target.closest("a[href]");
+				if (!link) {
+					return false;
+				}
+				const href = link.getAttribute("href");
+				if (!href) {
+					return false;
+				}
+				// Open links in system browser on Ctrl/Cmd+Click (keeping normal click for editing cursor)
+				if (event.ctrlKey || event.metaKey) {
+					event.preventDefault();
+					if (isTauri()) {
+						void openUrl(href).catch(err => console.error("Failed to open link:", err));
+					}
+					else {
+						window.open(href, "_blank", "noopener,noreferrer");
+					}
+					return true;
+				}
+				return false;
 			},
 		},
 		shouldRerenderOnTransaction: false,
@@ -238,6 +267,7 @@ function EditorHeader({ editor, open }: { editor: TipTapEditor; open: boolean })
 				canStrike: current.can().chain().focus().toggleStrike().run(),
 				isBulletList: current.isActive("bulletList"),
 				isOrderedList: current.isActive("orderedList"),
+				isTaskList: current.isActive("taskList"),
 				isBlockquote: current.isActive("blockquote"),
 				isCode: current.isActive("code"),
 				canCode: current.can().chain().focus().toggleCode().run(),
@@ -338,6 +368,17 @@ function EditorHeader({ editor, open }: { editor: TipTapEditor; open: boolean })
 					aria-label="Ordered List"
 				>
 					<ListOrdered />
+				</Button>
+				<Button
+					type="button"
+					onClick={() => editor.chain().focus().toggleTaskList().run()}
+					className={cn("size-7 flex-shrink-0 rounded-none", state.isTaskList && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
+					variant="ghost"
+					size="icon"
+					title="Task Checklist"
+					aria-label="Task Checklist"
+				>
+					<ListTodo />
 				</Button>
 				<Button
 					type="button"

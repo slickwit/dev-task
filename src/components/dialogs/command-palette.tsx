@@ -1,0 +1,302 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import {
+	CheckSquare,
+	ExternalLink,
+	File,
+	FilePlus,
+	Moon,
+	PanelTop,
+	Save,
+	Search,
+	Sun,
+	Terminal,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { searchFiles } from "@/lib/search";
+import { formatShortcut } from "@/lib/tauri";
+import { cn } from "@/lib/utils";
+import { useFileStore } from "@/store/file.store";
+import { useSettingStore } from "@/store/setting.store";
+
+// ----------------------------------------------------------------------
+
+interface CommandPaletteProps {
+	open: boolean;
+	onClose: () => void;
+	onOpenQuickAddTodo: () => void;
+	onToggleToolbar: () => void;
+}
+
+interface PaletteItem {
+	id: string;
+	kind: "file" | "command";
+	title: string;
+	subtitle?: string;
+	shortcut?: string;
+	icon: React.ReactNode;
+	isUntitled?: boolean;
+	onSelect: () => unknown;
+}
+
+export default function CommandPalette({
+	open,
+	onClose,
+	onOpenQuickAddTodo,
+	onToggleToolbar,
+}: CommandPaletteProps) {
+	const [query, setQuery] = useState("");
+	const [selectedIndex, setSelectedIndex] = useState(0);
+	const listRef = useRef<HTMLDivElement | null>(null);
+
+	const files = useFileStore(state => state.files);
+	const activeTabId = useFileStore(state => state.activeTabId);
+	const setTabById = useFileStore(state => state.setTabById);
+	const addFile = useFileStore(state => state.addFile);
+	const saveFile = useFileStore(state => state.saveFile);
+	const saveAll = useFileStore(state => state.saveAll);
+	const themeMode = useSettingStore(state => state.themeMode);
+	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
+
+	useEffect(() => {
+		if (open) {
+			setQuery("");
+			setSelectedIndex(0);
+		}
+	}, [open]);
+
+	const items = useMemo<PaletteItem[]>(() => {
+		const trimmed = query.trim();
+		const commandsOnly = trimmed.startsWith(">");
+		const effectiveQuery = commandsOnly
+			? trimmed.slice(1).trim().toLowerCase()
+			: trimmed.toLowerCase();
+
+		const commands: PaletteItem[] = [
+			{
+				id: "cmd:new-file",
+				kind: "command",
+				title: "New File",
+				subtitle: "Create a new scratchpad tab",
+				shortcut: formatShortcut("Mod+T"),
+				icon: <FilePlus className="size-4 text-primary" />,
+				onSelect: () => addFile(),
+			},
+			{
+				id: "cmd:quick-todo",
+				kind: "command",
+				title: "Quick Add Todo",
+				subtitle: "Add one or more items to your Todo list",
+				icon: <CheckSquare className="size-4 text-primary" />,
+				onSelect: () => onOpenQuickAddTodo(),
+			},
+			{
+				id: "cmd:open-todo",
+				kind: "command",
+				title: "Open Todo Window",
+				subtitle: "Open or focus the always-on-top Todo window",
+				icon: <ExternalLink className="size-4 text-primary" />,
+				onSelect: async () => {
+					if (isTauri()) {
+						await invoke("todo_create_window");
+					}
+				},
+			},
+			{
+				id: "cmd:save",
+				kind: "command",
+				title: "Save Current File",
+				shortcut: formatShortcut("Mod+S"),
+				icon: <Save className="size-4 text-primary" />,
+				onSelect: () => saveFile(),
+			},
+			{
+				id: "cmd:save-all",
+				kind: "command",
+				title: "Save All Files",
+				shortcut: formatShortcut("Mod+Shift+S"),
+				icon: <Save className="size-4 text-primary" />,
+				onSelect: () => saveAll(),
+			},
+			{
+				id: "cmd:toggle-toolbar",
+				kind: "command",
+				title: "Toggle Formatting Toolbar",
+				icon: <PanelTop className="size-4 text-primary" />,
+				onSelect: () => onToggleToolbar(),
+			},
+			{
+				id: "cmd:toggle-theme",
+				kind: "command",
+				title: themeMode === "dark"
+					? "Switch to Light Mode"
+					: "Switch to Dark Mode",
+				icon: themeMode === "dark"
+					? <Sun className="size-4 text-primary" />
+					: <Moon className="size-4 text-primary" />,
+				onSelect: () => updateThemeMode(themeMode === "dark"
+					? "light"
+					: "dark"),
+			},
+		];
+
+		const matchedCommands = effectiveQuery
+			? commands.filter(cmd =>
+					cmd.title.toLowerCase().includes(effectiveQuery)
+					|| cmd.subtitle?.toLowerCase().includes(effectiveQuery),
+				)
+			: commands;
+
+		if (commandsOnly) {
+			return matchedCommands;
+		}
+
+		const matchedFiles: PaletteItem[] = searchFiles(files, effectiveQuery).map(result => ({
+			id: `file:${result.file.id}`,
+			kind: "file",
+			title: result.displayName,
+			subtitle: result.snippet || "Empty note",
+			shortcut: result.file.id === activeTabId
+				? "Active"
+				: undefined,
+			icon: <File className="size-4 text-muted-foreground" />,
+			isUntitled: !result.file.fileName,
+			onSelect: () => setTabById(result.file.id),
+		}));
+
+		return [
+			...matchedFiles,
+			...matchedCommands,
+		];
+	}, [
+		query,
+		files,
+		activeTabId,
+		addFile,
+		saveFile,
+		saveAll,
+		setTabById,
+		onOpenQuickAddTodo,
+		onToggleToolbar,
+		themeMode,
+		updateThemeMode,
+	]);
+
+	useEffect(() => {
+		setSelectedIndex(0);
+	}, [query]);
+
+	useEffect(() => {
+		const activeEl = listRef.current?.querySelector<HTMLElement>(`[data-index="${selectedIndex}"]`);
+		activeEl?.scrollIntoView({ block: "nearest" });
+	}, [selectedIndex]);
+
+	const runItem = (item: PaletteItem | undefined) => {
+		if (!item) {
+			return;
+		}
+		onClose();
+		void item.onSelect();
+	};
+
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+		if (event.key === "ArrowDown") {
+			event.preventDefault();
+			setSelectedIndex(prev => (items.length > 0
+				? (prev + 1) % items.length
+				: 0));
+		}
+		else if (event.key === "ArrowUp") {
+			event.preventDefault();
+			setSelectedIndex(prev => (items.length > 0
+				? (prev - 1 + items.length) % items.length
+				: 0));
+		}
+		else if (event.key === "Enter") {
+			event.preventDefault();
+			runItem(items[selectedIndex]);
+		}
+	};
+
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={(isOpen) => {
+				if (!isOpen) {
+					onClose();
+				}
+			}}
+		>
+			<DialogContent className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[540px] [&>button]:hidden">
+				<DialogTitle className="sr-only">Quick Search and Command Palette</DialogTitle>
+				<DialogDescription className="sr-only">
+					Search notes by title or content, or prefix with &gt; to filter commands.
+				</DialogDescription>
+				<div className="flex items-center border-b px-3">
+					<Search className="mr-2 size-4 flex-shrink-0 text-muted-foreground" />
+					<input
+						value={query}
+						onChange={e => setQuery(e.target.value)}
+						onKeyDown={handleKeyDown}
+						placeholder="Search notes, code snippets, or type > for commands…"
+						autoFocus
+						autoComplete="off"
+						spellCheck={false}
+						className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+					/>
+					<kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+						ESC
+					</kbd>
+				</div>
+
+				<div ref={listRef} className="max-h-80 overflow-y-auto p-1.5">
+					{items.length === 0
+						? (
+								<div className="flex flex-col items-center justify-center gap-1.5 py-8 text-center text-xs text-muted-foreground">
+									<Terminal className="size-5 opacity-50" />
+									<p>No matching notes or commands.</p>
+								</div>
+							)
+						: items.map((item, idx) => (
+								<button
+									key={item.id}
+									type="button"
+									data-index={idx}
+									onMouseEnter={() => setSelectedIndex(idx)}
+									onClick={() => runItem(item)}
+									className={cn(
+										"flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors",
+										idx === selectedIndex
+											? "bg-accent text-accent-foreground"
+											: "hover:bg-accent/50",
+									)}
+								>
+									<span className="flex-shrink-0">{item.icon}</span>
+									<div className="min-w-0 flex-1">
+										<p className={cn("truncate text-xs font-medium", item.isUntitled && "italic")}>
+											{item.title}
+										</p>
+										{item.subtitle && (
+											<p className="truncate text-[11px] text-muted-foreground">
+												{item.subtitle}
+											</p>
+										)}
+									</div>
+									{item.shortcut && (
+										<span className="flex-shrink-0 font-mono text-[11px] text-muted-foreground">
+											{item.shortcut}
+										</span>
+									)}
+								</button>
+							))}
+				</div>
+			</DialogContent>
+		</Dialog>
+	);
+}

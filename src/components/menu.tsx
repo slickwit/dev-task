@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Code, ExternalLink } from "lucide-react";
+import { Code, ExternalLink, Search } from "lucide-react";
 import { useCallback } from "react";
 
 import AboutDialog from "@/components/dialogs/about-dialog";
@@ -25,7 +25,7 @@ import WindowsControls from "./windows-controls";
 // ----------------------------------------------------------------------
 
 export default function Menu() {
-	const { openQuickAddTodo } = useFileContext();
+	const { openQuickAddTodo, openCommandPalette } = useFileContext();
 	const aboutDialog = useBoolean(false);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
@@ -193,7 +193,21 @@ export default function Menu() {
 
 					<ThemeToggle />
 				</Menubar>
-				<div className="flex items-center gap-x-4">
+				<div className="flex items-center gap-x-2">
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={openCommandPalette}
+						className="h-7 gap-2 rounded-sm border bg-muted/40 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+						title={`Quick Search (${formatShortcut("Mod+K")})`}
+						aria-label="Open Quick Search"
+					>
+						<Search className="size-3.5" />
+						<span className="hidden sm:inline">Search…</span>
+						<kbd className="hidden rounded border bg-background px-1 font-mono text-[10px] sm:inline">
+							{formatShortcut("Mod+K")}
+						</kbd>
+					</Button>
 					<Button
 						type="button"
 						variant="ghost"

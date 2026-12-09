@@ -16,6 +16,8 @@ import {
 	SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useBoolean } from "@/hooks/use-boolean";
+import { getFileDisplayName } from "@/lib/file-display";
+import { cn } from "@/lib/utils";
 import { useFileStore } from "@/store/file.store";
 
 export default function AppSidebar() {
@@ -66,46 +68,52 @@ export default function AppSidebar() {
 					<ContextMenuTrigger asChild>
 						<SidebarContent>
 							<SidebarMenu className="gap-0">
-								{files.map(f => (
-									<ContextMenu key={f.id}>
-										<ContextMenuTrigger>
-											<SidebarMenuItem>
-												<SidebarMenuButton
-													isActive={f.id === activeTabId}
-													onClick={() => {
-														setTabById(f.id);
-													}}
-													className="rounded-none text-sm [&>svg]:size-3.5 hover:bg-primary hover:text-primary-foreground truncate"
+								{files.map((f) => {
+									const displayName = getFileDisplayName(f);
+									return (
+										<ContextMenu key={f.id}>
+											<ContextMenuTrigger>
+												<SidebarMenuItem>
+													<SidebarMenuButton
+														isActive={f.id === activeTabId}
+														title={displayName}
+														onClick={() => {
+															void setTabById(f.id);
+														}}
+														className="rounded-none text-sm [&>svg]:size-3.5 hover:bg-primary hover:text-primary-foreground truncate"
+													>
+														<File />
+														<span className={cn("truncate", !f.fileName && "italic opacity-85")}>
+															{displayName}
+														</span>
+													</SidebarMenuButton>
+												</SidebarMenuItem>
+											</ContextMenuTrigger>
+											<ContextMenuContent className="w-40">
+												<ContextMenuItem onClick={newFileDialog.onTrue}>
+													New File
+												</ContextMenuItem>
+												<ContextMenuSeparator />
+												<ContextMenuItem onClick={() => {
+													setSelFileDetail({
+														id: f.id,
+														name: f.fileName,
+													});
+													updateFileDialog.onTrue();
+												}}
 												>
-													<File />
-													{f.fileName ?? "New Tab"}
-												</SidebarMenuButton>
-											</SidebarMenuItem>
-										</ContextMenuTrigger>
-										<ContextMenuContent className="w-40">
-											<ContextMenuItem onClick={newFileDialog.onTrue}>
-												New File
-											</ContextMenuItem>
-											<ContextMenuSeparator />
-											<ContextMenuItem onClick={() => {
-												setSelFileDetail({
-													id: f.id,
-													name: f.fileName,
-												});
-												updateFileDialog.onTrue();
-											}}
-											>
-												Rename
-											</ContextMenuItem>
-											<ContextMenuItem onClick={() => {
-												deleteFile(f.id);
-											}}
-											>
-												Delete
-											</ContextMenuItem>
-										</ContextMenuContent>
-									</ContextMenu>
-								))}
+													Rename
+												</ContextMenuItem>
+												<ContextMenuItem onClick={() => {
+													void deleteFile(f.id);
+												}}
+												>
+													Delete
+												</ContextMenuItem>
+											</ContextMenuContent>
+										</ContextMenu>
+									);
+								})}
 							</SidebarMenu>
 						</SidebarContent>
 					</ContextMenuTrigger>

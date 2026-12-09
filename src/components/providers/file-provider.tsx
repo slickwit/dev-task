@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import CommandPalette from "@/components/dialogs/command-palette";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
@@ -11,6 +12,7 @@ interface IFileContext {
 	editorDetailOpen: boolean;
 	editorDetailToggle: () => void;
 	openQuickAddTodo: () => void;
+	openCommandPalette: () => void;
 }
 
 const FileContext = React.createContext<IFileContext | null>(null);
@@ -37,6 +39,7 @@ function isEditableInputTarget(target: EventTarget | null): boolean {
 function FileProvider({ children }: { children?: React.ReactNode }) {
 	const showMenu = useBoolean(false);
 	const quickAddTodoDialog = useBoolean(false);
+	const commandPaletteDialog = useBoolean(false);
 	const hydrated = useFileStore(state => state._hasHydrated);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const addFile = useFileStore(state => state.addFile);
@@ -49,6 +52,14 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		if (!(e.metaKey || e.ctrlKey)) {
 			return;
 		}
+
+		// Allow Ctrl+K / Ctrl+P to toggle Command Palette even from inside the editor
+		if (!e.shiftKey && (e.key.toLowerCase() === "k" || e.key.toLowerCase() === "p")) {
+			e.preventDefault();
+			commandPaletteDialog.onToggle();
+			return;
+		}
+
 		if (isEditableInputTarget(e.target)) {
 			return;
 		}
@@ -100,7 +111,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		editorDetailOpen: showMenu.value,
 		editorDetailToggle: showMenu.onToggle,
 		openQuickAddTodo: quickAddTodoDialog.onTrue,
-	}), [showMenu.value, showMenu.onToggle, quickAddTodoDialog.onTrue]);
+		openCommandPalette: commandPaletteDialog.onTrue,
+	}), [
+		showMenu.value,
+		showMenu.onToggle,
+		quickAddTodoDialog.onTrue,
+		commandPaletteDialog.onTrue,
+	]);
 
 	if (!hydrated) {
 		return null;
@@ -110,6 +127,12 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		<FileContext.Provider value={contextValue}>
 			{children}
 			<QuickAddTodo open={quickAddTodoDialog.value} onClose={quickAddTodoDialog.onFalse} />
+			<CommandPalette
+				open={commandPaletteDialog.value}
+				onClose={commandPaletteDialog.onFalse}
+				onOpenQuickAddTodo={quickAddTodoDialog.onTrue}
+				onToggleToolbar={showMenu.onToggle}
+			/>
 		</FileContext.Provider>
 	);
 }

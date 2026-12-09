@@ -20,6 +20,7 @@ interface AboutDialogProps {
 }
 
 const SHORTCUTS = [
+	["Quick Search", "Mod+K"],
 	["New Tab", "Mod+T"],
 	["Close Tab", "Mod+W"],
 	["Save File", "Mod+S"],

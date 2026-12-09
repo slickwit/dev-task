@@ -2,6 +2,24 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v0.7.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_0.7.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v0.7.0/dev-task_0.7.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_0.7.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v0.7.0/dev-task_0.7.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_0.7.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.7.0/dev-task_0.7.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_0.7.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.7.0/dev-task_0.7.0_x64.dmg) |
+
+### Highlights
+
+- **Quick Search & Command Palette (`Ctrl+K` / `Cmd+K`):** Instant full-text search across note titles, body text, and code blocks with focused snippets, plus `>` command mode for rapid navigation and actions.
+- **Smart Auto-Titling:** Untitled notes automatically display their first non-empty line in the sidebar and tab bar instead of repeating "New Tab".
+- **Code Block Upgrades:** Added a dedicated header bar on every code block with a one-click Copy button, Format JSON button for JSON payloads, and expanded syntax highlighting to 24 developer languages (`yaml`, `toml`/`ini`, `sql`, `dockerfile`, `go`, `cpp`, `csharp`, `java`, `ruby`, `diff`, `markdown`, and more).
+- **In-Note Checklists & Clickable Links:** Enabled nested interactive task checklists in the main editor and auto-linked URLs (`Ctrl/Cmd+Click` opens safely in the default system browser via `tauri-plugin-opener`).
+
 ## v0.6.0
 
 ### Downloads
