@@ -36,6 +36,7 @@ interface ITodoAction {
 	editorUpdate: (editorUpdate: EditorEvents["update"]) => void;
 	quickAdd: (todo: string, completed: boolean) => Promise<void>;
 	addMultiple: (todos: TTodoItem[]) => Promise<void>;
+	mergeTodos: (incoming: TTodoItem[]) => Promise<number>;
 	flushPendingSave: () => Promise<void>;
 }
 
@@ -174,6 +175,36 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 		set({ todos: newTodos });
 		debounceSaveTodos.cancel();
 		await saveTodosStorage(newTodos);
+	},
+
+	mergeTodos: async (incoming) => {
+		const existing = get().todos;
+		const existingKeys = new Set(existing.map(t => `${t.completed ? 1 : 0}:${t.todo.trim()}`));
+		const toAdd = incoming.filter((item) => {
+			const trimmed = item.todo.trim();
+			if (!trimmed) {
+				return false;
+			}
+			const key = `${item.completed ? 1 : 0}:${trimmed}`;
+			if (existingKeys.has(key)) {
+				return false;
+			}
+			existingKeys.add(key);
+			return true;
+		});
+
+		if (toAdd.length === 0) {
+			return 0;
+		}
+
+		const nextTodos = [
+			...existing,
+			...toAdd,
+		];
+		set({ todos: nextTodos });
+		debounceSaveTodos.cancel();
+		await saveTodosStorage(nextTodos);
+		return toAdd.length;
 	},
 
 	flushPendingSave: async () => {

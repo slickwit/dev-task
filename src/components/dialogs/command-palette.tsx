@@ -1,17 +1,23 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
 	CheckSquare,
+	Download,
 	ExternalLink,
 	File,
 	FilePlus,
+	FolderInput,
+	FolderOutput,
 	Moon,
 	PanelTop,
 	Save,
 	Search,
 	Sun,
 	Terminal,
+	Upload,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import type { ExportImportFeedback } from "@/lib/export-import";
 
 import {
 	Dialog,
@@ -19,6 +25,12 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import {
+	exportActiveNoteAsMarkdown,
+	exportWorkspaceBackup,
+	importMarkdownNotes,
+	importWorkspaceBackup,
+} from "@/lib/export-import";
 import { searchFiles } from "@/lib/search";
 import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
@@ -32,6 +44,7 @@ interface CommandPaletteProps {
 	onClose: () => void;
 	onOpenQuickAddTodo: () => void;
 	onToggleToolbar: () => void;
+	onNotify: (feedback: ExportImportFeedback) => void;
 }
 
 interface PaletteItem {
@@ -50,6 +63,7 @@ export default function CommandPalette({
 	onClose,
 	onOpenQuickAddTodo,
 	onToggleToolbar,
+	onNotify,
 }: CommandPaletteProps) {
 	const [query, setQuery] = useState("");
 	const [selectedIndex, setSelectedIndex] = useState(0);
@@ -125,6 +139,46 @@ export default function CommandPalette({
 				onSelect: () => saveAll(),
 			},
 			{
+				id: "cmd:export-md",
+				kind: "command",
+				title: "Export Note as Markdown (.md)",
+				subtitle: "Save the active note to a .md file",
+				icon: <Download className="size-4 text-primary" />,
+				onSelect: async () => {
+					onNotify(await exportActiveNoteAsMarkdown());
+				},
+			},
+			{
+				id: "cmd:import-md",
+				kind: "command",
+				title: "Import Markdown / Text Note",
+				subtitle: "Import .md or .txt files as new notes",
+				icon: <Upload className="size-4 text-primary" />,
+				onSelect: async () => {
+					onNotify(await importMarkdownNotes());
+				},
+			},
+			{
+				id: "cmd:export-backup",
+				kind: "command",
+				title: "Export Workspace Backup (.json)",
+				subtitle: "Back up all notes and todos to a JSON file",
+				icon: <FolderOutput className="size-4 text-primary" />,
+				onSelect: async () => {
+					onNotify(await exportWorkspaceBackup());
+				},
+			},
+			{
+				id: "cmd:import-backup",
+				kind: "command",
+				title: "Import Workspace Backup (.json)",
+				subtitle: "Merge notes and todos from a DevTask~ JSON backup",
+				icon: <FolderInput className="size-4 text-primary" />,
+				onSelect: async () => {
+					onNotify(await importWorkspaceBackup());
+				},
+			},
+			{
 				id: "cmd:toggle-toolbar",
 				kind: "command",
 				title: "Toggle Formatting Toolbar",
@@ -184,6 +238,7 @@ export default function CommandPalette({
 		setTabById,
 		onOpenQuickAddTodo,
 		onToggleToolbar,
+		onNotify,
 		themeMode,
 		updateThemeMode,
 	]);

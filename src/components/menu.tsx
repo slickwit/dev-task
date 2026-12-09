@@ -14,6 +14,12 @@ import {
 	MenubarTrigger,
 } from "@/components/ui/menubar";
 import { useBoolean } from "@/hooks/use-boolean";
+import {
+	exportActiveNoteAsMarkdown,
+	exportWorkspaceBackup,
+	importMarkdownNotes,
+	importWorkspaceBackup,
+} from "@/lib/export-import";
 import { formatShortcut, getAppWindow } from "@/lib/tauri";
 import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
@@ -25,8 +31,9 @@ import WindowsControls from "./windows-controls";
 // ----------------------------------------------------------------------
 
 export default function Menu() {
-	const { openQuickAddTodo, openCommandPalette } = useFileContext();
+	const { openQuickAddTodo, openCommandPalette, notify } = useFileContext();
 	const aboutDialog = useBoolean(false);
+	const activeTabId = useFileStore(state => state.activeTabId);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
@@ -138,6 +145,41 @@ export default function Menu() {
 							</MenubarItem>
 							<MenubarItem className="text-xs" onClick={() => void saveAll()}>
 								Save All <MenubarShortcut>{formatShortcut("Mod+Shift+S")}</MenubarShortcut>
+							</MenubarItem>
+							<MenubarSeparator />
+							<MenubarItem
+								className="text-xs"
+								onClick={async () => {
+									notify(await importMarkdownNotes());
+								}}
+							>
+								Import Note (.md / .txt)…
+							</MenubarItem>
+							<MenubarItem
+								className="text-xs"
+								disabled={!activeTabId}
+								onClick={async () => {
+									notify(await exportActiveNoteAsMarkdown());
+								}}
+							>
+								Export Note (.md)…
+							</MenubarItem>
+							<MenubarSeparator />
+							<MenubarItem
+								className="text-xs"
+								onClick={async () => {
+									notify(await importWorkspaceBackup());
+								}}
+							>
+								Import Backup (.json)…
+							</MenubarItem>
+							<MenubarItem
+								className="text-xs"
+								onClick={async () => {
+									notify(await exportWorkspaceBackup());
+								}}
+							>
+								Export Backup (.json)…
 							</MenubarItem>
 						</MenubarContent>
 					</MenubarMenu>

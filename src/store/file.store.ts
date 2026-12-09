@@ -45,6 +45,7 @@ interface IFileStoreActions {
 	saveFile: (id?: string) => Promise<void>;
 	saveAll: () => Promise<void>;
 	deleteFile: (id?: string) => Promise<void>;
+	importFiles: (incoming: Array<{ fileName: string | null; content: string; createdAt?: number; updatedAt?: number | null }>) => Promise<TFile[]>;
 	flushPendingSave: () => Promise<void>;
 }
 
@@ -418,6 +419,65 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 			openedTabIds: nextOpenedTabIds,
 			activeTabId: nextActiveTabId,
 		});
+	},
+
+	importFiles: async (incoming) => {
+		if (incoming.length === 0) {
+			return [];
+		}
+
+		const { files, openedTabIds } = get();
+		const usedNames = new Set(
+			files
+				.map(f => f.fileName?.trim())
+				.filter((name): name is string => Boolean(name)),
+		);
+
+		const created: TFile[] = incoming.map((item) => {
+			let resolvedName = item.fileName?.trim() || null;
+			if (resolvedName && usedNames.has(resolvedName)) {
+				let suffix = 2;
+				while (usedNames.has(`${resolvedName} (${suffix})`)) {
+					suffix += 1;
+				}
+				resolvedName = `${resolvedName} (${suffix})`;
+			}
+			if (resolvedName) {
+				usedNames.add(resolvedName);
+			}
+
+			return {
+				id: crypto.randomUUID(),
+				fileName: resolvedName,
+				content: item.content,
+				saved: true,
+				createdAt: item.createdAt ?? Date.now(),
+				updatedAt: item.updatedAt ?? null,
+			};
+		});
+
+		const nextFiles = [
+			...files,
+			...created,
+		];
+		const firstCreatedId = created[0].id;
+		const nextOpenedTabIds = openedTabIds.includes(firstCreatedId)
+			? openedTabIds
+			: [...openedTabIds, firstCreatedId];
+
+		set({
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: firstCreatedId,
+		});
+
+		await saveFileStorage({
+			files: nextFiles,
+			openedTabIds: nextOpenedTabIds,
+			activeTabId: firstCreatedId,
+		});
+
+		return created;
 	},
 
 	flushPendingSave: async () => {

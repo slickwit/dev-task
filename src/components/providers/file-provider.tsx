@@ -1,5 +1,7 @@
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import * as React from "react";
 
+import type { ExportImportFeedback } from "@/lib/export-import";
 import type { TFile } from "@/store/file.store";
 
 import CloseUnsavedTabDialog from "@/components/dialogs/close-unsaved-tab-dialog";
@@ -7,6 +9,7 @@ import CommandPalette from "@/components/dialogs/command-palette";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
+import { cn } from "@/lib/utils";
 import { useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
 
@@ -18,6 +21,7 @@ interface IFileContext {
 	openQuickAddTodo: () => void;
 	openCommandPalette: () => void;
 	requestCloseTab: (id?: string) => void;
+	notify: (feedback: ExportImportFeedback) => void;
 }
 
 const FileContext = React.createContext<IFileContext | null>(null);
@@ -46,6 +50,29 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const quickAddTodoDialog = useBoolean(false);
 	const commandPaletteDialog = useBoolean(false);
 	const [pendingCloseFile, setPendingCloseFile] = React.useState<TFile | null>(null);
+	const [toast, setToast] = React.useState<{ ok: boolean; message: string } | null>(null);
+	const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const notify = React.useCallback((feedback: ExportImportFeedback) => {
+		if (feedback.cancelled || !feedback.message) {
+			return;
+		}
+		setToast({ ok: feedback.ok, message: feedback.message });
+		if (toastTimerRef.current) {
+			clearTimeout(toastTimerRef.current);
+		}
+		toastTimerRef.current = setTimeout(() => {
+			setToast(null);
+		}, 3200);
+	}, []);
+
+	React.useEffect(() => {
+		return () => {
+			if (toastTimerRef.current) {
+				clearTimeout(toastTimerRef.current);
+			}
+		};
+	}, []);
 
 	const hydrated = useFileStore(state => state._hasHydrated);
 	const activeTabId = useFileStore(state => state.activeTabId);
@@ -172,12 +199,14 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openQuickAddTodo: quickAddTodoDialog.onTrue,
 		openCommandPalette: commandPaletteDialog.onTrue,
 		requestCloseTab,
+		notify,
 	}), [
 		showMenu.value,
 		showMenu.onToggle,
 		quickAddTodoDialog.onTrue,
 		commandPaletteDialog.onTrue,
 		requestCloseTab,
+		notify,
 	]);
 
 	if (!hydrated) {
@@ -193,6 +222,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onClose={commandPaletteDialog.onFalse}
 				onOpenQuickAddTodo={quickAddTodoDialog.onTrue}
 				onToggleToolbar={showMenu.onToggle}
+				onNotify={notify}
 			/>
 			<CloseUnsavedTabDialog
 				file={pendingCloseFile}
@@ -200,6 +230,23 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onSaveAndClose={handleSaveAndClose}
 				onCloseWithoutSaving={handleCloseWithoutSaving}
 			/>
+			{toast && (
+				<div
+					role="status"
+					aria-live="polite"
+					className={cn(
+						"fixed right-4 bottom-8 z-50 flex items-center gap-2 rounded-md border px-3 py-2 text-xs shadow-lg animate-in fade-in-0 slide-in-from-bottom-2",
+						toast.ok
+							? "bg-popover text-popover-foreground"
+							: "border-destructive bg-destructive text-destructive-foreground",
+					)}
+				>
+					{toast.ok
+						? <CheckCircle2 className="size-3.5 text-emerald-500" />
+						: <AlertCircle className="size-3.5" />}
+					<span>{toast.message}</span>
+				</div>
+			)}
 		</FileContext.Provider>
 	);
 }

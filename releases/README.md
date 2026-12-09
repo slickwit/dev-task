@@ -2,6 +2,22 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v0.8.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_0.8.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v0.8.0/dev-task_0.8.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_0.8.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v0.8.0/dev-task_0.8.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_0.8.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.8.0/dev-task_0.8.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_0.8.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v0.8.0/dev-task_0.8.0_x64.dmg) |
+
+### Highlights
+
+- **Export & Import (`.md` & `.json`):** Export the active note as Markdown, import `.md`/`.txt` files as new notes (with automatic duplicate-name handling), and export/import full JSON workspace backups (notes + todos) with Zod validation and non-destructive merging via native OS file dialogs.
+- **Unsaved Tab Close Dialog & UX Polish:** Added a reassuring close-confirmation dialog with a persisted "Don't show this again" checkbox, clamped note titles, mouse-wheel horizontal tab scrolling, auto-scroll for the active file in both the tab bar and sidebar, and preserved sidebar highlight while the right-click menu is open.
+
 ## v0.7.0
 
 ### Downloads

@@ -1,0 +1,451 @@
+import type { MarkdownStorage } from "tiptap-markdown";
+
+import { isTauri } from "@tauri-apps/api/core";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { z } from "zod";
+
+import type { TFile } from "@/store/file.store";
+import type { TTodoItem } from "@/store/todo.store";
+
+import { extractPlainTextFromHtml, getFileDisplayName, MAX_FILE_NAME_LENGTH, truncateTitle } from "@/lib/file-display";
+import { useEditorStore } from "@/store/editor.store";
+import { fileSchema, selectActiveTab, useFileStore } from "@/store/file.store";
+import { todoItemSchema, useTodoStore } from "@/store/todo.store";
+
+// ----------------------------------------------------------------------
+
+export const workspaceBackupSchema = z.object({
+	app: z.literal("dev-task"),
+	version: z.literal(1),
+	exportedAt: z.number(),
+	files: z.array(fileSchema),
+	todos: z.array(todoItemSchema),
+});
+
+export type TWorkspaceBackup = z.infer<typeof workspaceBackupSchema>;
+
+export interface ExportImportFeedback {
+	ok: boolean;
+	message: string;
+	cancelled?: boolean;
+}
+
+export function sanitizeFilename(name: string, fallback = "untitled"): string {
+	const cleaned = name
+		.replace(/[<>:"/\\|?*]/g, "-")
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/^\.+|\.+$/g, "");
+	return cleaned || fallback;
+}
+
+export function extractNoteNameFromPath(filePath: string): string {
+	const normalized = filePath.replace(/\\/g, "/");
+	const base = normalized.split("/").pop() ?? "";
+	const withoutExt = base.replace(/\.(md|markdown|txt)$/i, "").trim();
+	return withoutExt
+		? truncateTitle(withoutExt, MAX_FILE_NAME_LENGTH)
+		: "Imported Note";
+}
+
+function escapeHtml(text: string): string {
+	return text
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;");
+}
+
+function formatInlineMarkdown(line: string): string {
+	let result = escapeHtml(line);
+	// Inline code first so markers inside backticks are not formatted
+	const codeTokens: string[] = [];
+	result = result.replace(/`([^`]+)`/g, (_, code: string) => {
+		const index = codeTokens.length;
+		codeTokens.push(`<code>${code}</code>`);
+		return `\x00CODE${index}\x00`;
+	});
+
+	result = result.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "<a href=\"$2\">$1</a>");
+	result = result.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+	result = result.replace(/~~([^~]+)~~/g, "<s>$1</s>");
+	result = result.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "<em>$1</em>");
+
+	result = result.replace(/\0CODE(\d+)\0/g, (_, idx: string) => codeTokens[Number(idx)] ?? "");
+	return result;
+}
+
+/**
+ * Converts Markdown text into TipTap-compatible HTML without relying on
+ * an already-mounted editor instance.
+ */
+export function markdownToHtml(markdown: string): string {
+	const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+	const htmlParts: string[] = [];
+
+	let inCodeBlock = false;
+	let codeLang = "";
+	let codeLines: string[] = [];
+	let listMode: "ul" | "ol" | "task" | null = null;
+
+	const closeList = () => {
+		if (!listMode) {
+			return;
+		}
+		htmlParts.push(listMode === "ol"
+			? "</ol>"
+			: "</ul>");
+		listMode = null;
+	};
+
+	for (const line of lines) {
+		const fenceMatch = line.match(/^```(\S*)\s*$/);
+		if (fenceMatch) {
+			if (!inCodeBlock) {
+				closeList();
+				inCodeBlock = true;
+				codeLang = fenceMatch[1] || "";
+				codeLines = [];
+			}
+			else {
+				const langAttr = codeLang
+					? ` class="language-${escapeHtml(codeLang)}"`
+					: "";
+				htmlParts.push(`<pre><code${langAttr}>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+				inCodeBlock = false;
+				codeLang = "";
+				codeLines = [];
+			}
+			continue;
+		}
+
+		if (inCodeBlock) {
+			codeLines.push(line);
+			continue;
+		}
+
+		if (!line.trim()) {
+			closeList();
+			continue;
+		}
+
+		if (/^-{3,}$|^\*{3,}$/.test(line.trim())) {
+			closeList();
+			htmlParts.push("<hr>");
+			continue;
+		}
+
+		const trimmedStart = line.trimStart();
+
+		const headingMatch = trimmedStart.match(/^(#{1,3})[ \t]+(\S.*)$/);
+		if (headingMatch) {
+			closeList();
+			const level = headingMatch[1].length;
+			htmlParts.push(`<h${level}>${formatInlineMarkdown(headingMatch[2])}</h${level}>`);
+			continue;
+		}
+
+		const taskMatch = trimmedStart.match(/^[-*][ \t]+\[([ x])\](?:[ \t]+(\S.*))?$/i);
+		if (taskMatch) {
+			if (listMode !== "task") {
+				closeList();
+				htmlParts.push("<ul data-type=\"taskList\">");
+				listMode = "task";
+			}
+			const checked = taskMatch[1].toLowerCase() === "x";
+			htmlParts.push(`<li data-type="taskItem" data-checked="${checked}"><p>${formatInlineMarkdown(taskMatch[2] ?? "")}</p></li>`);
+			continue;
+		}
+
+		const bulletMatch = trimmedStart.match(/^[-*][ \t]+(\S.*)$/);
+		if (bulletMatch) {
+			if (listMode !== "ul") {
+				closeList();
+				htmlParts.push("<ul>");
+				listMode = "ul";
+			}
+			htmlParts.push(`<li><p>${formatInlineMarkdown(bulletMatch[1])}</p></li>`);
+			continue;
+		}
+
+		const orderedMatch = trimmedStart.match(/^\d+\.[ \t]+(\S.*)$/);
+		if (orderedMatch) {
+			if (listMode !== "ol") {
+				closeList();
+				htmlParts.push("<ol>");
+				listMode = "ol";
+			}
+			htmlParts.push(`<li><p>${formatInlineMarkdown(orderedMatch[1])}</p></li>`);
+			continue;
+		}
+
+		const quoteMatch = line.match(/^>\s?(.*)$/);
+		if (quoteMatch) {
+			closeList();
+			htmlParts.push(`<blockquote><p>${formatInlineMarkdown(quoteMatch[1])}</p></blockquote>`);
+			continue;
+		}
+
+		closeList();
+		htmlParts.push(`<p>${formatInlineMarkdown(line)}</p>`);
+	}
+
+	if (inCodeBlock) {
+		const langAttr = codeLang
+			? ` class="language-${escapeHtml(codeLang)}"`
+			: "";
+		htmlParts.push(`<pre><code${langAttr}>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+	}
+	closeList();
+
+	return htmlParts.join("");
+}
+
+export function serializeWorkspaceBackup(files: TFile[], todos: TTodoItem[]): string {
+	const payload: TWorkspaceBackup = {
+		app: "dev-task",
+		version: 1,
+		exportedAt: Date.now(),
+		files,
+		todos,
+	};
+	return JSON.stringify(payload, null, 2);
+}
+
+export function parseWorkspaceBackup(rawJson: string): { ok: true; data: TWorkspaceBackup } | { ok: false; error: string } {
+	let parsedJson: unknown;
+	try {
+		parsedJson = JSON.parse(rawJson);
+	}
+	catch {
+		return { ok: false, error: "Selected file is not valid JSON." };
+	}
+
+	const result = workspaceBackupSchema.safeParse(parsedJson);
+	if (!result.success) {
+		return { ok: false, error: "File does not match the DevTask~ backup format." };
+	}
+
+	return { ok: true, data: result.data };
+}
+
+function downloadInBrowser(fileName: string, content: string, mimeType: string) {
+	const blob = new Blob([content], { type: mimeType });
+	const url = URL.createObjectURL(blob);
+	const anchor = document.createElement("a");
+	anchor.href = url;
+	anchor.download = fileName;
+	anchor.click();
+	URL.revokeObjectURL(url);
+}
+
+function pickFilesInBrowser(accept: string, multiple: boolean): Promise<Array<{ name: string; content: string }>> {
+	return new Promise((resolve) => {
+		const input = document.createElement("input");
+		input.type = "file";
+		input.accept = accept;
+		input.multiple = multiple;
+		input.onchange = async () => {
+			const selected = Array.from(input.files ?? []);
+			const loaded = await Promise.all(
+				selected.map(async file => ({
+					name: file.name,
+					content: await file.text(),
+				})),
+			);
+			resolve(loaded);
+		};
+		input.oncancel = () => resolve([]);
+		input.click();
+	});
+}
+
+export async function exportActiveNoteAsMarkdown(): Promise<ExportImportFeedback> {
+	const fileState = useFileStore.getState();
+	const activeFile = selectActiveTab(fileState);
+	if (!activeFile) {
+		return { ok: false, message: "No active note to export." };
+	}
+
+	const editor = useEditorStore.getState().editor;
+	const storage = editor?.storage as unknown as { markdown?: MarkdownStorage } | undefined;
+	const markdown = storage?.markdown?.getMarkdown?.() ?? extractPlainTextFromHtml(activeFile.content);
+	const defaultName = `${sanitizeFilename(getFileDisplayName(activeFile))}.md`;
+
+	try {
+		if (isTauri()) {
+			const targetPath = await saveDialog({
+				title: "Export Note as Markdown",
+				defaultPath: defaultName,
+				filters: [
+					{
+						name: "Markdown",
+						extensions: ["md"],
+					},
+				],
+			});
+			if (!targetPath) {
+				return { ok: false, message: "", cancelled: true };
+			}
+			await writeTextFile(targetPath, markdown);
+			return { ok: true, message: `Exported ${extractNoteNameFromPath(targetPath)}.md` };
+		}
+
+		downloadInBrowser(defaultName, markdown, "text/markdown;charset=utf-8");
+		return { ok: true, message: `Exported ${defaultName}` };
+	}
+	catch (error) {
+		console.error("Failed to export note:", error);
+		return { ok: false, message: "Failed to export note." };
+	}
+}
+
+export async function importMarkdownNotes(): Promise<ExportImportFeedback> {
+	try {
+		const importedEntries: Array<{ fileName: string; content: string }> = [];
+
+		if (isTauri()) {
+			const selected = await openDialog({
+				title: "Import Markdown / Text Notes",
+				multiple: true,
+				filters: [
+					{
+						name: "Markdown / Text",
+						extensions: ["md", "markdown", "txt"],
+					},
+				],
+			});
+			if (!selected) {
+				return { ok: false, message: "", cancelled: true };
+			}
+			const paths = Array.isArray(selected)
+				? selected
+				: [selected];
+			for (const filePath of paths) {
+				const rawText = await readTextFile(filePath);
+				importedEntries.push({
+					fileName: extractNoteNameFromPath(filePath),
+					content: markdownToHtml(rawText),
+				});
+			}
+		}
+		else {
+			const picked = await pickFilesInBrowser(".md,.markdown,.txt", true);
+			if (picked.length === 0) {
+				return { ok: false, message: "", cancelled: true };
+			}
+			for (const entry of picked) {
+				importedEntries.push({
+					fileName: extractNoteNameFromPath(entry.name),
+					content: markdownToHtml(entry.content),
+				});
+			}
+		}
+
+		const created = await useFileStore.getState().importFiles(importedEntries);
+		return {
+			ok: true,
+			message: created.length === 1
+				? `Imported "${created[0].fileName ?? "Note"}"`
+				: `Imported ${created.length} notes`,
+		};
+	}
+	catch (error) {
+		console.error("Failed to import notes:", error);
+		return { ok: false, message: "Failed to import note file." };
+	}
+}
+
+export async function exportWorkspaceBackup(): Promise<ExportImportFeedback> {
+	const files = useFileStore.getState().files;
+	const todos = useTodoStore.getState().todos;
+	const json = serializeWorkspaceBackup(files, todos);
+	const dateStamp = new Date().toISOString().slice(0, 10);
+	const defaultName = `dev-task-backup-${dateStamp}.json`;
+
+	try {
+		if (isTauri()) {
+			const targetPath = await saveDialog({
+				title: "Export DevTask~ Workspace Backup",
+				defaultPath: defaultName,
+				filters: [
+					{
+						name: "JSON Backup",
+						extensions: ["json"],
+					},
+				],
+			});
+			if (!targetPath) {
+				return { ok: false, message: "", cancelled: true };
+			}
+			await writeTextFile(targetPath, json);
+			return { ok: true, message: `Exported backup (${files.length} notes, ${todos.length} todos)` };
+		}
+
+		downloadInBrowser(defaultName, json, "application/json;charset=utf-8");
+		return { ok: true, message: `Exported ${defaultName}` };
+	}
+	catch (error) {
+		console.error("Failed to export backup:", error);
+		return { ok: false, message: "Failed to export backup." };
+	}
+}
+
+export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
+	try {
+		let rawJson: string | null = null;
+
+		if (isTauri()) {
+			const selected = await openDialog({
+				title: "Import DevTask~ Workspace Backup",
+				multiple: false,
+				filters: [
+					{
+						name: "JSON Backup",
+						extensions: ["json"],
+					},
+				],
+			});
+			if (!selected || Array.isArray(selected)) {
+				return { ok: false, message: "", cancelled: true };
+			}
+			rawJson = await readTextFile(selected);
+		}
+		else {
+			const picked = await pickFilesInBrowser(".json", false);
+			if (picked.length === 0) {
+				return { ok: false, message: "", cancelled: true };
+			}
+			rawJson = picked[0].content;
+		}
+
+		const parsed = parseWorkspaceBackup(rawJson);
+		if (!parsed.ok) {
+			return { ok: false, message: parsed.error };
+		}
+
+		const createdFiles = await useFileStore.getState().importFiles(
+			parsed.data.files.map(f => ({
+				fileName: f.fileName,
+				content: f.content,
+				createdAt: f.createdAt,
+				updatedAt: f.updatedAt,
+			})),
+		);
+		const addedTodos = await useTodoStore.getState().mergeTodos(parsed.data.todos);
+
+		return {
+			ok: true,
+			message: `Imported ${createdFiles.length} note${createdFiles.length === 1
+				? ""
+				: "s"} and ${addedTodos} todo${addedTodos === 1
+				? ""
+				: "s"}`,
+		};
+	}
+	catch (error) {
+		console.error("Failed to import backup:", error);
+		return { ok: false, message: "Failed to import backup." };
+	}
+}
