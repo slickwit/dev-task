@@ -1,19 +1,21 @@
 use handler::todo_create_window;
+use tauri::Manager;
 
 pub mod handler;
-
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_shell::init())
-        .invoke_handler(tauri::generate_handler![greet, todo_create_window])
+        .plugin(tauri_plugin_opener::init())
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                if let Some(todo_window) = window.app_handle().get_webview_window("todo") {
+                    let _ = todo_window.close();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![todo_create_window])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

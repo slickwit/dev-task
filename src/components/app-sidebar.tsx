@@ -1,4 +1,5 @@
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { File, Plus } from "lucide-react";
 import { useState } from "react";
 
@@ -30,15 +31,18 @@ export default function AppSidebar() {
 	const newFileDialog = useBoolean();
 
 	const handleOpenExternalLink = async () => {
-		const webview = new WebviewWindow("my-label", {
-			title: "Buy Me A Coffee - Kenneth Ryan Dy",
-			url: "https://www.buymeacoffee.com/dykennethrx",
-			width: 600,
-			height: 800,
-		});
-		webview.once("tauri://error", (e) => {
-			console.error(e);
-		});
+		const url = "https://www.buymeacoffee.com/dykennethrx";
+		try {
+			if (isTauri()) {
+				await openUrl(url);
+			}
+			else {
+				window.open(url, "_blank", "noopener,noreferrer");
+			}
+		}
+		catch (error) {
+			console.error("Failed to open external link:", error);
+		}
 	};
 
 	return (

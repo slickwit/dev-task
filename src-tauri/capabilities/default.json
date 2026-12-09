@@ -1,21 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "Capability for the main and todo windows",
   "windows": [
     "main",
     "todo"
   ],
   "permissions": [
-    "shell:allow-open",
+    "core:default",
     "core:window:allow-start-dragging",
     "core:window:allow-close",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-internal-toggle-maximize",
-    "core:window:default",
-    "core:webview:allow-create-webview",
-    "core:webview:allow-create-webview-window",
-    "store:default"
+    "store:default",
+    "opener:default"
   ]
 }
