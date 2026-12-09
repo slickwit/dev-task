@@ -7,6 +7,7 @@ import { z } from "zod";
 import { create } from "zustand";
 
 import { debounceAsync } from "@/lib/debounce";
+import { useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
 
@@ -628,7 +629,11 @@ if (typeof window !== "undefined") {
 	});
 
 	if (isTauri()) {
-		void getCurrentWindow().onCloseRequested(async () => {
+		const win = getCurrentWindow();
+		void win.onCloseRequested(async (event) => {
+			if (win.label === "main" && useSettingStore.getState().closeToTray) {
+				event.preventDefault();
+			}
 			try {
 				await debounceSave.flush();
 			}

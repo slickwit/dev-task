@@ -3,6 +3,7 @@ import {
 	CheckSquare,
 	Download,
 	ExternalLink,
+	EyeOff,
 	File,
 	FilePlus,
 	FolderInput,
@@ -208,6 +209,19 @@ export default function CommandPalette({
 				title: "Toggle Formatting Toolbar",
 				icon: <PanelTop className="size-4 text-primary" />,
 				onSelect: () => onToggleToolbar(),
+			},
+			{
+				id: "cmd:hide-to-tray",
+				kind: "command",
+				title: "Hide to System Tray",
+				subtitle: "Hide DevTask~ to the system tray (summon anytime with Ctrl+Shift+Space)",
+				shortcut: "Ctrl+Shift+Space",
+				icon: <EyeOff className="size-4 text-primary" />,
+				onSelect: async () => {
+					if (isTauri()) {
+						await invoke("hide_main_window");
+					}
+				},
 			},
 			{
 				id: "cmd:toggle-theme",

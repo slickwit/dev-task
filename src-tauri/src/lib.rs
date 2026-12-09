@@ -1,23 +1,119 @@
-use handler::todo_create_window;
-use tauri::Manager;
+use std::sync::atomic::Ordering;
+
+use handler::{
+    hide_main_window, open_todo_window, quit_app, quit_application, set_close_to_tray,
+    todo_create_window, toggle_main_window, AppTrayState,
+};
+use tauri::{
+    menu::{MenuBuilder, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Manager, WindowEvent,
+};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 pub mod handler;
 
+fn global_toggle_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let toggle_shortcut = global_toggle_shortcut();
+
     tauri::Builder::default()
+        .manage(AppTrayState::default())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .on_window_event(|window, event| {
-            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(move |app, shortcut, event| {
+                    if event.state() == ShortcutState::Pressed && shortcut == &toggle_shortcut {
+                        toggle_main_window(app);
+                    }
+                })
+                .build(),
+        )
+        .setup(|app| {
+            let toggle_item = MenuItem::with_id(
+                app,
+                "toggle_main",
+                "Show / Hide DevTask~ (Ctrl+Shift+Space)",
+                true,
+                None::<&str>,
+            )?;
+            let todo_item =
+                MenuItem::with_id(app, "open_todo", "Open Todo List", true, None::<&str>)?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let quit_item =
+                MenuItem::with_id(app, "quit", "Quit DevTask~", true, None::<&str>)?;
+
+            let tray_menu = MenuBuilder::new(app)
+                .items(&[&toggle_item, &todo_item, &separator, &quit_item])
+                .build()?;
+
+            let mut tray_builder = TrayIconBuilder::with_id("main-tray")
+                .menu(&tray_menu)
+                .tooltip("DevTask~ (Ctrl+Shift+Space)")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "toggle_main" => toggle_main_window(app),
+                    "open_todo" => {
+                        if let Err(err) = open_todo_window(app) {
+                            eprintln!("Failed to open todo window from tray: {err}");
+                        }
+                    }
+                    "quit" => quit_application(app),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        toggle_main_window(tray.app_handle());
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon().cloned() {
+                tray_builder = tray_builder.icon(icon);
+            }
+
+            tray_builder.build(app)?;
+
+            if let Err(err) = app.global_shortcut().register(global_toggle_shortcut()) {
+                eprintln!("Warning: could not register global shortcut Ctrl+Shift+Space: {err}");
+            }
+
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
+                let state = window.state::<AppTrayState>();
+                if !state.is_quitting.load(Ordering::Relaxed)
+                    && state.close_to_tray.load(Ordering::Relaxed)
+                {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            WindowEvent::Destroyed if window.label() == "main" => {
                 if let Some(todo_window) = window.app_handle().get_webview_window("todo") {
                     let _ = todo_window.close();
                 }
             }
+            _ => {}
         })
-        .invoke_handler(tauri::generate_handler![todo_create_window])
+        .invoke_handler(tauri::generate_handler![
+            todo_create_window,
+            set_close_to_tray,
+            hide_main_window,
+            quit_app
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

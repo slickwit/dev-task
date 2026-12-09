@@ -25,6 +25,7 @@ const SHORTCUT_GROUPS = [
 	{
 		label: "Navigation & Tabs",
 		items: [
+			["Summon / Hide App (Global)", "Ctrl+Shift+Space"],
 			["Quick Search & Commands", "Mod+K"],
 			["New Tab", "Mod+T"],
 			["Close Tab", "Mod+W"],

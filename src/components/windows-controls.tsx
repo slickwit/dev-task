@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getAppWindow } from "@/lib/tauri";
+import { useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
 
 export default function WindowsControls() {
 	const [isMaximized, setIsMaximized] = useState(false);
+	const closeToTray = useSettingStore(state => state.closeToTray);
 
 	const syncMaximized = useCallback(async () => {
 		const win = getAppWindow();
@@ -109,8 +111,8 @@ export default function WindowsControls() {
 					variant="ghost"
 					className="size-7 rounded-none p-0 hover:bg-destructive hover:text-destructive-foreground"
 					onClick={() => void handleCloseClick()}
-					title="Close"
-					aria-label="Close window"
+					title={closeToTray ? "Hide to system tray" : "Close"}
+					aria-label={closeToTray ? "Hide window to system tray" : "Close window"}
 				>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"

@@ -2,6 +2,22 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.2.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.2.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.2.0/dev-task_1.2.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.2.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.2.0/dev-task_1.2.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.2.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.2.0/dev-task_1.2.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.2.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.2.0/dev-task_1.2.0_x64.dmg) |
+
+### Highlights
+
+- **System Tray Integration:** Added a native system tray icon with left-click toggle and right-click menu (**Show / Hide DevTask~**, **Open Todo List**, **Quit DevTask~**), plus a persisted **Close to System Tray** toggle in the `DevTask~` menu and a **Hide to Tray** action.
+- **Global Hotkey (`Ctrl+Shift+Space`):** Summon or hide DevTask~ instantly from any application across your OS without losing your place.
+
 ## v1.1.0
 
 ### Downloads

@@ -6,6 +6,7 @@ import AboutDialog from "@/components/dialogs/about-dialog";
 import { useFileContext } from "@/components/providers/file-provider";
 import {
 	Menubar,
+	MenubarCheckboxItem,
 	MenubarContent,
 	MenubarItem,
 	MenubarMenu,
@@ -23,6 +24,8 @@ import {
 import { formatShortcut, getAppWindow } from "@/lib/tauri";
 import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
+import { useSettingStore } from "@/store/setting.store";
+import { useTodoStore } from "@/store/todo.store";
 
 import ThemeToggle from "./menu-theme";
 import { Button } from "./ui/button";
@@ -39,12 +42,36 @@ export default function Menu() {
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
+	const flushFileSaves = useFileStore(state => state.flushPendingSave);
+	const flushTodoSaves = useTodoStore(state => state.flushPendingSave);
+	const closeToTray = useSettingStore(state => state.closeToTray);
+	const updateCloseToTray = useSettingStore(state => state.updateCloseToTray);
 	const editor = useEditorStore(state => state.editor);
 	const isActivePinned = Boolean(activeTabId && files.find(f => f.id === activeTabId)?.pinned);
 
-	const closeWindow = useCallback(async () => {
-		await getAppWindow()?.close();
-	}, []);
+	const handleHideToTray = useCallback(async () => {
+		if (!isTauri()) {
+			return;
+		}
+		await Promise.allSettled([
+			flushFileSaves(),
+			flushTodoSaves(),
+		]);
+		await invoke("hide_main_window");
+	}, [flushFileSaves, flushTodoSaves]);
+
+	const handleQuitApp = useCallback(async () => {
+		await Promise.allSettled([
+			flushFileSaves(),
+			flushTodoSaves(),
+		]);
+		if (isTauri()) {
+			await invoke("quit_app");
+		}
+		else {
+			await getAppWindow()?.close();
+		}
+	}, [flushFileSaves, flushTodoSaves]);
 
 	const handleOpenTodo = async () => {
 		if (!isTauri()) {
@@ -120,13 +147,25 @@ export default function Menu() {
 							<Code className="mr-1 h-3.5 w-4" />
 							<span className="text-xs font-bold">DevTask~</span>
 						</MenubarTrigger>
-						<MenubarContent sideOffset={0} className="rounded-sm">
+						<MenubarContent sideOffset={0} className="w-64 rounded-sm">
 							<MenubarItem className="text-xs" onClick={aboutDialog.onTrue}>
 								About App
 							</MenubarItem>
 							<MenubarSeparator />
-							<MenubarItem className="text-xs" onClick={() => void closeWindow()}>
-								Quit
+							<MenubarCheckboxItem
+								className="text-xs"
+								checked={closeToTray}
+								onCheckedChange={checked => void updateCloseToTray(Boolean(checked))}
+							>
+								Close to System Tray
+							</MenubarCheckboxItem>
+							<MenubarItem className="text-xs" onClick={() => void handleHideToTray()}>
+								Hide to Tray
+								<MenubarShortcut>Ctrl+Shift+Space</MenubarShortcut>
+							</MenubarItem>
+							<MenubarSeparator />
+							<MenubarItem className="text-xs" onClick={() => void handleQuitApp()}>
+								Quit DevTask~
 							</MenubarItem>
 						</MenubarContent>
 					</MenubarMenu>

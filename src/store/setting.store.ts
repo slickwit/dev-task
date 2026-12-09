@@ -1,4 +1,4 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { z } from "zod";
 import { create } from "zustand";
@@ -37,6 +37,7 @@ export const themePresetSchema = z.enum([
 export const themeModeSchema = z.enum(THEME_MODES);
 export const sidebarWidthSchema = z.number().min(SIDEBAR_MIN_WIDTH).max(SIDEBAR_MAX_WIDTH);
 export const confirmCloseUnsavedSchema = z.boolean();
+export const closeToTraySchema = z.boolean();
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
 export type TThemeMode = z.infer<typeof themeModeSchema>;
@@ -46,6 +47,7 @@ interface ISettingState {
 	themeMode: TThemeMode;
 	sidebarWidth: number;
 	confirmCloseUnsaved: boolean;
+	closeToTray: boolean;
 	_hasHydrated: boolean;
 }
 
@@ -54,6 +56,7 @@ const defaultState: ISettingState = {
 	themeMode: "system",
 	sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
 	confirmCloseUnsaved: true,
+	closeToTray: true,
 	_hasHydrated: false,
 };
 
@@ -62,6 +65,7 @@ interface ISettingAction {
 	updateThemeMode: (mode: TThemeMode) => Promise<void>;
 	updateSidebarWidth: (width: number) => Promise<void>;
 	updateConfirmCloseUnsaved: (confirm: boolean) => Promise<void>;
+	updateCloseToTray: (enabled: boolean) => Promise<void>;
 }
 
 export function applyColorPresetToDom(preset: TThemeColorPreset) {
@@ -122,6 +126,17 @@ export const useSettingStore = create<ISettingState & ISettingAction>()(set => (
 			await tauriSettingStore.save();
 		}
 	},
+
+	updateCloseToTray: async (enabled) => {
+		set({ closeToTray: enabled });
+		if (isTauri()) {
+			await invoke("set_close_to_tray", { enabled }).catch((error) => {
+				console.error("Failed to sync closeToTray with backend:", error);
+			});
+			await tauriSettingStore.set("closeToTray", enabled);
+			await tauriSettingStore.save();
+		}
+	},
 }));
 
 async function hydrateSettingStore() {
@@ -138,11 +153,12 @@ async function hydrateSettingStore() {
 			return;
 		}
 
-		const [rawPreset, rawMode, rawSidebarWidth, rawConfirmClose] = await Promise.all([
+		const [rawPreset, rawMode, rawSidebarWidth, rawConfirmClose, rawCloseToTray] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
 			tauriSettingStore.get("themeMode"),
 			tauriSettingStore.get("sidebarWidth"),
 			tauriSettingStore.get("confirmCloseUnsaved"),
+			tauriSettingStore.get("closeToTray"),
 		]);
 
 		let preset: TThemeColorPreset = "default";
@@ -176,6 +192,11 @@ async function hydrateSettingStore() {
 			? parsedConfirmClose.data
 			: true;
 
+		const parsedCloseToTray = closeToTraySchema.safeParse(rawCloseToTray);
+		const closeToTray = parsedCloseToTray.success
+			? parsedCloseToTray.data
+			: true;
+
 		applyColorPresetToDom(preset);
 		applyThemeModeToDom(mode);
 		useSettingStore.setState({
@@ -183,6 +204,11 @@ async function hydrateSettingStore() {
 			themeMode: mode,
 			sidebarWidth,
 			confirmCloseUnsaved,
+			closeToTray,
+		});
+
+		void invoke("set_close_to_tray", { enabled: closeToTray }).catch((error) => {
+			console.error("Failed to sync initial closeToTray setting:", error);
 		});
 
 		void tauriSettingStore.onKeyChange<unknown>("themeColorPreset", (value) => {
