@@ -1,19 +1,32 @@
-
-
 .tiptap {
   ul > li {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
-    margin-bottom: 8px;
-    &>label {
+    margin-bottom: 6px;
+    transition: opacity 150ms ease;
+
+    & > label {
       display: flex;
-      padding-top: 2px;
+      flex-shrink: 0;
+      margin-top: 3px;
+      cursor: pointer;
+
+      input[type="checkbox"] {
+        accent-color: var(--primary);
+        cursor: pointer;
+      }
     }
-    &>div {
+
+    & > div {
+      flex: 1;
+      min-width: 0;
       line-height: 1.5;
+      word-break: break-word;
     }
-    &[data-checked=true] {
+
+    &[data-checked="true"] {
+      opacity: 0.55;
       text-decoration-line: line-through;
     }
   }

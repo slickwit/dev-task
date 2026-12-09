@@ -70,4 +70,37 @@ describe("useTodoStore actions", () => {
 			{ todo: "Write tests", completed: false },
 		]);
 	});
+
+	it("clearCompleted removes checked todos and increments externalRevision", async () => {
+		useTodoStore.setState({
+			todos: [
+				{ todo: "Done task", completed: true },
+				{ todo: "Open task", completed: false },
+				{ todo: "Another done", completed: true },
+			],
+			externalRevision: 0,
+		});
+
+		const removed = await useTodoStore.getState().clearCompleted();
+
+		expect(removed).toBe(2);
+		expect(useTodoStore.getState().todos).toEqual([
+			{ todo: "Open task", completed: false },
+		]);
+		expect(useTodoStore.getState().externalRevision).toBe(1);
+	});
+
+	it("clearCompleted is a no-op when no todos are completed", async () => {
+		useTodoStore.setState({
+			todos: [
+				{ todo: "Still open", completed: false },
+			],
+			externalRevision: 2,
+		});
+
+		const removed = await useTodoStore.getState().clearCompleted();
+
+		expect(removed).toBe(0);
+		expect(useTodoStore.getState().externalRevision).toBe(2);
+	});
 });

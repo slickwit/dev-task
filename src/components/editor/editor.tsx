@@ -26,6 +26,8 @@ import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList } from "@/components/ui/tabs";
+import { debounce } from "@/lib/debounce";
+import { getSavedTabScroll, pruneSavedTabScrolls, saveTabScroll } from "@/lib/scroll-cache";
 import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/editor.store";
@@ -72,6 +74,12 @@ export default function Editor() {
 	const activeIdRef = useRef<string | null>(null);
 	const isSwitchingRef = useRef(false);
 	const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+	const persistScroll = useRef(
+		debounce((fileId: string, scrollTop: number) => {
+			saveTabScroll(fileId, scrollTop);
+		}, 150),
+	).current;
 
 	const editor = useEditor({
 		extensions,
@@ -126,7 +134,7 @@ export default function Editor() {
 		return () => setEditor(null);
 	}, [editor, activeTabId, setEditor]);
 
-	// Evict closed tabs from the EditorState cache
+	// Evict closed tabs from the EditorState cache and prune deleted file scroll entries
 	useEffect(() => {
 		const openSet = new Set(openedTabIds);
 		for (const cachedId of stateCacheRef.current.keys()) {
@@ -136,7 +144,22 @@ export default function Editor() {
 		}
 	}, [openedTabIds]);
 
-	// Swap ProseMirror EditorState when activeTabId changes (preserving per-tab undo history & cursor)
+	useEffect(() => {
+		pruneSavedTabScrolls(new Set(files.map(f => f.id)));
+	}, [files]);
+
+	// Persist active tab's scroll offset immediately when the window unloads
+	useEffect(() => {
+		const handleBeforeUnload = () => {
+			if (activeIdRef.current && scrollContainerRef.current) {
+				saveTabScroll(activeIdRef.current, scrollContainerRef.current.scrollTop);
+			}
+		};
+		window.addEventListener("beforeunload", handleBeforeUnload);
+		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+	}, []);
+
+	// Swap ProseMirror EditorState when activeTabId changes (preserving per-tab undo history & scroll)
 	useEffect(() => {
 		if (!editor) {
 			return;
@@ -147,12 +170,18 @@ export default function Editor() {
 			return;
 		}
 
-		// Save previous tab's state & scroll offset if it is still open
-		if (prevId && openedTabIds.includes(prevId)) {
-			stateCacheRef.current.set(prevId, {
-				state: editor.state,
-				scrollTop: scrollContainerRef.current?.scrollTop ?? 0,
-			});
+		// Save previous tab's state & scroll offset before switching away
+		if (prevId) {
+			const currentScrollTop = scrollContainerRef.current?.scrollTop;
+			if (currentScrollTop !== undefined) {
+				saveTabScroll(prevId, currentScrollTop);
+			}
+			if (openedTabIds.includes(prevId)) {
+				stateCacheRef.current.set(prevId, {
+					state: editor.state,
+					scrollTop: currentScrollTop ?? getSavedTabScroll(prevId),
+				});
+			}
 		}
 
 		activeIdRef.current = activeTabId;
@@ -167,26 +196,34 @@ export default function Editor() {
 		}
 
 		isSwitchingRef.current = true;
+		let targetScrollTop = getSavedTabScroll(activeTabId);
 		try {
 			const cached = stateCacheRef.current.get(activeTabId);
 			if (cached) {
 				editor.view.updateState(cached.state);
-				if (scrollContainerRef.current) {
-					scrollContainerRef.current.scrollTop = cached.scrollTop;
-				}
+				targetScrollTop = cached.scrollTop;
 			}
 			else {
 				const freshState = createEditorStateFromHtml(editor, targetFile.content);
 				editor.view.updateState(freshState);
-				if (scrollContainerRef.current) {
-					scrollContainerRef.current.scrollTop = 0;
-				}
 			}
 
 			// Trigger a no-op transaction so useEditorState subscribers refresh immediately
 			const tr = editor.state.tr.setMeta("addToHistory", false);
 			editor.view.dispatch(tr);
-			editor.commands.focus();
+
+			// Focus without browser auto-scrolling back to cursor/top, then restore scroll offset after layout
+			if (editor.view.dom instanceof HTMLElement) {
+				editor.view.dom.focus({ preventScroll: true });
+			}
+			if (scrollContainerRef.current) {
+				scrollContainerRef.current.scrollTop = targetScrollTop;
+			}
+			requestAnimationFrame(() => {
+				if (scrollContainerRef.current && activeIdRef.current === activeTabId) {
+					scrollContainerRef.current.scrollTop = targetScrollTop;
+				}
+			});
 		}
 		finally {
 			isSwitchingRef.current = false;
@@ -212,6 +249,11 @@ export default function Editor() {
 									<ContextMenuTrigger asChild>
 										<div
 											ref={scrollContainerRef}
+											onScroll={(e) => {
+												if (!isSwitchingRef.current && activeIdRef.current) {
+													persistScroll(activeIdRef.current, e.currentTarget.scrollTop);
+												}
+											}}
 											className="min-h-0 flex-1 overflow-y-auto"
 											spellCheck={false}
 										>

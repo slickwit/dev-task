@@ -2,7 +2,7 @@
 
 # DevTask~
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 
@@ -21,24 +21,24 @@ With **DevTask~**, you get:
 - Smart auto-titling for untitled notes and a resizable sidebar with persisted width.
 - Syntax-highlighted code blocks (24 languages) with one-click Copy and JSON formatting.
 - Auto-linked URLs (`Ctrl/Cmd+Click` to open in your default browser), Markdown paste, and copy-as-Markdown support.
-- Separate always-on-top Todo window with live multi-window synchronization.
+- Separate Todo window with live multi-window synchronization, progress bar, clear-completed action, and always-on-top pin toggle.
 - Multiple color themes and light/dark/system mode support.
 
 ## Download
 
-Latest version: **`v1.0.0`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
+Latest version: **`v1.1.0`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
 
 | Platform | Architecture | Installer | Download |
 | --- | --- | --- | --- |
-| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.0.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_x64-setup.exe) |
-| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.0.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_x64_en-US.msi) |
-| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.0.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_aarch64.dmg) |
-| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.0.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_x64.dmg) |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.1.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.1.0/dev-task_1.1.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.1.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.1.0/dev-task_1.1.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.1.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.1.0/dev-task_1.1.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.1.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.1.0/dev-task_1.1.0_x64.dmg) |
 
 ## Roadmap & Features
 
 - [x] **Markdown Parser:** Parse Markdown formatting when pasting text and copy notes as Markdown.
-- [x] **Separate Todo List:** Dedicated always-on-top Todo window synced live with the main window.
+- [x] **Separate Todo List:** Dedicated Todo window with live sync, progress bar, Clear Completed button, and Always-on-Top pin toggle.
 - [x] **Multiple Themes:** Multiple color presets plus light/dark/system mode synced across windows.
 - [x] **Menu, Context Menu & Shortcuts:** Working File/Edit/Theme menus, rich editor context menu, and OS-aware shortcuts.
 - [x] **Resizable Sidebar, Pinning & Auto-Titling:** Drag-to-resize sidebar with max-width clamping, pinned favorite notes section, and auto-titled untitled notes.
@@ -85,8 +85,8 @@ pnpm build
 Installers for Windows and macOS are built automatically via GitHub Actions ([.github/workflows/release.yml](./.github/workflows/release.yml)) whenever a version tag is pushed:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 This creates a draft GitHub Release with all `.exe`, `.msi`, and `.dmg` installers attached for review before publishing.

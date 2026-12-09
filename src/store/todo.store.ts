@@ -37,6 +37,7 @@ interface ITodoAction {
 	quickAdd: (todo: string, completed: boolean) => Promise<void>;
 	addMultiple: (todos: TTodoItem[]) => Promise<void>;
 	mergeTodos: (incoming: TTodoItem[]) => Promise<number>;
+	clearCompleted: () => Promise<number>;
 	flushPendingSave: () => Promise<void>;
 }
 
@@ -205,6 +206,22 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 		debounceSaveTodos.cancel();
 		await saveTodosStorage(nextTodos);
 		return toAdd.length;
+	},
+
+	clearCompleted: async () => {
+		const { todos, externalRevision } = get();
+		const remaining = todos.filter(item => !item.completed);
+		const removedCount = todos.length - remaining.length;
+		if (removedCount === 0) {
+			return 0;
+		}
+		set({
+			todos: remaining,
+			externalRevision: externalRevision + 1,
+		});
+		debounceSaveTodos.cancel();
+		await saveTodosStorage(remaining);
+		return removedCount;
 	},
 
 	flushPendingSave: async () => {
