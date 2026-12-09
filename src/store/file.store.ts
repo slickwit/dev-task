@@ -519,7 +519,12 @@ if (typeof window !== "undefined") {
 
 	if (isTauri()) {
 		void getCurrentWindow().onCloseRequested(async () => {
-			await debounceSave.flush();
+			try {
+				await debounceSave.flush();
+			}
+			catch (error) {
+				console.error("Failed to flush file store on close:", error);
+			}
 		});
 	}
 }

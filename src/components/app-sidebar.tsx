@@ -10,6 +10,7 @@ import {
 	Sidebar,
 	SidebarContent,
 	SidebarFooter,
+	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
@@ -48,19 +49,23 @@ export default function AppSidebar() {
 	return (
 		<>
 			<Sidebar>
+				<SidebarHeader className="border-b p-2">
+					<SidebarMenu>
+						<SidebarMenuItem>
+							<SidebarMenuButton
+								className="justify-center hover:bg-primary hover:text-primary-foreground"
+								onClick={newFileDialog.onTrue}
+							>
+								<Plus />
+								New File
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+					</SidebarMenu>
+				</SidebarHeader>
 				<ContextMenu>
 					<ContextMenuTrigger asChild>
 						<SidebarContent>
 							<SidebarMenu className="gap-0">
-								<SidebarMenuItem className="p-2">
-									<SidebarMenuButton
-										className="text-center hover:bg-primary hover:text-primary-foreground"
-										onClick={newFileDialog.onTrue}
-									>
-										<Plus />
-										New File
-									</SidebarMenuButton>
-								</SidebarMenuItem>
 								{files.map(f => (
 									<ContextMenu key={f.id}>
 										<ContextMenuTrigger>

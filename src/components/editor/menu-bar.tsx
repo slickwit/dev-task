@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { selectOpenedTabs, useFileStore } from "@/store/file.store";
 
 import { useFileContext } from "../providers/file-provider";
@@ -48,11 +49,13 @@ export default function EditorMenuBar() {
 									type="button"
 									aria-label={`Close ${file.fileName ?? "New Tab"}`}
 									title="Close tab"
-									className={buttonVariants({
-										size: "icon",
-										variant: "ghost",
-										className: "!size-5 hidden cursor-pointer group-hover/tab:flex",
-									})}
+									className={cn(
+										buttonVariants({
+											size: "icon",
+											variant: "ghost",
+										}),
+										"size-5! hidden cursor-pointer group-hover/tab:flex",
+									)}
 									onClick={(e) => {
 										e.stopPropagation();
 										void closeTab(file.id);

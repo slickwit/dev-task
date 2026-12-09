@@ -38,7 +38,7 @@ export default function App() {
 		content: buildTodoDocument(todos),
 		editorProps: {
 			attributes: {
-				class: "px-4 py-2 focus:outline-none !absolute inset-0 h-full w-full text-sm overflow-y-auto",
+				class: "px-4 py-2 focus:outline-none absolute! inset-0 h-full w-full text-sm overflow-y-auto",
 			},
 		},
 		enableContentCheck: false,

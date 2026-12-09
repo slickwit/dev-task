@@ -245,7 +245,12 @@ if (typeof window !== "undefined") {
 
 	if (isTauri()) {
 		void getCurrentWindow().onCloseRequested(async () => {
-			await debounceSaveTodos.flush();
+			try {
+				await debounceSaveTodos.flush();
+			}
+			catch (error) {
+				console.error("Failed to flush todo store on close:", error);
+			}
 		});
 	}
 }
