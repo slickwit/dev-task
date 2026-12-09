@@ -38,6 +38,7 @@ export interface IFileStoreState extends TPersistedFileStore {
 interface IFileStoreActions {
 	setTabById: (id: string) => Promise<void>;
 	setTab: (index: number) => Promise<void>;
+	cycleTab: (direction: 1 | -1) => Promise<void>;
 	closeTab: (id?: string) => Promise<void>;
 	editorUpdate: (editorUpdate: EditorEvents["update"], id: string) => void;
 	updateFileContent: (id: string, content: string) => void;
@@ -210,6 +211,26 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 			files,
 			openedTabIds,
 			activeTabId: selectedId,
+		});
+	},
+
+	cycleTab: async (direction: 1 | -1) => {
+		const { openedTabIds, activeTabId, files } = get();
+		if (openedTabIds.length <= 1) {
+			return;
+		}
+		const currentIndex = activeTabId
+			? openedTabIds.indexOf(activeTabId)
+			: -1;
+		const nextIndex = currentIndex === -1
+			? 0
+			: (currentIndex + direction + openedTabIds.length) % openedTabIds.length;
+		const nextTabId = openedTabIds[nextIndex];
+		set({ activeTabId: nextTabId });
+		await saveFileStorage({
+			files,
+			openedTabIds,
+			activeTabId: nextTabId,
 		});
 	},
 

@@ -364,6 +364,7 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 								Pin Note
 							</>
 						)}
+				<ContextMenuShortcut>{formatShortcut("Mod+Shift+P")}</ContextMenuShortcut>
 			</ContextMenuItem>
 			<ContextMenuItem onClick={editorDetailToggle}>
 				<PanelTop className="mr-2 size-3.5" />

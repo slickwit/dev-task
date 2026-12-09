@@ -2,6 +2,23 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.0.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.0.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.0.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.0.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.0.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.0.0/dev-task_1.0.0_x64.dmg) |
+
+### Highlights
+
+- **First Stable Milestone (`v1.0.0`):** Complete modernization onto Tauri v2.13, React 19, Vite 8, Tailwind CSS v4, TipTap v3, and Zod v4 with normalized persistent storage, automated tests, and cross-platform CI/release builds.
+- **Full Keyboard Workflow:** Added `Ctrl+Tab` / `Ctrl+Shift+Tab` tab cycling, `Ctrl+Shift+P` Pin/Unpin Note (with automatic sidebar scroll to the top Pinned section), and complete keyboard shortcuts across every File menu item (including Import/Export Markdown and JSON backups).
+- **Polished UI:** Widened File dropdown to cleanly fit all actions and shortcuts, and redesigned the About App modal with categorized shortcuts, tech stack badges, and quick links.
+
 ## v0.9.0
 
 ### Downloads

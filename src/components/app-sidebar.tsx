@@ -37,6 +37,7 @@ export default function AppSidebar() {
 	const newFileDialog = useBoolean();
 	const contentRef = useRef<HTMLDivElement | null>(null);
 	const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+	const [lastPinnedId, setLastPinnedId] = useState<string | null>(null);
 
 	const { pinnedFiles, unpinnedFiles } = useMemo(() => {
 		const pinned: TFile[] = [];
@@ -52,32 +53,57 @@ export default function AppSidebar() {
 		return { pinnedFiles: pinned, unpinnedFiles: unpinned };
 	}, [files]);
 
-	const activeUpdatedAt = useMemo(() => {
+	const activeFileMeta = useMemo(() => {
 		if (!activeTabId) {
-			return null;
+			return { updatedAt: null, pinned: false };
 		}
-		return files.find(f => f.id === activeTabId)?.updatedAt ?? null;
+		const active = files.find(f => f.id === activeTabId);
+		return {
+			updatedAt: active?.updatedAt ?? null,
+			pinned: Boolean(active?.pinned),
+		};
 	}, [files, activeTabId]);
+
+	const scrollFileIntoView = (fileId: string, forceTop = false) => {
+		requestAnimationFrame(() => {
+			const itemEl = itemRefs.current.get(fileId);
+			const containerEl = contentRef.current;
+			if (!itemEl || !containerEl) {
+				return;
+			}
+			if (forceTop) {
+				itemEl.scrollIntoView({
+					behavior: "smooth",
+					block: "start",
+				});
+				return;
+			}
+			const itemRect = itemEl.getBoundingClientRect();
+			const containerRect = containerEl.getBoundingClientRect();
+			const isOutOfView = itemRect.top < containerRect.top || itemRect.bottom > containerRect.bottom;
+			if (isOutOfView) {
+				itemEl.scrollIntoView({
+					behavior: "smooth",
+					block: "nearest",
+				});
+			}
+		});
+	};
 
 	useEffect(() => {
 		if (!activeTabId) {
 			return;
 		}
-		const itemEl = itemRefs.current.get(activeTabId);
-		const containerEl = contentRef.current;
-		if (!itemEl || !containerEl) {
+		scrollFileIntoView(activeTabId, activeFileMeta.pinned);
+	}, [activeTabId, activeFileMeta.updatedAt, activeFileMeta.pinned]);
+
+	useEffect(() => {
+		if (!lastPinnedId) {
 			return;
 		}
-		const itemRect = itemEl.getBoundingClientRect();
-		const containerRect = containerEl.getBoundingClientRect();
-		const isOutOfView = itemRect.top < containerRect.top || itemRect.bottom > containerRect.bottom;
-		if (isOutOfView) {
-			itemEl.scrollIntoView({
-				behavior: "smooth",
-				block: "nearest",
-			});
-		}
-	}, [activeTabId, activeUpdatedAt]);
+		scrollFileIntoView(lastPinnedId, true);
+		setLastPinnedId(null);
+	}, [lastPinnedId, pinnedFiles.length]);
 
 	const handleOpenExternalLink = async () => {
 		const url = "https://www.buymeacoffee.com/dykennethrx";
@@ -127,7 +153,15 @@ export default function AppSidebar() {
 					</ContextMenuTrigger>
 				</SidebarMenuItem>
 				<ContextMenuContent className="w-44">
-					<ContextMenuItem onClick={() => void togglePinFile(f.id)}>
+					<ContextMenuItem
+						onClick={() => {
+							const willPin = !f.pinned;
+							void togglePinFile(f.id);
+							if (willPin) {
+								setLastPinnedId(f.id);
+							}
+						}}
+					>
 						{f.pinned
 							? (
 									<>

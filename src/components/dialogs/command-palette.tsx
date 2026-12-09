@@ -111,6 +111,7 @@ export default function CommandPalette({
 				kind: "command",
 				title: "Quick Add Todo",
 				subtitle: "Add one or more items to your Todo list",
+				shortcut: formatShortcut("Mod+Shift+T"),
 				icon: <CheckSquare className="size-4 text-primary" />,
 				onSelect: () => onOpenQuickAddTodo(),
 			},
@@ -135,6 +136,7 @@ export default function CommandPalette({
 				subtitle: isActivePinned
 					? "Move note out of the Pinned section"
 					: "Pin note to the top of the sidebar",
+				shortcut: formatShortcut("Mod+Shift+P"),
 				icon: isActivePinned
 					? <PinOff className="size-4 text-primary" />
 					: <Pin className="size-4 text-primary" />,
@@ -161,6 +163,7 @@ export default function CommandPalette({
 				kind: "command",
 				title: "Export Note as Markdown (.md)",
 				subtitle: "Save the active note to a .md file",
+				shortcut: formatShortcut("Mod+Shift+E"),
 				icon: <Download className="size-4 text-primary" />,
 				onSelect: async () => {
 					onNotify(await exportActiveNoteAsMarkdown());
@@ -171,6 +174,7 @@ export default function CommandPalette({
 				kind: "command",
 				title: "Import Markdown / Text Note",
 				subtitle: "Import .md or .txt files as new notes",
+				shortcut: formatShortcut("Mod+O"),
 				icon: <Upload className="size-4 text-primary" />,
 				onSelect: async () => {
 					onNotify(await importMarkdownNotes());
@@ -181,6 +185,7 @@ export default function CommandPalette({
 				kind: "command",
 				title: "Export Workspace Backup (.json)",
 				subtitle: "Back up all notes and todos to a JSON file",
+				shortcut: formatShortcut("Mod+Alt+E"),
 				icon: <FolderOutput className="size-4 text-primary" />,
 				onSelect: async () => {
 					onNotify(await exportWorkspaceBackup());
@@ -191,6 +196,7 @@ export default function CommandPalette({
 				kind: "command",
 				title: "Import Workspace Backup (.json)",
 				subtitle: "Merge notes and todos from a DevTask~ JSON backup",
+				shortcut: formatShortcut("Mod+Alt+O"),
 				icon: <FolderInput className="size-4 text-primary" />,
 				onSelect: async () => {
 					onNotify(await importWorkspaceBackup());

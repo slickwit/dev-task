@@ -1,8 +1,10 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
-import { Code } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { Code, ExternalLink, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -19,14 +21,37 @@ interface AboutDialogProps {
 	onClose: () => void;
 }
 
-const SHORTCUTS = [
-	["Quick Search", "Mod+K"],
-	["New Tab", "Mod+T"],
-	["Close Tab", "Mod+W"],
-	["Save File", "Mod+S"],
-	["Save All", "Mod+Shift+S"],
-	["Switch Tab 1–9", "Mod+1"],
-	["Toggle Sidebar", "Mod+\\"],
+const SHORTCUT_GROUPS = [
+	{
+		label: "Navigation & Tabs",
+		items: [
+			["Quick Search & Commands", "Mod+K"],
+			["New Tab", "Mod+T"],
+			["Close Tab", "Mod+W"],
+			["Next / Previous Tab", "Ctrl+Tab"],
+			["Switch Tab 1–9", "Mod+1"],
+			["Toggle Sidebar", "Mod+\\"],
+		],
+	},
+	{
+		label: "Notes, Todos & Backup",
+		items: [
+			["Pin / Unpin Note", "Mod+Shift+P"],
+			["Quick Add Todo", "Mod+Shift+T"],
+			["Save / Save All", "Mod+S"],
+			["Import Note (.md / .txt)", "Mod+O"],
+			["Export Note (.md)", "Mod+Shift+E"],
+			["Import / Export Backup", "Mod+Alt+O"],
+		],
+	},
+] as const;
+
+const TECH_STACK = [
+	"Tauri v2",
+	"React 19",
+	"TipTap v3",
+	"Tailwind v4",
+	"Rust",
 ] as const;
 
 export default function AboutDialog({ open, onClose }: AboutDialogProps) {
@@ -39,6 +64,20 @@ export default function AboutDialog({ open, onClose }: AboutDialogProps) {
 		void getVersion().then(setVersion).catch(() => {});
 	}, [open]);
 
+	const openExternal = async (url: string) => {
+		try {
+			if (isTauri()) {
+				await openUrl(url);
+			}
+			else {
+				window.open(url, "_blank", "noopener,noreferrer");
+			}
+		}
+		catch (error) {
+			console.error("Failed to open link:", error);
+		}
+	};
+
 	return (
 		<Dialog
 			open={open}
@@ -48,32 +87,84 @@ export default function AboutDialog({ open, onClose }: AboutDialogProps) {
 				}
 			}}
 		>
-			<DialogContent className="sm:max-w-[420px]">
-				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<Code className="size-5 text-primary" />
-						<span>DevTask~</span>
-						<span className="rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
-							v{version}
-						</span>
-					</DialogTitle>
-					<DialogDescription>
-						Desktop scratchpad for developer notes, code snippets, and quick todos.
-					</DialogDescription>
+			<DialogContent className="overflow-hidden sm:max-w-[480px]">
+				<DialogHeader className="space-y-3">
+					<div className="flex items-center gap-3">
+						<div className="flex size-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+							<Code className="size-6" />
+						</div>
+						<div className="min-w-0">
+							<DialogTitle className="flex items-center gap-2 text-lg">
+								<span>DevTask~</span>
+								<span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">
+									v{version}
+								</span>
+							</DialogTitle>
+							<DialogDescription className="mt-0.5 text-xs">
+								Local-first desktop scratchpad for developer notes, code snippets, and todos.
+							</DialogDescription>
+						</div>
+					</div>
 				</DialogHeader>
+
 				<div className="space-y-3 text-xs text-muted-foreground">
-					<p>
-						Built with Tauri v2, React, TipTap, and Rust. Notes auto-save locally so your work stays ready between sessions.
-					</p>
-					<div className="rounded-md border p-3">
-						<p className="mb-2 font-medium text-foreground">Keyboard Shortcuts</p>
-						<div className="grid grid-cols-2 gap-y-1.5">
-							{SHORTCUTS.map(([label, keys]) => (
-								<div key={label} className="contents">
-									<span>{label}</span>
-									<span className="text-right font-mono text-foreground">{formatShortcut(keys)}</span>
+					<div className="flex flex-wrap items-center gap-1.5">
+						{TECH_STACK.map(tech => (
+							<span
+								key={tech}
+								className="rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-[11px] text-foreground"
+							>
+								{tech}
+							</span>
+						))}
+					</div>
+
+					<div className="max-h-56 space-y-3 overflow-y-auto rounded-md border bg-muted/20 p-3">
+						{SHORTCUT_GROUPS.map(group => (
+							<div key={group.label}>
+								<p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-foreground uppercase">
+									<Sparkles className="size-3 text-primary" />
+									{group.label}
+								</p>
+								<div className="grid grid-cols-2 gap-y-1">
+									{group.items.map(([label, keys]) => (
+										<div key={label} className="contents">
+											<span>{label}</span>
+											<span className="text-right font-mono text-foreground">
+												{formatShortcut(keys)}
+											</span>
+										</div>
+									))}
 								</div>
-							))}
+							</div>
+						))}
+					</div>
+
+					<div className="flex items-center justify-between border-t pt-3">
+						<span className="text-[11px]">
+							Created by <span className="font-medium text-foreground">Kenneth Ryan Dy</span>
+						</span>
+						<div className="flex items-center gap-1.5">
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								className="h-7 px-2.5 text-xs"
+								onClick={() => void openExternal("https://github.com/slickwit/dev-task")}
+							>
+								GitHub
+								<ExternalLink className="size-3" />
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								className="h-7 px-2.5 text-xs"
+								onClick={() => void openExternal("https://github.com/slickwit/dev-task/releases")}
+							>
+								Releases
+								<ExternalLink className="size-3" />
+							</Button>
 						</div>
 					</div>
 				</div>

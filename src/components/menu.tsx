@@ -34,10 +34,13 @@ export default function Menu() {
 	const { openQuickAddTodo, openCommandPalette, notify } = useFileContext();
 	const aboutDialog = useBoolean(false);
 	const activeTabId = useFileStore(state => state.activeTabId);
+	const files = useFileStore(state => state.files);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
+	const togglePinFile = useFileStore(state => state.togglePinFile);
 	const editor = useEditorStore(state => state.editor);
+	const isActivePinned = Boolean(activeTabId && files.find(f => f.id === activeTabId)?.pinned);
 
 	const closeWindow = useCallback(async () => {
 		await getAppWindow()?.close();
@@ -129,16 +132,25 @@ export default function Menu() {
 					</MenubarMenu>
 					<MenubarMenu>
 						<MenubarTrigger className="relative rounded-none">File</MenubarTrigger>
-						<MenubarContent sideOffset={0} className="rounded-sm">
+						<MenubarContent sideOffset={0} className="w-72 rounded-sm">
 							<MenubarItem className="text-xs" onClick={() => void addFile()}>
 								New Tab <MenubarShortcut>{formatShortcut("Mod+T")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarItem className="text-xs" onClick={openQuickAddTodo}>
-								Quick Add Todo
+								Quick Add Todo <MenubarShortcut>{formatShortcut("Mod+Shift+T")}</MenubarShortcut>
+							</MenubarItem>
+							<MenubarItem
+								className="text-xs"
+								disabled={!activeTabId}
+								onClick={() => void togglePinFile()}
+							>
+								{isActivePinned ? "Unpin Note" : "Pin Note"}
+								<MenubarShortcut>{formatShortcut("Mod+Shift+P")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarSeparator />
 							<MenubarItem
 								className="text-xs"
+								disabled={!activeTabId}
 								onClick={() => void saveFile()}
 							>
 								Save <MenubarShortcut>{formatShortcut("Mod+S")}</MenubarShortcut>
@@ -154,6 +166,7 @@ export default function Menu() {
 								}}
 							>
 								Import Note (.md / .txt)…
+								<MenubarShortcut>{formatShortcut("Mod+O")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarItem
 								className="text-xs"
@@ -163,6 +176,7 @@ export default function Menu() {
 								}}
 							>
 								Export Note (.md)…
+								<MenubarShortcut>{formatShortcut("Mod+Shift+E")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarSeparator />
 							<MenubarItem
@@ -172,6 +186,7 @@ export default function Menu() {
 								}}
 							>
 								Import Backup (.json)…
+								<MenubarShortcut>{formatShortcut("Mod+Alt+O")}</MenubarShortcut>
 							</MenubarItem>
 							<MenubarItem
 								className="text-xs"
@@ -180,6 +195,7 @@ export default function Menu() {
 								}}
 							>
 								Export Backup (.json)…
+								<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
 							</MenubarItem>
 						</MenubarContent>
 					</MenubarMenu>

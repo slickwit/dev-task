@@ -9,6 +9,12 @@ import CommandPalette from "@/components/dialogs/command-palette";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
+import {
+	exportActiveNoteAsMarkdown,
+	exportWorkspaceBackup,
+	importMarkdownNotes,
+	importWorkspaceBackup,
+} from "@/lib/export-import";
 import { cn } from "@/lib/utils";
 import { useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
@@ -81,6 +87,8 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
 	const setTab = useFileStore(state => state.setTab);
+	const cycleTab = useFileStore(state => state.cycleTab);
+	const togglePinFile = useFileStore(state => state.togglePinFile);
 	const updateConfirmCloseUnsaved = useSettingStore(state => state.updateConfirmCloseUnsaved);
 
 	const requestCloseTab = React.useCallback((id?: string) => {
@@ -135,12 +143,26 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	}, [pendingCloseFile, updateConfirmCloseUnsaved, closeTab]);
 
 	useEventListener("keydown", (e: KeyboardEvent) => {
+		// Ctrl+Tab / Ctrl+Shift+Tab cycles open tabs (works on Windows, Linux, and macOS)
+		if (e.ctrlKey && !e.altKey && !e.metaKey && e.key === "Tab") {
+			if (isEditableInputTarget(e.target)) {
+				return;
+			}
+			e.preventDefault();
+			void cycleTab(e.shiftKey
+				? -1
+				: 1);
+			return;
+		}
+
 		if (!(e.metaKey || e.ctrlKey)) {
 			return;
 		}
 
+		const key = e.key.toLowerCase();
+
 		// Allow Ctrl+K / Ctrl+P to toggle Command Palette even from inside the editor
-		if (!e.shiftKey && (e.key.toLowerCase() === "k" || e.key.toLowerCase() === "p")) {
+		if (!e.shiftKey && !e.altKey && (key === "k" || key === "p")) {
 			e.preventDefault();
 			commandPaletteDialog.onToggle();
 			return;
@@ -150,8 +172,24 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
+		if (e.altKey && !e.shiftKey) {
+			switch (key) {
+				case "o":
+					e.preventDefault();
+					void importWorkspaceBackup().then(notify);
+					break;
+				case "e":
+					e.preventDefault();
+					void exportWorkspaceBackup().then(notify);
+					break;
+				default:
+					break;
+			}
+			return;
+		}
+
 		if (!e.shiftKey) {
-			switch (e.key.toLowerCase()) {
+			switch (key) {
 				case "n":
 				case "t":
 					e.preventDefault();
@@ -164,6 +202,10 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				case "s":
 					e.preventDefault();
 					void saveFile(activeTabId ?? undefined);
+					break;
+				case "o":
+					e.preventDefault();
+					void importMarkdownNotes().then(notify);
 					break;
 				case "1":
 				case "2":
@@ -182,10 +224,22 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			}
 		}
 		else {
-			switch (e.key.toLowerCase()) {
+			switch (key) {
 				case "s":
 					e.preventDefault();
 					void saveAll();
+					break;
+				case "t":
+					e.preventDefault();
+					quickAddTodoDialog.onTrue();
+					break;
+				case "p":
+					e.preventDefault();
+					void togglePinFile();
+					break;
+				case "e":
+					e.preventDefault();
+					void exportActiveNoteAsMarkdown().then(notify);
 					break;
 				default:
 					break;

@@ -144,4 +144,27 @@ describe("useFileStore actions", () => {
 		await useFileStore.getState().togglePinFile("1");
 		expect(useFileStore.getState().files[0].pinned).toBe(false);
 	});
+
+	it("cycleTab wraps forward and backward across opened tabs", async () => {
+		const f1 = makeFile({ id: "1", fileName: "one" });
+		const f2 = makeFile({ id: "2", fileName: "two" });
+		const f3 = makeFile({ id: "3", fileName: "three" });
+		useFileStore.setState({
+			files: [f1, f2, f3],
+			openedTabIds: ["1", "2", "3"],
+			activeTabId: "1",
+		});
+
+		await useFileStore.getState().cycleTab(1);
+		expect(useFileStore.getState().activeTabId).toBe("2");
+
+		await useFileStore.getState().cycleTab(1);
+		expect(useFileStore.getState().activeTabId).toBe("3");
+
+		await useFileStore.getState().cycleTab(1);
+		expect(useFileStore.getState().activeTabId).toBe("1");
+
+		await useFileStore.getState().cycleTab(-1);
+		expect(useFileStore.getState().activeTabId).toBe("3");
+	});
 });
