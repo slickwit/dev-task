@@ -30,6 +30,7 @@ import {
 	Scissors,
 	SeparatorHorizontal,
 	TextCursorInput,
+	Trash2,
 	Type,
 	Undo,
 	X,
@@ -53,7 +54,19 @@ import { useFileContext } from "../providers/file-provider";
 
 // ----------------------------------------------------------------------
 
-export default function EditorContextMenuContent({ editor }: { editor: Editor }) {
+export interface TargetBlockRange {
+	from: number;
+	to: number;
+	label: string;
+}
+
+export default function EditorContextMenuContent({
+	editor,
+	targetBlock,
+}: {
+	editor: Editor;
+	targetBlock?: TargetBlockRange | null;
+}) {
 	const { openQuickAddTodo, openEncryptDialog, editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
@@ -160,6 +173,20 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 		}
 	};
 
+	const handleDeleteBlock = () => {
+		if (!targetBlock) {
+			return;
+		}
+		const docSize = editor.state.doc.content.size;
+		const from = Math.max(0, Math.min(targetBlock.from, docSize));
+		const to = Math.max(from, Math.min(targetBlock.to, docSize));
+		if (from === to) {
+			return;
+		}
+		editor.view.dispatch(editor.state.tr.delete(from, to));
+		editor.commands.focus();
+	};
+
 	const handleAddSelectionAsTodo = async () => {
 		if (!state.selectedText) {
 			return;
@@ -201,6 +228,14 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 				<TextCursorInput className="mr-2 size-3.5" />
 				Select All
 				<ContextMenuShortcut>{formatShortcut("Mod+A")}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem
+				disabled={!targetBlock}
+				className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+				onClick={handleDeleteBlock}
+			>
+				<Trash2 className="mr-2 size-3.5" />
+				Delete {targetBlock?.label ?? "Block"}
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />

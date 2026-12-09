@@ -1,9 +1,18 @@
-import { ChevronDown, ChevronUp, Lock, LockOpen, Pin, X } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { ChevronDown, ChevronUp, FilePlus, Lock, LockOpen, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import NewUpdateFile from "@/components/dialogs/new-update-file";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuSeparator,
+	ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { TabsTrigger } from "@/components/ui/tabs";
+import { useBoolean } from "@/hooks/use-boolean";
 import { getFileDisplayName } from "@/lib/file-display";
 import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
@@ -14,13 +23,22 @@ import { useFileContext } from "../providers/file-provider";
 // ----------------------------------------------------------------------
 
 export default function EditorMenuBar() {
-	const { editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
+	const { editorDetailOpen, editorDetailToggle, openEncryptDialog, requestCloseTab } = useFileContext();
 	const files = useFileStore(state => state.files);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
+	const setTabById = useFileStore(state => state.setTabById);
+	const togglePinFile = useFileStore(state => state.togglePinFile);
+	const deleteFile = useFileStore(state => state.deleteFile);
 	const tabStripRef = useRef<HTMLDivElement | null>(null);
 	const tabRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+	const newFileDialog = useBoolean();
+	const renameFileDialog = useBoolean();
+	const [renameTarget, setRenameTarget] = useState<{ id?: string; name?: string | null }>({
+		id: undefined,
+		name: undefined,
+	});
 
 	const openedTab = useMemo(
 		() => selectOpenedTabs({ files, openedTabIds }),
@@ -80,65 +98,145 @@ export default function EditorMenuBar() {
 				>
 					{openedTab.map((file) => {
 						const displayName = getFileDisplayName(file);
+						const isUnlocked = Boolean(file.encrypted && unlockedFileIds.includes(file.id));
 						return (
-							<div
-								key={file.id}
-								ref={(el) => {
-									if (el) {
-										tabRefs.current.set(file.id, el);
-									}
-									else {
-										tabRefs.current.delete(file.id);
-									}
-								}}
-								className="group/tab relative flex h-full flex-shrink-0 items-center"
-							>
-								<TabsTrigger
-									value={file.id}
-									title={displayName}
-									className="relative h-full min-w-28 max-w-44 justify-start gap-1.5 rounded-none border-r bg-transparent pl-2.5 pr-7 font-normal text-muted-foreground transition-colors hover:bg-background/50 hover:text-foreground before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[2px] before:w-full before:bg-primary before:content-[''] data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none data-[state=active]:before:block"
-								>
-									{file.pinned && (
-										<Pin className="size-3 flex-shrink-0 text-primary" />
-									)}
-									{file.encrypted && (
-										unlockedFileIds.includes(file.id)
-											? <LockOpen className="size-3 flex-shrink-0 text-emerald-500" />
-											: <Lock className="size-3 flex-shrink-0 text-amber-500" />
-									)}
-									<span className={cn("min-w-0 truncate text-left text-xs", !file.fileName && "italic opacity-80")}>
-										{displayName}
-									</span>
-								</TabsTrigger>
-								<div className="absolute right-1.5 flex size-5 flex-shrink-0 items-center justify-center">
-									{!file.saved && (
-										<span
-											title="Cached locally (unsaved)"
-											className="flex items-center justify-center group-hover/tab:hidden"
+							<ContextMenu key={file.id}>
+								<ContextMenuTrigger asChild>
+									<div
+										ref={(el) => {
+											if (el) {
+												tabRefs.current.set(file.id, el);
+											}
+											else {
+												tabRefs.current.delete(file.id);
+											}
+										}}
+										className="group/tab relative flex h-full flex-shrink-0 items-center data-[state=open]:bg-accent/70"
+									>
+										<TabsTrigger
+											value={file.id}
+											title={displayName}
+											className="relative h-full min-w-28 max-w-44 justify-start gap-1.5 rounded-none border-r bg-transparent pl-2.5 pr-7 font-normal text-muted-foreground transition-colors hover:bg-background/50 hover:text-foreground before:absolute before:inset-x-0 before:top-0 before:hidden before:h-[2px] before:w-full before:bg-primary before:content-[''] data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none data-[state=active]:before:block"
 										>
-											<span className="size-1.5 rounded-full bg-primary/75" />
-										</span>
-									)}
-									<button
-										type="button"
-										aria-label={`Close ${displayName}`}
-										title="Close tab"
-										className={cn(
-											buttonVariants({
-												size: "icon",
-												variant: "ghost",
-											}),
-											"size-5! hidden cursor-pointer text-muted-foreground hover:text-foreground group-hover/tab:flex",
-										)}
-										onClick={(e) => {
-											e.stopPropagation();
-											requestCloseTab(file.id);
+											{file.pinned && (
+												<Pin className="size-3 flex-shrink-0 text-primary" />
+											)}
+											{file.encrypted && (
+												isUnlocked
+													? <LockOpen className="size-3 flex-shrink-0 text-emerald-500" />
+													: <Lock className="size-3 flex-shrink-0 text-amber-500" />
+											)}
+											<span className={cn("min-w-0 truncate text-left text-xs", !file.fileName && "italic opacity-80")}>
+												{displayName}
+											</span>
+										</TabsTrigger>
+										<div className="absolute right-1.5 flex size-5 flex-shrink-0 items-center justify-center">
+											{!file.saved && (
+												<span
+													title="Cached locally (unsaved)"
+													className="flex items-center justify-center group-hover/tab:hidden"
+												>
+													<span className="size-1.5 rounded-full bg-primary/75" />
+												</span>
+											)}
+											<button
+												type="button"
+												aria-label={`Close ${displayName}`}
+												title="Close tab"
+												className={cn(
+													buttonVariants({
+														size: "icon",
+														variant: "ghost",
+													}),
+													"size-5! hidden cursor-pointer text-muted-foreground hover:text-foreground group-hover/tab:flex",
+												)}
+												onClick={(e) => {
+													e.stopPropagation();
+													requestCloseTab(file.id);
+												}}
+											>
+												<X className="size-3" />
+											</button>
+										</div>
+									</div>
+								</ContextMenuTrigger>
+								<ContextMenuContent className="w-48">
+									<ContextMenuItem onClick={() => void togglePinFile(file.id)}>
+										{file.pinned
+											? (
+													<>
+														<PinOff className="mr-2 size-3.5" />
+														Unpin Note
+													</>
+												)
+											: (
+													<>
+														<Pin className="mr-2 size-3.5" />
+														Pin Note
+													</>
+												)}
+									</ContextMenuItem>
+									<ContextMenuItem
+										onClick={() => {
+											if (file.encrypted && !isUnlocked) {
+												void setTabById(file.id);
+											}
+											else {
+												openEncryptDialog(file.id);
+											}
 										}}
 									>
-										<X className="size-3" />
-									</button>
-								</div>
-							</div>
+										{file.encrypted
+											? isUnlocked
+												? (
+														<>
+															<Lock className="mr-2 size-3.5" />
+															Lock Note
+														</>
+													)
+												: (
+														<>
+															<LockOpen className="mr-2 size-3.5" />
+															Open to Unlock
+														</>
+													)
+											: (
+													<>
+														<Lock className="mr-2 size-3.5" />
+														Encrypt &amp; Lock…
+													</>
+												)}
+									</ContextMenuItem>
+									<ContextMenuItem onClick={newFileDialog.onTrue}>
+										<FilePlus className="mr-2 size-3.5" />
+										New File
+									</ContextMenuItem>
+									<ContextMenuSeparator />
+									<ContextMenuItem
+										onClick={() => {
+											setRenameTarget({
+												id: file.id,
+												name: file.fileName,
+											});
+											renameFileDialog.onTrue();
+										}}
+									>
+										<Pencil className="mr-2 size-3.5" />
+										Rename
+									</ContextMenuItem>
+									<ContextMenuItem onClick={() => requestCloseTab(file.id)}>
+										<X className="mr-2 size-3.5" />
+										Close Tab
+									</ContextMenuItem>
+									<ContextMenuItem
+										className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+										onClick={() => void deleteFile(file.id)}
+									>
+										<Trash2 className="mr-2 size-3.5" />
+										Delete
+									</ContextMenuItem>
+								</ContextMenuContent>
+							</ContextMenu>
 						);
 					})}
 				</div>
@@ -156,6 +254,8 @@ export default function EditorMenuBar() {
 						: <ChevronDown />}
 				</Button>
 			</div>
+			<NewUpdateFile open={newFileDialog.value} onClose={newFileDialog.onFalse} />
+			<NewUpdateFile open={renameFileDialog.value} onClose={renameFileDialog.onFalse} {...renameTarget} />
 		</div>
 	);
 }

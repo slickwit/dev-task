@@ -55,6 +55,92 @@ interface CachedTabState {
 	scrollTop: number;
 }
 
+function resolveTargetBlock(
+	editor: TipTapEditor,
+	pos: number | null,
+): { from: number; to: number; label: string } | null {
+	const doc = editor.state.doc;
+	const resolvedPos = pos !== null && pos >= 0 && pos <= doc.content.size
+		? doc.resolve(pos)
+		: editor.state.selection.$from;
+
+	// Direct leaf block right under cursor (e.g. horizontalRule)
+	const nodeAfter = resolvedPos.nodeAfter;
+	if (nodeAfter && nodeAfter.isBlock && nodeAfter.isAtom) {
+		return {
+			from: resolvedPos.pos,
+			to: resolvedPos.pos + nodeAfter.nodeSize,
+			label: nodeAfter.type.name === "horizontalRule"
+				? "Divider"
+				: "Block",
+		};
+	}
+
+	// Walk up from deepest node to find the most specific deletable block
+	for (let depth = resolvedPos.depth; depth >= 1; depth--) {
+		const node = resolvedPos.node(depth);
+		const typeName = node.type.name;
+
+		if (typeName === "codeBlock") {
+			return {
+				from: resolvedPos.before(depth),
+				to: resolvedPos.after(depth),
+				label: "Code Block",
+			};
+		}
+		if (typeName === "heading") {
+			return {
+				from: resolvedPos.before(depth),
+				to: resolvedPos.after(depth),
+				label: "Heading",
+			};
+		}
+		if (typeName === "blockquote") {
+			return {
+				from: resolvedPos.before(depth),
+				to: resolvedPos.after(depth),
+				label: "Blockquote",
+			};
+		}
+		if (typeName === "taskItem" || typeName === "listItem") {
+			const parentDepth = depth - 1;
+			if (parentDepth >= 1 && resolvedPos.node(parentDepth).childCount === 1) {
+				return {
+					from: resolvedPos.before(parentDepth),
+					to: resolvedPos.after(parentDepth),
+					label: typeName === "taskItem"
+						? "Task List"
+						: "List",
+				};
+			}
+			return {
+				from: resolvedPos.before(depth),
+				to: resolvedPos.after(depth),
+				label: typeName === "taskItem"
+					? "Task Item"
+					: "List Item",
+			};
+		}
+		if (typeName === "paragraph" && depth === 1) {
+			return {
+				from: resolvedPos.before(depth),
+				to: resolvedPos.after(depth),
+				label: "Paragraph",
+			};
+		}
+	}
+
+	if (resolvedPos.depth >= 1) {
+		return {
+			from: resolvedPos.before(1),
+			to: resolvedPos.after(1),
+			label: "Block",
+		};
+	}
+
+	return null;
+}
+
 function createEditorStateFromHtml(editor: TipTapEditor, html: string): EditorState {
 	const element = document.createElement("div");
 	element.innerHTML = html || "";
@@ -91,6 +177,7 @@ export default function Editor() {
 	const isSwitchingRef = useRef(false);
 	const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 	const [confirmDecryptId, setConfirmDecryptId] = useState<string | null>(null);
+	const [contextTargetBlock, setContextTargetBlock] = useState<{ from: number; to: number; label: string } | null>(null);
 
 	const persistScroll = useRef(
 		debounce((fileId: string, scrollTop: number) => {
@@ -383,6 +470,13 @@ export default function Editor() {
 										<ContextMenuTrigger asChild>
 											<div
 												ref={scrollContainerRef}
+												onContextMenu={(e) => {
+													const coords = editor.view.posAtCoords({
+														left: e.clientX,
+														top: e.clientY,
+													});
+													setContextTargetBlock(resolveTargetBlock(editor, coords?.pos ?? null));
+												}}
 												onScroll={(e) => {
 													if (!isSwitchingRef.current && activeIdRef.current) {
 														persistScroll(activeIdRef.current, e.currentTarget.scrollTop);
@@ -394,7 +488,7 @@ export default function Editor() {
 												<EditorContent editor={editor} className="h-full" />
 											</div>
 										</ContextMenuTrigger>
-										<EditorContextMenuContent editor={editor} />
+										<EditorContextMenuContent editor={editor} targetBlock={contextTargetBlock} />
 									</ContextMenu>
 									<EditorFooter editor={editor} />
 								</div>
