@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { TabsTrigger } from "@/components/ui/tabs";
 import { getFileDisplayName } from "@/lib/file-display";
+import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { selectOpenedTabs, useFileStore } from "@/store/file.store";
 
@@ -68,7 +69,10 @@ export default function EditorMenuBar() {
 	return (
 		<div className="flex w-full flex-col border-b">
 			<div className="relative flex items-center justify-between">
-				<SidebarTrigger className="flex-shrink-0 rounded-none border-r" />
+				<SidebarTrigger
+					className="flex-shrink-0 rounded-none border-r"
+					title={`Toggle Sidebar (${formatShortcut("Mod+\\")})`}
+				/>
 				<div
 					ref={tabStripRef}
 					onWheel={handleWheel}

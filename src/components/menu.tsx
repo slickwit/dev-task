@@ -33,8 +33,21 @@ import WindowsControls from "./windows-controls";
 
 // ----------------------------------------------------------------------
 
-export default function Menu() {
-	const { openQuickAddTodo, openCommandPalette, openEncryptDialog, openSelectiveExport, notify } = useFileContext();
+interface MenuProps {
+	sidebarOpen?: boolean;
+	onToggleSidebar?: () => void;
+}
+
+export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps) {
+	const {
+		editorDetailOpen,
+		editorDetailToggle,
+		openQuickAddTodo,
+		openCommandPalette,
+		openEncryptDialog,
+		openSelectiveExport,
+		notify,
+	} = useFileContext();
 	const aboutDialog = useBoolean(false);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
@@ -317,6 +330,35 @@ export default function Menu() {
 								onClick={() => editor?.chain().focus().selectAll().run()}
 							>
 								Select All <MenubarShortcut>{formatShortcut("Mod+A")}</MenubarShortcut>
+							</MenubarItem>
+						</MenubarContent>
+					</MenubarMenu>
+
+					<MenubarMenu>
+						<MenubarTrigger className="rounded-none">View</MenubarTrigger>
+						<MenubarContent sideOffset={0} className="w-60 rounded-sm">
+							<MenubarCheckboxItem
+								className="text-xs"
+								checked={sidebarOpen}
+								onCheckedChange={() => onToggleSidebar?.()}
+							>
+								Sidebar
+								<MenubarShortcut>{formatShortcut("Mod+\\")}</MenubarShortcut>
+							</MenubarCheckboxItem>
+							<MenubarCheckboxItem
+								className="text-xs"
+								checked={editorDetailOpen}
+								onCheckedChange={editorDetailToggle}
+							>
+								Formatting Toolbar
+							</MenubarCheckboxItem>
+							<MenubarSeparator />
+							<MenubarItem className="text-xs" onClick={openCommandPalette}>
+								Quick Search…
+								<MenubarShortcut>{formatShortcut("Mod+K")}</MenubarShortcut>
+							</MenubarItem>
+							<MenubarItem className="text-xs" onClick={() => void handleOpenTodo()}>
+								Open Todo Window
 							</MenubarItem>
 						</MenubarContent>
 					</MenubarMenu>
