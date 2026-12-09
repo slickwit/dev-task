@@ -47,13 +47,18 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 
 	for (const file of files) {
 		const displayName = getFileDisplayName(file);
-		const plainText = extractPlainTextFromHtml(file.content);
+		const isEncrypted = Boolean(file.encrypted);
+		const plainText = isEncrypted
+			? ""
+			: extractPlainTextFromHtml(file.content);
 
 		if (!query) {
 			results.push({
 				file,
 				displayName,
-				snippet: buildSnippet(plainText, ""),
+				snippet: isEncrypted
+					? "Encrypted note"
+					: buildSnippet(plainText, ""),
 				score: (file.pinned ? 1e15 : 0) + (file.updatedAt ?? file.createdAt),
 			});
 			continue;
@@ -73,7 +78,7 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 			score = 500;
 		}
 
-		if (textLower.includes(query)) {
+		if (!isEncrypted && textLower.includes(query)) {
 			score += 200;
 		}
 
@@ -81,7 +86,9 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 			results.push({
 				file,
 				displayName,
-				snippet: buildSnippet(plainText, query),
+				snippet: isEncrypted
+					? "Encrypted note"
+					: buildSnippet(plainText, query),
 				score,
 			});
 		}

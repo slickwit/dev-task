@@ -2,6 +2,22 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.3.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.3.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.3.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.3.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.3.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.3.0/dev-task_1.3.0_x64.dmg) |
+
+### Highlights
+
+- **Encrypted / Locked Notes (AES-256-GCM + Argon2id):** Lock sensitive notes (API keys, env vars, credentials) with a password (`Ctrl+Shift+L`, File menu, sidebar/editor context menus, or `Ctrl+K`). Plaintext is stripped before writing to `.files.dat` or `.json` backups, evicted from ProseMirror memory on lock or tab close, and excluded from Quick Search snippets and auto-titling.
+- **Session Unlock & Controls:** Dedicated unlock screen for locked notes, slim unlocked-session banner with **Lock Now** and 2-step **Remove Lock**, **Lock All Unlocked Notes**, and amber/emerald lock badges across the sidebar, tabs, and Command Palette.
+
 ## v1.2.0
 
 ### Downloads

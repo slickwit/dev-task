@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { TFile } from "@/store/file.store";
 
-import { migrateFileStoreData, selectActiveTab, selectOpenedTabs, useFileStore } from "@/store/file.store";
+import { migrateFileStoreData, prepareFilesForDisk, selectActiveTab, selectOpenedTabs, useFileStore } from "@/store/file.store";
 
 function makeFile(overrides: Partial<TFile> = {}): TFile {
 	return {
@@ -60,6 +60,7 @@ describe("useFileStore actions", () => {
 			files: [],
 			openedTabIds: [],
 			activeTabId: null,
+			unlockedFileIds: [],
 			_hasHydrated: true,
 		});
 	});
@@ -166,5 +167,55 @@ describe("useFileStore actions", () => {
 
 		await useFileStore.getState().cycleTab(-1);
 		expect(useFileStore.getState().activeTabId).toBe("3");
+	});
+
+	it("encrypts, unlocks, edits/re-encrypts, locks, and permanently decrypts a note without leaking plaintext to disk", async () => {
+		const secretFile = makeFile({ id: "sec-1", fileName: "API Keys", content: "<p>SECRET_TOKEN=abc123</p>" });
+		useFileStore.setState({
+			files: [secretFile],
+			openedTabIds: ["sec-1"],
+			activeTabId: "sec-1",
+		});
+
+		const encRes = await useFileStore.getState().encryptFile("sec-1", "pass1234");
+		expect(encRes.ok).toBe(true);
+		let stored = useFileStore.getState().files[0];
+		expect(stored.encrypted).toBe(true);
+		expect(stored.content).toBe("");
+		expect(stored.encryptedContent).toBeTruthy();
+
+		// Wrong password must fail
+		const badUnlock = await useFileStore.getState().unlockFile("sec-1", "wrong-pass");
+		expect(badUnlock.ok).toBe(false);
+
+		// Correct password unlocks in memory only
+		const goodUnlock = await useFileStore.getState().unlockFile("sec-1", "pass1234");
+		expect(goodUnlock.ok).toBe(true);
+		expect(useFileStore.getState().unlockedFileIds).toEqual(["sec-1"]);
+		expect(useFileStore.getState().files[0].content).toBe("<p>SECRET_TOKEN=abc123</p>");
+
+		// Disk serialization must strip plaintext even while unlocked
+		const forDisk = prepareFilesForDisk(useFileStore.getState().files);
+		expect(forDisk[0].content).toBe("");
+		expect(forDisk[0].encryptedContent).toBeTruthy();
+
+		// Editing while unlocked and then locking must re-encrypt the updated plaintext
+		useFileStore.getState().updateFileContent("sec-1", "<p>SECRET_TOKEN=rotated999</p>");
+		await useFileStore.getState().lockFile("sec-1");
+		stored = useFileStore.getState().files[0];
+		expect(stored.content).toBe("");
+		expect(useFileStore.getState().unlockedFileIds).toEqual([]);
+
+		// Re-unlocking should reveal the updated secret
+		await useFileStore.getState().unlockFile("sec-1", "pass1234");
+		expect(useFileStore.getState().files[0].content).toBe("<p>SECRET_TOKEN=rotated999</p>");
+
+		// Permanently decrypting restores normal note
+		const decRes = await useFileStore.getState().decryptFilePermanently("sec-1");
+		expect(decRes.ok).toBe(true);
+		stored = useFileStore.getState().files[0];
+		expect(stored.encrypted).toBe(false);
+		expect(stored.encryptedContent).toBeUndefined();
+		expect(stored.content).toBe("<p>SECRET_TOKEN=rotated999</p>");
 	});
 });

@@ -8,6 +8,8 @@ import {
 	FilePlus,
 	FolderInput,
 	FolderOutput,
+	Lock,
+	LockOpen,
 	Moon,
 	PanelTop,
 	Pin,
@@ -47,6 +49,7 @@ interface CommandPaletteProps {
 	onClose: () => void;
 	onOpenQuickAddTodo: () => void;
 	onToggleToolbar: () => void;
+	onOpenEncryptDialog: (id?: string) => void;
 	onNotify: (feedback: ExportImportFeedback) => void;
 }
 
@@ -66,6 +69,7 @@ export default function CommandPalette({
 	onClose,
 	onOpenQuickAddTodo,
 	onToggleToolbar,
+	onOpenEncryptDialog,
 	onNotify,
 }: CommandPaletteProps) {
 	const [query, setQuery] = useState("");
@@ -74,12 +78,19 @@ export default function CommandPalette({
 
 	const files = useFileStore(state => state.files);
 	const activeTabId = useFileStore(state => state.activeTabId);
+	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
 	const setTabById = useFileStore(state => state.setTabById);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
-	const isActivePinned = Boolean(activeTabId && files.find(f => f.id === activeTabId)?.pinned);
+	const lockAllFiles = useFileStore(state => state.lockAllFiles);
+	const activeFile = activeTabId
+		? files.find(f => f.id === activeTabId)
+		: undefined;
+	const isActivePinned = Boolean(activeFile?.pinned);
+	const isActiveEncrypted = Boolean(activeFile?.encrypted);
+	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
 
@@ -143,6 +154,38 @@ export default function CommandPalette({
 					: <Pin className="size-4 text-primary" />,
 				onSelect: () => togglePinFile(),
 			},
+			...(!isActiveEncrypted || isActiveUnlocked
+				? [
+						{
+							id: "cmd:toggle-lock",
+							kind: "command" as const,
+							title: isActiveEncrypted
+								? "Lock Current Note"
+								: "Encrypt & Lock Current Note",
+							subtitle: isActiveEncrypted
+								? "Re-lock this encrypted note immediately"
+								: "Protect the active note with AES-256-GCM encryption",
+							shortcut: formatShortcut("Mod+Shift+L"),
+							icon: <Lock className="size-4 text-amber-500" />,
+							onSelect: () => onOpenEncryptDialog(),
+						},
+					]
+				: []),
+			...(unlockedFileIds.length > 0
+				? [
+						{
+							id: "cmd:lock-all",
+							kind: "command" as const,
+							title: `Lock All Unlocked Notes (${unlockedFileIds.length})`,
+							subtitle: "Clear decrypted content from memory for all encrypted notes",
+							icon: <Lock className="size-4 text-amber-500" />,
+							onSelect: async () => {
+								await lockAllFiles();
+								onNotify({ ok: true, message: "All unlocked notes locked." });
+							},
+						},
+					]
+				: []),
 			{
 				id: "cmd:save",
 				kind: "command",
@@ -256,12 +299,20 @@ export default function CommandPalette({
 			subtitle: result.snippet || "Empty note",
 			shortcut: result.file.id === activeTabId
 				? "Active"
+				: result.file.encrypted
+					? unlockedFileIds.includes(result.file.id)
+						? "Unlocked"
+						: "Locked"
+					: result.file.pinned
+						? "Pinned"
+						: undefined,
+			icon: result.file.encrypted
+				? unlockedFileIds.includes(result.file.id)
+					? <LockOpen className="size-4 text-emerald-500" />
+					: <Lock className="size-4 text-amber-500" />
 				: result.file.pinned
-					? "Pinned"
-					: undefined,
-			icon: result.file.pinned
-				? <Pin className="size-4 text-primary" />
-				: <File className="size-4 text-muted-foreground" />,
+					? <Pin className="size-4 text-primary" />
+					: <File className="size-4 text-muted-foreground" />,
 			isUntitled: !result.file.fileName,
 			onSelect: () => setTabById(result.file.id),
 		}));
@@ -278,10 +329,15 @@ export default function CommandPalette({
 		saveFile,
 		saveAll,
 		togglePinFile,
+		lockAllFiles,
 		isActivePinned,
+		isActiveEncrypted,
+		isActiveUnlocked,
+		unlockedFileIds,
 		setTabById,
 		onOpenQuickAddTodo,
 		onToggleToolbar,
+		onOpenEncryptDialog,
 		onNotify,
 		themeMode,
 		updateThemeMode,

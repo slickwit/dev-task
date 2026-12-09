@@ -34,20 +34,27 @@ import WindowsControls from "./windows-controls";
 // ----------------------------------------------------------------------
 
 export default function Menu() {
-	const { openQuickAddTodo, openCommandPalette, notify } = useFileContext();
+	const { openQuickAddTodo, openCommandPalette, openEncryptDialog, notify } = useFileContext();
 	const aboutDialog = useBoolean(false);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
+	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
+	const lockAllFiles = useFileStore(state => state.lockAllFiles);
 	const flushFileSaves = useFileStore(state => state.flushPendingSave);
 	const flushTodoSaves = useTodoStore(state => state.flushPendingSave);
 	const closeToTray = useSettingStore(state => state.closeToTray);
 	const updateCloseToTray = useSettingStore(state => state.updateCloseToTray);
 	const editor = useEditorStore(state => state.editor);
-	const isActivePinned = Boolean(activeTabId && files.find(f => f.id === activeTabId)?.pinned);
+	const activeFile = activeTabId
+		? files.find(f => f.id === activeTabId)
+		: undefined;
+	const isActivePinned = Boolean(activeFile?.pinned);
+	const isActiveEncrypted = Boolean(activeFile?.encrypted);
+	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
 
 	const handleHideToTray = useCallback(async () => {
 		if (!isTauri()) {
@@ -186,6 +193,25 @@ export default function Menu() {
 								{isActivePinned ? "Unpin Note" : "Pin Note"}
 								<MenubarShortcut>{formatShortcut("Mod+Shift+P")}</MenubarShortcut>
 							</MenubarItem>
+							<MenubarItem
+								className="text-xs"
+								disabled={!activeTabId || (isActiveEncrypted && !isActiveUnlocked)}
+								onClick={() => openEncryptDialog()}
+							>
+								{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock Note…"}
+								<MenubarShortcut>{formatShortcut("Mod+Shift+L")}</MenubarShortcut>
+							</MenubarItem>
+							{unlockedFileIds.length > 0 && (
+								<MenubarItem
+									className="text-xs"
+									onClick={async () => {
+										await lockAllFiles();
+										notify({ ok: true, message: "All unlocked notes locked." });
+									}}
+								>
+									Lock All Unlocked Notes ({unlockedFileIds.length})
+								</MenubarItem>
+							)}
 							<MenubarSeparator />
 							<MenubarItem
 								className="text-xs"

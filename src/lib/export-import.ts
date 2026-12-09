@@ -10,7 +10,7 @@ import type { TTodoItem } from "@/store/todo.store";
 
 import { extractPlainTextFromHtml, getFileDisplayName, MAX_FILE_NAME_LENGTH, truncateTitle } from "@/lib/file-display";
 import { useEditorStore } from "@/store/editor.store";
-import { fileSchema, selectActiveTab, useFileStore } from "@/store/file.store";
+import { fileSchema, prepareFilesForDisk, selectActiveTab, useFileStore } from "@/store/file.store";
 import { todoItemSchema, useTodoStore } from "@/store/todo.store";
 
 // ----------------------------------------------------------------------
@@ -207,7 +207,7 @@ export function serializeWorkspaceBackup(files: TFile[], todos: TTodoItem[]): st
 		app: "dev-task",
 		version: 1,
 		exportedAt: Date.now(),
-		files,
+		files: prepareFilesForDisk(files),
 		todos,
 	};
 	return JSON.stringify(payload, null, 2);
@@ -266,6 +266,9 @@ export async function exportActiveNoteAsMarkdown(): Promise<ExportImportFeedback
 	const activeFile = selectActiveTab(fileState);
 	if (!activeFile) {
 		return { ok: false, message: "No active note to export." };
+	}
+	if (activeFile.encrypted && !fileState.unlockedFileIds.includes(activeFile.id)) {
+		return { ok: false, message: "Unlock this note before exporting to Markdown." };
 	}
 
 	const editor = useEditorStore.getState().editor;
@@ -358,6 +361,7 @@ export async function importMarkdownNotes(): Promise<ExportImportFeedback> {
 }
 
 export async function exportWorkspaceBackup(): Promise<ExportImportFeedback> {
+	await useFileStore.getState().flushPendingSave();
 	const files = useFileStore.getState().files;
 	const todos = useTodoStore.getState().todos;
 	const json = serializeWorkspaceBackup(files, todos);
@@ -430,6 +434,8 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 				fileName: f.fileName,
 				content: f.content,
 				pinned: f.pinned,
+				encrypted: f.encrypted,
+				encryptedContent: f.encryptedContent,
 				createdAt: f.createdAt,
 				updatedAt: f.updatedAt,
 			})),

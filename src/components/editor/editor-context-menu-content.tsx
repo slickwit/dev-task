@@ -17,6 +17,7 @@ import {
 	List,
 	ListOrdered,
 	ListTodo,
+	Lock,
 	PanelTop,
 	Pilcrow,
 	Pin,
@@ -53,13 +54,17 @@ import { useFileContext } from "../providers/file-provider";
 // ----------------------------------------------------------------------
 
 export default function EditorContextMenuContent({ editor }: { editor: Editor }) {
-	const { openQuickAddTodo, editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
+	const { openQuickAddTodo, openEncryptDialog, editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
-	const isActivePinned = Boolean(activeTabId && files.find(f => f.id === activeTabId)?.pinned);
+	const activeFile = activeTabId
+		? files.find(f => f.id === activeTabId)
+		: undefined;
+	const isActivePinned = Boolean(activeFile?.pinned);
+	const isActiveEncrypted = Boolean(activeFile?.encrypted);
 	const quickAddTodo = useTodoStore(state => state.quickAdd);
 
 	const state = useEditorState({
@@ -365,6 +370,11 @@ export default function EditorContextMenuContent({ editor }: { editor: Editor })
 							</>
 						)}
 				<ContextMenuShortcut>{formatShortcut("Mod+Shift+P")}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem onClick={() => openEncryptDialog()}>
+				<Lock className="mr-2 size-3.5" />
+				{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock…"}
+				<ContextMenuShortcut>{formatShortcut("Mod+Shift+L")}</ContextMenuShortcut>
 			</ContextMenuItem>
 			<ContextMenuItem onClick={editorDetailToggle}>
 				<PanelTop className="mr-2 size-3.5" />

@@ -9,24 +9,33 @@ import {
 	Bold,
 	Code,
 	CodeSquare,
+	Eye,
+	EyeOff,
 	FilePlus,
 	Italic,
 	List,
 	ListOrdered,
 	ListTodo,
+	Lock,
+	LockOpen,
 	Quote,
 	Redo,
 	SeparatorHorizontal,
+	ShieldOff,
 	Strikethrough,
 	Undo,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import type { TFile } from "@/store/file.store";
 
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList } from "@/components/ui/tabs";
 import { debounce } from "@/lib/debounce";
+import { getFileDisplayName } from "@/lib/file-display";
 import { getSavedTabScroll, pruneSavedTabScrolls, saveTabScroll } from "@/lib/scroll-cache";
 import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
@@ -60,20 +69,28 @@ export default function Editor() {
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const files = useFileStore(state => state.files);
+	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
 	const setTabById = useFileStore(state => state.setTabById);
 	const addFile = useFileStore(state => state.addFile);
 	const updateFileContent = useFileStore(state => state.updateFileContent);
+	const unlockFile = useFileStore(state => state.unlockFile);
+	const lockFile = useFileStore(state => state.lockFile);
+	const decryptFilePermanently = useFileStore(state => state.decryptFilePermanently);
 	const setEditor = useEditorStore(state => state.setEditor);
-	const { editorDetailOpen } = useFileContext();
+	const { editorDetailOpen, notify } = useFileContext();
 
 	const activeTab = activeTabId
 		? files.find(f => f.id === activeTabId) ?? null
 		: null;
+	const isActiveLocked = Boolean(activeTab?.encrypted && !unlockedFileIds.includes(activeTab.id));
+	const isActiveEncryptedUnlocked = Boolean(activeTab?.encrypted && unlockedFileIds.includes(activeTab.id));
 
 	const stateCacheRef = useRef<Map<string, CachedTabState>>(new Map());
 	const activeIdRef = useRef<string | null>(null);
+	const lastLoadedKeyRef = useRef<string | null>(null);
 	const isSwitchingRef = useRef(false);
 	const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+	const [confirmDecryptId, setConfirmDecryptId] = useState<string | null>(null);
 
 	const persistScroll = useRef(
 		debounce((fileId: string, scrollTop: number) => {
@@ -128,21 +145,38 @@ export default function Editor() {
 		},
 	});
 
-	// Expose active editor instance to menubar Edit actions
+	// Expose active editor instance to menubar Edit actions (never expose for locked notes)
 	useEffect(() => {
-		setEditor(activeTabId ? editor : null);
+		setEditor(activeTabId && !isActiveLocked
+			? editor
+			: null);
 		return () => setEditor(null);
-	}, [editor, activeTabId, setEditor]);
+	}, [
+		editor,
+		activeTabId,
+		isActiveLocked,
+		setEditor,
+	]);
 
-	// Evict closed tabs from the EditorState cache and prune deleted file scroll entries
+	useEffect(() => {
+		setConfirmDecryptId(null);
+	}, [activeTabId, isActiveLocked]);
+
+	// Evict closed or newly-locked tabs from the ProseMirror EditorState cache
 	useEffect(() => {
 		const openSet = new Set(openedTabIds);
+		const unlockedSet = new Set(unlockedFileIds);
+		const lockedSet = new Set(
+			files
+				.filter(f => f.encrypted && !unlockedSet.has(f.id))
+				.map(f => f.id),
+		);
 		for (const cachedId of stateCacheRef.current.keys()) {
-			if (!openSet.has(cachedId)) {
+			if (!openSet.has(cachedId) || lockedSet.has(cachedId)) {
 				stateCacheRef.current.delete(cachedId);
 			}
 		}
-	}, [openedTabIds]);
+	}, [openedTabIds, files, unlockedFileIds]);
 
 	useEffect(() => {
 		pruneSavedTabScrolls(new Set(files.map(f => f.id)));
@@ -159,24 +193,33 @@ export default function Editor() {
 		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
 	}, []);
 
-	// Swap ProseMirror EditorState when activeTabId changes (preserving per-tab undo history & scroll)
+	// Swap ProseMirror EditorState when activeTabId or lock status changes
 	useEffect(() => {
 		if (!editor) {
 			return;
 		}
 
-		const prevId = activeIdRef.current;
-		if (prevId === activeTabId) {
+		const nextKey = activeTabId
+			? `${activeTabId}:${isActiveLocked ? "locked" : "open"}`
+			: null;
+		if (lastLoadedKeyRef.current === nextKey) {
 			return;
 		}
 
-		// Save previous tab's state & scroll offset before switching away
-		if (prevId) {
+		const prevId = activeIdRef.current;
+		const wasPreviouslyOpen = lastLoadedKeyRef.current?.endsWith(":open") ?? false;
+
+		// Save previous open tab's state & scroll offset before switching away
+		if (prevId && wasPreviouslyOpen) {
 			const currentScrollTop = scrollContainerRef.current?.scrollTop;
 			if (currentScrollTop !== undefined) {
 				saveTabScroll(prevId, currentScrollTop);
 			}
-			if (openedTabIds.includes(prevId)) {
+			const prevFile = useFileStore.getState().files.find(f => f.id === prevId);
+			const prevIsLocked = Boolean(
+				prevFile?.encrypted && !useFileStore.getState().unlockedFileIds.includes(prevId),
+			);
+			if (!prevIsLocked && openedTabIds.includes(prevId)) {
 				stateCacheRef.current.set(prevId, {
 					state: editor.state,
 					scrollTop: currentScrollTop ?? getSavedTabScroll(prevId),
@@ -185,8 +228,22 @@ export default function Editor() {
 		}
 
 		activeIdRef.current = activeTabId;
+		lastLoadedKeyRef.current = nextKey;
 
 		if (!activeTabId) {
+			return;
+		}
+
+		// Clear live ProseMirror DOM whenever the active note is locked so no plaintext lingers
+		if (isActiveLocked) {
+			stateCacheRef.current.delete(activeTabId);
+			isSwitchingRef.current = true;
+			try {
+				editor.view.updateState(createEditorStateFromHtml(editor, ""));
+			}
+			finally {
+				isSwitchingRef.current = false;
+			}
 			return;
 		}
 
@@ -228,7 +285,12 @@ export default function Editor() {
 		finally {
 			isSwitchingRef.current = false;
 		}
-	}, [editor, activeTabId, openedTabIds]);
+	}, [
+		editor,
+		activeTabId,
+		isActiveLocked,
+		openedTabIds,
+	]);
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
@@ -242,29 +304,101 @@ export default function Editor() {
 				</TabsList>
 
 				{activeTab && editor
-					? (
-							<div className="flex min-h-0 flex-1 flex-col">
-								<EditorHeader editor={editor} open={editorDetailOpen} />
-								<ContextMenu>
-									<ContextMenuTrigger asChild>
-										<div
-											ref={scrollContainerRef}
-											onScroll={(e) => {
-												if (!isSwitchingRef.current && activeIdRef.current) {
-													persistScroll(activeIdRef.current, e.currentTarget.scrollTop);
-												}
-											}}
-											className="min-h-0 flex-1 overflow-y-auto"
-											spellCheck={false}
-										>
-											<EditorContent editor={editor} className="h-full" />
+					? isActiveLocked
+						? (
+								<LockedNoteView
+									key={activeTab.id}
+									file={activeTab}
+									onUnlock={async (password) => {
+										const result = await unlockFile(activeTab.id, password);
+										if (result.ok) {
+											notify({ ok: true, message: "Note unlocked for this session." });
+										}
+										return result;
+									}}
+								/>
+							)
+						: (
+								<div className="flex min-h-0 flex-1 flex-col">
+									{isActiveEncryptedUnlocked && (
+										<div className="flex flex-shrink-0 items-center justify-between gap-2 border-b bg-amber-500/10 px-3 py-1 text-xs">
+											<div className="flex min-w-0 items-center gap-1.5 text-amber-600 dark:text-amber-400">
+												<LockOpen className="size-3.5 flex-shrink-0" />
+												<span className="truncate font-medium">
+													Encrypted note unlocked for this session
+												</span>
+											</div>
+											<div className="flex flex-shrink-0 items-center gap-1">
+												<Button
+													type="button"
+													size="sm"
+													variant="ghost"
+													className="h-6 px-2 text-xs"
+													onClick={async () => {
+														await lockFile(activeTab.id);
+														notify({ ok: true, message: "Note locked." });
+													}}
+												>
+													<Lock className="size-3" />
+													Lock Now
+												</Button>
+												{confirmDecryptId === activeTab.id
+													? (
+															<Button
+																type="button"
+																size="sm"
+																variant="destructive"
+																className="h-6 px-2 text-xs"
+																onClick={async () => {
+																	setConfirmDecryptId(null);
+																	const res = await decryptFilePermanently(activeTab.id);
+																	if (res.ok) {
+																		notify({ ok: true, message: "Encryption removed from note." });
+																	}
+																	else {
+																		notify({ ok: false, message: res.error ?? "Failed to remove lock." });
+																	}
+																}}
+															>
+																Confirm Decrypt
+															</Button>
+														)
+													: (
+															<Button
+																type="button"
+																size="sm"
+																variant="ghost"
+																className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+																onClick={() => setConfirmDecryptId(activeTab.id)}
+															>
+																<ShieldOff className="size-3" />
+																Remove Lock
+															</Button>
+														)}
+											</div>
 										</div>
-									</ContextMenuTrigger>
-									<EditorContextMenuContent editor={editor} />
-								</ContextMenu>
-								<EditorFooter editor={editor} />
-							</div>
-						)
+									)}
+									<EditorHeader editor={editor} open={editorDetailOpen} />
+									<ContextMenu>
+										<ContextMenuTrigger asChild>
+											<div
+												ref={scrollContainerRef}
+												onScroll={(e) => {
+													if (!isSwitchingRef.current && activeIdRef.current) {
+														persistScroll(activeIdRef.current, e.currentTarget.scrollTop);
+													}
+												}}
+												className="min-h-0 flex-1 overflow-y-auto"
+												spellCheck={false}
+											>
+												<EditorContent editor={editor} className="h-full" />
+											</div>
+										</ContextMenuTrigger>
+										<EditorContextMenuContent editor={editor} />
+									</ContextMenu>
+									<EditorFooter editor={editor} />
+								</div>
+							)
 					: (
 							<div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground">
 								<FilePlus className="size-10 opacity-40" />
@@ -280,6 +414,99 @@ export default function Editor() {
 							</div>
 						)}
 			</Tabs>
+		</div>
+	);
+}
+
+function LockedNoteView({
+	file,
+	onUnlock,
+}: {
+	file: TFile;
+	onUnlock: (password: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
+	const [password, setPassword] = useState("");
+	const [showPassword, setShowPassword] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [unlocking, setUnlocking] = useState(false);
+
+	const displayName = getFileDisplayName(file, 40);
+
+	const handleSubmit = async (event: React.FormEvent) => {
+		event.preventDefault();
+		if (!password || unlocking) {
+			return;
+		}
+		setError(null);
+		setUnlocking(true);
+		const result = await onUnlock(password);
+		setUnlocking(false);
+		if (!result.ok) {
+			setError(result.error ?? "Incorrect password.");
+		}
+	};
+
+	return (
+		<div className="flex flex-1 flex-col items-center justify-center p-6">
+			<div className="w-full max-w-sm space-y-4 rounded-xl border bg-card/60 p-6 shadow-sm">
+				<div className="flex flex-col items-center gap-2 text-center">
+					<div className="flex size-12 items-center justify-center rounded-full bg-amber-500/15 text-amber-500">
+						<Lock className="size-6" />
+					</div>
+					<div className="min-w-0 max-w-full space-y-0.5">
+						<h2 className="truncate text-base font-semibold text-foreground">
+							{displayName}
+						</h2>
+						<p className="text-xs text-muted-foreground">
+							Encrypted locally with AES-256-GCM. Enter your password to unlock.
+						</p>
+					</div>
+				</div>
+
+				<form onSubmit={e => void handleSubmit(e)} className="space-y-3">
+					<div className="relative">
+						<Input
+							type={showPassword ? "text" : "password"}
+							placeholder="Enter note password"
+							value={password}
+							onChange={(e) => {
+								setPassword(e.target.value);
+								if (error) {
+									setError(null);
+								}
+							}}
+							autoFocus
+							disabled={unlocking}
+							className="pr-9 text-sm"
+						/>
+						<button
+							type="button"
+							onClick={() => setShowPassword(prev => !prev)}
+							className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+							aria-label={showPassword ? "Hide password" : "Show password"}
+							tabIndex={-1}
+						>
+							{showPassword
+								? <EyeOff className="size-4" />
+								: <Eye className="size-4" />}
+						</button>
+					</div>
+
+					{error && (
+						<p className="text-xs font-medium text-destructive">{error}</p>
+					)}
+
+					<Button
+						type="submit"
+						className="w-full"
+						size="sm"
+						disabled={!password || unlocking}
+					>
+						<LockOpen className="size-3.5" />
+						{unlocking ? "Decrypting…" : "Unlock Note"}
+					</Button>
+				</form>
+			</div>
 		</div>
 	);
 }

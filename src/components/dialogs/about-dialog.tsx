@@ -38,6 +38,7 @@ const SHORTCUT_GROUPS = [
 		label: "Notes, Todos & Backup",
 		items: [
 			["Pin / Unpin Note", "Mod+Shift+P"],
+			["Encrypt / Lock Note", "Mod+Shift+L"],
 			["Quick Add Todo", "Mod+Shift+T"],
 			["Save / Save All", "Mod+S"],
 			["Import Note (.md / .txt)", "Mod+O"],

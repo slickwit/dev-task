@@ -6,6 +6,7 @@ import { LazyStore } from "@tauri-apps/plugin-store";
 import { z } from "zod";
 import { create } from "zustand";
 
+import { decryptNoteContent, encryptNoteContent } from "@/lib/crypto";
 import { debounceAsync } from "@/lib/debounce";
 import { useSettingStore } from "@/store/setting.store";
 
@@ -13,12 +14,19 @@ import { useSettingStore } from "@/store/setting.store";
 
 const tauriFileStore = new LazyStore(".files.dat", { autoSave: 600 });
 
+// In-memory-only session passwords and dirty tracking for unlocked encrypted notes.
+// Never persisted to disk or exposed in serialized state.
+const unlockedPasswords = new Map<string, string>();
+const dirtyEncryptedIds = new Set<string>();
+
 export const fileSchema = z.object({
 	id: z.string().min(1),
 	fileName: z.string().nullable(),
 	content: z.string(),
 	saved: z.boolean(),
 	pinned: z.boolean().optional(),
+	encrypted: z.boolean().optional(),
+	encryptedContent: z.string().optional(),
 	createdAt: z.number(),
 	updatedAt: z.number().nullable(),
 });
@@ -33,6 +41,7 @@ export type TFile = z.infer<typeof fileSchema>;
 export type TPersistedFileStore = z.infer<typeof persistedFileStoreSchema>;
 
 export interface IFileStoreState extends TPersistedFileStore {
+	unlockedFileIds: string[];
 	_hasHydrated: boolean;
 }
 
@@ -49,7 +58,20 @@ interface IFileStoreActions {
 	saveAll: () => Promise<void>;
 	deleteFile: (id?: string) => Promise<void>;
 	togglePinFile: (id?: string) => Promise<void>;
-	importFiles: (incoming: Array<{ fileName: string | null; content: string; pinned?: boolean; createdAt?: number; updatedAt?: number | null }>) => Promise<TFile[]>;
+	encryptFile: (id: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+	unlockFile: (id: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+	lockFile: (id: string) => Promise<void>;
+	lockAllFiles: () => Promise<void>;
+	decryptFilePermanently: (id: string, password?: string) => Promise<{ ok: boolean; error?: string }>;
+	importFiles: (incoming: Array<{
+		fileName: string | null;
+		content: string;
+		pinned?: boolean;
+		encrypted?: boolean;
+		encryptedContent?: string;
+		createdAt?: number;
+		updatedAt?: number | null;
+	}>) => Promise<TFile[]>;
 	flushPendingSave: () => Promise<void>;
 }
 
@@ -57,6 +79,7 @@ const defaultState: IFileStoreState = {
 	activeTabId: null,
 	files: [],
 	openedTabIds: [],
+	unlockedFileIds: [],
 	_hasHydrated: false,
 };
 
@@ -162,12 +185,63 @@ export function migrateFileStoreData(raw: {
 	};
 }
 
+/**
+ * Strips in-memory decrypted plaintext from encrypted files before writing to
+ * disk or exporting JSON backups so secrets are only ever persisted as ciphertext.
+ */
+export function prepareFilesForDisk(files: TFile[]): TFile[] {
+	return files.map(file =>
+		file.encrypted
+			? { ...file, content: "" }
+			: file,
+	);
+}
+
+let readLatestFiles: () => TFile[] = () => [];
+let applySyncedCiphertexts: (updates: Map<string, string>) => void = () => {};
+
+async function syncDirtyEncryptedFiles(files: TFile[]): Promise<TFile[]> {
+	if (dirtyEncryptedIds.size === 0) {
+		return files;
+	}
+
+	const nextFiles = [...files];
+	const updatedCiphertexts = new Map<string, string>();
+
+	for (let i = 0; i < nextFiles.length; i++) {
+		const file = nextFiles[i];
+		if (!file.encrypted || !dirtyEncryptedIds.has(file.id)) {
+			continue;
+		}
+		const password = unlockedPasswords.get(file.id);
+		if (!password) {
+			dirtyEncryptedIds.delete(file.id);
+			continue;
+		}
+		const snapshotContent = file.content;
+		const ciphertext = await encryptNoteContent(snapshotContent, password);
+		nextFiles[i] = { ...file, encryptedContent: ciphertext };
+		updatedCiphertexts.set(file.id, ciphertext);
+		const currentInStore = readLatestFiles().find(f => f.id === file.id);
+		if (!currentInStore || currentInStore.content === snapshotContent) {
+			dirtyEncryptedIds.delete(file.id);
+		}
+	}
+
+	if (updatedCiphertexts.size > 0) {
+		applySyncedCiphertexts(updatedCiphertexts);
+	}
+
+	return nextFiles;
+}
+
 async function saveFileStorage({ files, openedTabIds, activeTabId }: TPersistedFileStore) {
+	const syncedFiles = await syncDirtyEncryptedFiles(files);
 	if (!isTauri()) {
 		return;
 	}
 	await Promise.all([
-		tauriFileStore.set("files", files),
+		tauriFileStore.set("files", prepareFilesForDisk(syncedFiles)),
 		tauriFileStore.set("openedTabIds", openedTabIds),
 		tauriFileStore.set("activeTabId", activeTabId),
 	]);
@@ -248,16 +322,24 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		}
 
 		const selectedTab = files.find(f => f.id === selectedTabId);
-		const nextOpenedTabIds = openedTabIds.filter(tabId => tabId !== selectedTabId);
+		// Flush & re-lock unlocked encrypted note when its tab is closed
+		if (selectedTab?.encrypted && unlockedPasswords.has(selectedTabId)) {
+			await get().lockFile(selectedTabId);
+		}
 
-		let nextFiles = files;
-		if (selectedTab && !selectedTab.fileName && selectedTab.content === "" && selectedTab.saved) {
-			nextFiles = files.filter(f => f.id !== selectedTabId);
+		const latestState = get();
+		const latestFiles = latestState.files;
+		const latestSelected = latestFiles.find(f => f.id === selectedTabId);
+		const nextOpenedTabIds = latestState.openedTabIds.filter(tabId => tabId !== selectedTabId);
+
+		let nextFiles = latestFiles;
+		if (latestSelected && !latestSelected.encrypted && !latestSelected.fileName && latestSelected.content === "" && latestSelected.saved) {
+			nextFiles = latestFiles.filter(f => f.id !== selectedTabId);
 		}
 
 		const nextActiveTabId
-			= selectedTabId !== activeTabId
-				? activeTabId
+			= selectedTabId !== latestState.activeTabId
+				? latestState.activeTabId
 				: nextOpenedTabIds[closedIndex] ?? nextOpenedTabIds[closedIndex - 1] ?? null;
 
 		set({
@@ -278,6 +360,13 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		const existing = files.find(f => f.id === id);
 		if (!existing || existing.content === content) {
 			return;
+		}
+		if (existing.encrypted && !unlockedPasswords.has(id)) {
+			return;
+		}
+
+		if (existing.encrypted) {
+			dirtyEncryptedIds.add(id);
 		}
 
 		const now = Date.now();
@@ -423,9 +512,13 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 			return;
 		}
 
+		unlockedPasswords.delete(selId);
+		dirtyEncryptedIds.delete(selId);
+
 		const closedIndex = openedTabIds.indexOf(selId);
 		const nextFiles = files.filter(f => f.id !== selId);
 		const nextOpenedTabIds = openedTabIds.filter(tabId => tabId !== selId);
+		const nextUnlockedFileIds = get().unlockedFileIds.filter(uid => uid !== selId);
 		const nextActiveTabId
 			= selId !== activeTabId
 				? activeTabId
@@ -437,6 +530,7 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 			files: nextFiles,
 			openedTabIds: nextOpenedTabIds,
 			activeTabId: nextActiveTabId,
+			unlockedFileIds: nextUnlockedFileIds,
 		});
 
 		await saveFileStorage({
@@ -471,6 +565,201 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		});
 	},
 
+	encryptFile: async (id: string, password: string) => {
+		const { files, openedTabIds, activeTabId, unlockedFileIds } = get();
+		const target = files.find(f => f.id === id);
+		if (!target) {
+			return { ok: false, error: "Note not found." };
+		}
+		if (target.encrypted) {
+			return { ok: false, error: "Note is already encrypted." };
+		}
+
+		try {
+			const ciphertext = await encryptNoteContent(target.content, password);
+			debounceSave.cancel();
+			unlockedPasswords.delete(id);
+			dirtyEncryptedIds.delete(id);
+
+			const updatedFiles = files.map(f =>
+				f.id === id
+					? {
+							...f,
+							content: "",
+							encrypted: true,
+							encryptedContent: ciphertext,
+							saved: true,
+							updatedAt: Date.now(),
+						}
+					: f,
+			);
+
+			set({
+				files: updatedFiles,
+				unlockedFileIds: unlockedFileIds.filter(uid => uid !== id),
+			});
+
+			await saveFileStorage({
+				files: updatedFiles,
+				openedTabIds,
+				activeTabId,
+			});
+
+			return { ok: true };
+		}
+		catch (error) {
+			return {
+				ok: false,
+				error: error instanceof Error
+					? error.message
+					: String(error),
+			};
+		}
+	},
+
+	unlockFile: async (id: string, password: string) => {
+		const { files, unlockedFileIds } = get();
+		const target = files.find(f => f.id === id);
+		if (!target || !target.encrypted || !target.encryptedContent) {
+			return { ok: false, error: "Encrypted note payload not found." };
+		}
+
+		try {
+			const plaintext = await decryptNoteContent(target.encryptedContent, password);
+			unlockedPasswords.set(id, password);
+
+			const updatedFiles = get().files.map(f =>
+				f.id === id
+					? { ...f, content: plaintext }
+					: f,
+			);
+			const nextUnlocked = unlockedFileIds.includes(id)
+				? unlockedFileIds
+				: [...unlockedFileIds, id];
+
+			set({
+				files: updatedFiles,
+				unlockedFileIds: nextUnlocked,
+			});
+
+			return { ok: true };
+		}
+		catch (error) {
+			return {
+				ok: false,
+				error: error instanceof Error
+					? error.message
+					: String(error),
+			};
+		}
+	},
+
+	lockFile: async (id: string) => {
+		const target = get().files.find(f => f.id === id);
+		if (!target || !target.encrypted) {
+			return;
+		}
+
+		const password = unlockedPasswords.get(id);
+		let latestCiphertext = target.encryptedContent;
+		if (password && dirtyEncryptedIds.has(id)) {
+			latestCiphertext = await encryptNoteContent(target.content, password);
+			dirtyEncryptedIds.delete(id);
+		}
+		unlockedPasswords.delete(id);
+
+		const { files, openedTabIds, activeTabId, unlockedFileIds } = get();
+		const updatedFiles = files.map(f =>
+			f.id === id
+				? {
+						...f,
+						content: "",
+						encryptedContent: latestCiphertext,
+						saved: true,
+					}
+				: f,
+		);
+
+		set({
+			files: updatedFiles,
+			unlockedFileIds: unlockedFileIds.filter(uid => uid !== id),
+		});
+
+		await saveFileStorage({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
+	},
+
+	lockAllFiles: async () => {
+		const ids = [
+			...get().unlockedFileIds,
+		];
+		for (const id of ids) {
+			await get().lockFile(id);
+		}
+	},
+
+	decryptFilePermanently: async (id: string, password?: string) => {
+		const target = get().files.find(f => f.id === id);
+		if (!target || !target.encrypted) {
+			return { ok: false, error: "Note is not encrypted." };
+		}
+
+		let plaintext: string;
+		if (unlockedPasswords.has(id)) {
+			plaintext = target.content;
+		}
+		else {
+			if (!password || !target.encryptedContent) {
+				return { ok: false, error: "Password is required to decrypt this note." };
+			}
+			try {
+				plaintext = await decryptNoteContent(target.encryptedContent, password);
+			}
+			catch (error) {
+				return {
+					ok: false,
+					error: error instanceof Error
+						? error.message
+						: String(error),
+				};
+			}
+		}
+
+		unlockedPasswords.delete(id);
+		dirtyEncryptedIds.delete(id);
+		debounceSave.cancel();
+
+		const { files, openedTabIds, activeTabId, unlockedFileIds } = get();
+		const updatedFiles = files.map(f =>
+			f.id === id
+				? {
+						...f,
+						content: plaintext,
+						encrypted: false,
+						encryptedContent: undefined,
+						saved: true,
+						updatedAt: Date.now(),
+					}
+				: f,
+		);
+
+		set({
+			files: updatedFiles,
+			unlockedFileIds: unlockedFileIds.filter(uid => uid !== id),
+		});
+
+		await saveFileStorage({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
+
+		return { ok: true };
+	},
+
 	importFiles: async (incoming) => {
 		if (incoming.length === 0) {
 			return [];
@@ -496,12 +785,15 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 				usedNames.add(resolvedName);
 			}
 
+			const isEncrypted = Boolean(item.encrypted && item.encryptedContent);
 			return {
 				id: crypto.randomUUID(),
 				fileName: resolvedName,
-				content: item.content,
+				content: isEncrypted ? "" : item.content,
 				saved: true,
 				pinned: Boolean(item.pinned),
+				encrypted: isEncrypted ? true : undefined,
+				encryptedContent: isEncrypted ? item.encryptedContent : undefined,
 				createdAt: item.createdAt ?? Date.now(),
 				updatedAt: item.updatedAt ?? null,
 			};
@@ -536,6 +828,18 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 	},
 }));
 
+readLatestFiles = () => useFileStore.getState().files;
+applySyncedCiphertexts = (updates) => {
+	useFileStore.setState(state => ({
+		files: state.files.map((existing) => {
+			const nextCiphertext = updates.get(existing.id);
+			return nextCiphertext !== undefined && nextCiphertext !== existing.encryptedContent
+				? { ...existing, encryptedContent: nextCiphertext }
+				: existing;
+		}),
+	}));
+};
+
 export function selectActiveTab(state: IFileStoreState): TFile | null {
 	if (!state.activeTabId) {
 		return null;
@@ -543,7 +847,7 @@ export function selectActiveTab(state: IFileStoreState): TFile | null {
 	return state.files.find(f => f.id === state.activeTabId) ?? null;
 }
 
-export function selectOpenedTabs(state: IFileStoreState): TFile[] {
+export function selectOpenedTabs(state: Pick<IFileStoreState, "files" | "openedTabIds">): TFile[] {
 	const byId = new Map(state.files.map(f => [f.id, f]));
 	const result: TFile[] = [];
 	for (const id of state.openedTabIds) {

@@ -1,12 +1,13 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { File, Pin, PinOff, Plus } from "lucide-react";
+import { File, Lock, LockOpen, Pin, PinOff, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TFile } from "@/store/file.store";
 
 import BuyMeCoffeImage from "@/assets/bmc-button.png";
 import NewUpdateFile from "@/components/dialogs/new-update-file";
+import { useFileContext } from "@/components/providers/file-provider";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
 	Sidebar,
@@ -25,9 +26,11 @@ import { useFileStore } from "@/store/file.store";
 export default function AppSidebar() {
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
+	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
 	const setTabById = useFileStore(state => state.setTabById);
 	const deleteFile = useFileStore(state => state.deleteFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
+	const { openEncryptDialog } = useFileContext();
 
 	const [selFileDetail, setSelFileDetail] = useState<{ name?: string | null; id?: string }>({
 		name: undefined,
@@ -122,6 +125,7 @@ export default function AppSidebar() {
 
 	const renderFileItem = (f: TFile) => {
 		const displayName = getFileDisplayName(f);
+		const isUnlocked = Boolean(f.encrypted && unlockedFileIds.includes(f.id));
 		return (
 			<ContextMenu key={f.id}>
 				<SidebarMenuItem
@@ -145,14 +149,23 @@ export default function AppSidebar() {
 						>
 							{f.pinned
 								? <Pin className="text-primary group-hover/menu-item:text-current" />
-								: <File />}
-							<span className={cn("truncate", !f.fileName && "italic opacity-85")}>
+								: f.encrypted
+									? isUnlocked
+										? <LockOpen className="text-emerald-500 group-hover/menu-item:text-current" />
+										: <Lock className="text-amber-500 group-hover/menu-item:text-current" />
+									: <File />}
+							<span className={cn("min-w-0 flex-1 truncate", !f.fileName && "italic opacity-85")}>
 								{displayName}
 							</span>
+							{f.pinned && f.encrypted && (
+								isUnlocked
+									? <LockOpen className="ml-auto size-3 flex-shrink-0 text-emerald-500 group-hover/menu-item:text-current" />
+									: <Lock className="ml-auto size-3 flex-shrink-0 text-amber-500 group-hover/menu-item:text-current" />
+							)}
 						</SidebarMenuButton>
 					</ContextMenuTrigger>
 				</SidebarMenuItem>
-				<ContextMenuContent className="w-44">
+				<ContextMenuContent className="w-48">
 					<ContextMenuItem
 						onClick={() => {
 							const willPin = !f.pinned;
@@ -173,6 +186,37 @@ export default function AppSidebar() {
 									<>
 										<Pin className="mr-2 size-3.5" />
 										Pin Note
+									</>
+								)}
+					</ContextMenuItem>
+					<ContextMenuItem
+						onClick={() => {
+							if (f.encrypted && !isUnlocked) {
+								void setTabById(f.id);
+							}
+							else {
+								openEncryptDialog(f.id);
+							}
+						}}
+					>
+						{f.encrypted
+							? isUnlocked
+								? (
+										<>
+											<Lock className="mr-2 size-3.5" />
+											Lock Note
+										</>
+									)
+								: (
+										<>
+											<LockOpen className="mr-2 size-3.5" />
+											Open to Unlock
+										</>
+									)
+							: (
+									<>
+										<Lock className="mr-2 size-3.5" />
+										Encrypt &amp; Lock…
 									</>
 								)}
 					</ContextMenuItem>

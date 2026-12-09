@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Pin, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Lock, LockOpen, Pin, X } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,16 +17,12 @@ export default function EditorMenuBar() {
 	const files = useFileStore(state => state.files);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const activeTabId = useFileStore(state => state.activeTabId);
+	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
 	const tabStripRef = useRef<HTMLDivElement | null>(null);
 	const tabRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
 	const openedTab = useMemo(
-		() => selectOpenedTabs({
-			files,
-			openedTabIds,
-			activeTabId: null,
-			_hasHydrated: true,
-		}),
+		() => selectOpenedTabs({ files, openedTabIds }),
 		[files, openedTabIds],
 	);
 
@@ -100,6 +96,11 @@ export default function EditorMenuBar() {
 								>
 									{file.pinned && (
 										<Pin className="size-3 flex-shrink-0 text-primary" />
+									)}
+									{file.encrypted && (
+										unlockedFileIds.includes(file.id)
+											? <LockOpen className="size-3 flex-shrink-0 text-emerald-500" />
+											: <Lock className="size-3 flex-shrink-0 text-amber-500" />
 									)}
 									<span className={cn("min-w-0 truncate text-left text-xs", !file.fileName && "italic opacity-85")}>
 										{displayName}

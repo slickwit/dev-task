@@ -1,5 +1,6 @@
 use std::sync::atomic::Ordering;
 
+use crypto::{decrypt_note, encrypt_note};
 use handler::{
     hide_main_window, open_todo_window, quit_app, quit_application, set_close_to_tray,
     todo_create_window, toggle_main_window, AppTrayState,
@@ -11,6 +12,7 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+pub mod crypto;
 pub mod handler;
 
 fn global_toggle_shortcut() -> Shortcut {
@@ -112,7 +114,9 @@ pub fn run() {
             todo_create_window,
             set_close_to_tray,
             hide_main_window,
-            quit_app
+            quit_app,
+            encrypt_note,
+            decrypt_note
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

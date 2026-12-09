@@ -6,6 +6,7 @@ import type { TFile } from "@/store/file.store";
 
 import CloseUnsavedTabDialog from "@/components/dialogs/close-unsaved-tab-dialog";
 import CommandPalette from "@/components/dialogs/command-palette";
+import EncryptNoteDialog from "@/components/dialogs/encrypt-note-dialog";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
@@ -26,6 +27,7 @@ interface IFileContext {
 	editorDetailToggle: () => void;
 	openQuickAddTodo: () => void;
 	openCommandPalette: () => void;
+	openEncryptDialog: (id?: string) => void;
 	requestCloseTab: (id?: string) => void;
 	notify: (feedback: ExportImportFeedback) => void;
 }
@@ -56,6 +58,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const quickAddTodoDialog = useBoolean(false);
 	const commandPaletteDialog = useBoolean(false);
 	const [pendingCloseFile, setPendingCloseFile] = React.useState<TFile | null>(null);
+	const [pendingEncryptFile, setPendingEncryptFile] = React.useState<TFile | null>(null);
 	const [toast, setToast] = React.useState<{ ok: boolean; message: string } | null>(null);
 	const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,7 +92,29 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const setTab = useFileStore(state => state.setTab);
 	const cycleTab = useFileStore(state => state.cycleTab);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
+	const lockFile = useFileStore(state => state.lockFile);
 	const updateConfirmCloseUnsaved = useSettingStore(state => state.updateConfirmCloseUnsaved);
+
+	const openEncryptDialog = React.useCallback((id?: string) => {
+		const { files, activeTabId: currentActiveId, unlockedFileIds } = useFileStore.getState();
+		const targetId = id ?? currentActiveId;
+		if (!targetId) {
+			return;
+		}
+		const targetFile = files.find(f => f.id === targetId);
+		if (!targetFile) {
+			return;
+		}
+		if (targetFile.encrypted) {
+			if (unlockedFileIds.includes(targetFile.id)) {
+				void lockFile(targetFile.id).then(() => {
+					notify({ ok: true, message: "Note locked." });
+				});
+			}
+			return;
+		}
+		setPendingEncryptFile(targetFile);
+	}, [lockFile, notify]);
 
 	const requestCloseTab = React.useCallback((id?: string) => {
 		const { files, activeTabId: currentActiveId } = useFileStore.getState();
@@ -241,6 +266,10 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 					e.preventDefault();
 					void exportActiveNoteAsMarkdown().then(notify);
 					break;
+				case "l":
+					e.preventDefault();
+					openEncryptDialog();
+					break;
 				default:
 					break;
 			}
@@ -252,6 +281,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		editorDetailToggle: showMenu.onToggle,
 		openQuickAddTodo: quickAddTodoDialog.onTrue,
 		openCommandPalette: commandPaletteDialog.onTrue,
+		openEncryptDialog,
 		requestCloseTab,
 		notify,
 	}), [
@@ -259,6 +289,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		showMenu.onToggle,
 		quickAddTodoDialog.onTrue,
 		commandPaletteDialog.onTrue,
+		openEncryptDialog,
 		requestCloseTab,
 		notify,
 	]);
@@ -276,7 +307,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onClose={commandPaletteDialog.onFalse}
 				onOpenQuickAddTodo={quickAddTodoDialog.onTrue}
 				onToggleToolbar={showMenu.onToggle}
+				onOpenEncryptDialog={openEncryptDialog}
 				onNotify={notify}
+			/>
+			<EncryptNoteDialog
+				file={pendingEncryptFile}
+				onClose={() => setPendingEncryptFile(null)}
+				onSuccess={message => notify({ ok: true, message })}
 			/>
 			<CloseUnsavedTabDialog
 				file={pendingCloseFile}

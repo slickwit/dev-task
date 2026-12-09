@@ -47,12 +47,16 @@ export function truncateTitle(text: string, maxLength: number = MAX_AUTO_TITLE_L
  * a short title from the first meaningful line of the note's content.
  */
 export function getFileDisplayName(
-	file: Pick<TFile, "fileName" | "content">,
+	file: Pick<TFile, "fileName" | "content" | "encrypted">,
 	maxLength: number = MAX_AUTO_TITLE_LENGTH,
 ): string {
 	const explicit = file.fileName?.trim();
 	if (explicit) {
 		return truncateTitle(explicit, MAX_FILE_NAME_LENGTH);
+	}
+
+	if (file.encrypted) {
+		return "Locked Note";
 	}
 
 	const plainText = extractPlainTextFromHtml(file.content);
