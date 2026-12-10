@@ -237,7 +237,7 @@ export default function EditorContextMenuContent({
 	};
 
 	return (
-		<ContextMenuContent className="w-60">
+		<ContextMenuContent className="w-64">
 			<ContextMenuItem
 				disabled={!state.hasSelection}
 				onClick={() => void handleCut()}
@@ -284,7 +284,7 @@ export default function EditorContextMenuContent({
 					<Type className="mr-2 size-3.5" />
 					Format
 				</ContextMenuSubTrigger>
-				<ContextMenuSubContent className="w-52">
+				<ContextMenuSubContent className="w-56">
 					<ContextMenuCheckboxItem
 						checked={state.isBold}
 						onClick={() => editor.chain().focus().toggleBold().run()}
@@ -328,7 +328,7 @@ export default function EditorContextMenuContent({
 					<PlusSquare className="mr-2 size-3.5" />
 					Insert / Turn Into
 				</ContextMenuSubTrigger>
-				<ContextMenuSubContent className="w-52">
+				<ContextMenuSubContent className="w-56">
 					<ContextMenuItem onClick={() => editor.chain().focus().setParagraph().run()}>
 						<Pilcrow className="mr-2 size-3.5" />
 						Paragraph
@@ -379,7 +379,7 @@ export default function EditorContextMenuContent({
 					<Sparkles className="mr-2 size-3.5" />
 					Insert Template
 				</ContextMenuSubTrigger>
-				<ContextMenuSubContent className="w-52">
+				<ContextMenuSubContent className="w-56">
 					{NOTE_TEMPLATES.map(tpl => (
 						<ContextMenuItem
 							key={tpl.id}
@@ -538,7 +538,7 @@ export default function EditorContextMenuContent({
 			</ContextMenuItem>
 			<ContextMenuItem onClick={openQuickAddTodo}>
 				<PlusSquare className="mr-2 size-3.5" />
-				Quick Add Todo...
+				Quick Add Todo
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />
