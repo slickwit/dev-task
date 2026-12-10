@@ -28,12 +28,11 @@ import { useFileStore } from "@/store/file.store";
 export default function AppSidebar() {
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
-	const trashedFiles = useFileStore(state => state.trashedFiles);
 	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
 	const setTabById = useFileStore(state => state.setTabById);
 	const deleteFile = useFileStore(state => state.deleteFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
-	const { openEncryptDialog, openTagsDialog, openTrashDialog, notify } = useFileContext();
+	const { openEncryptDialog, openTagsDialog, notify } = useFileContext();
 
 	const [filterQuery, setFilterQuery] = useState("");
 	const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
@@ -439,23 +438,7 @@ export default function AppSidebar() {
 						</ContextMenuItem>
 					</ContextMenuContent>
 				</ContextMenu>
-				<SidebarFooter className="gap-1 border-t border-sidebar-border/70 p-1.5">
-					<button
-						type="button"
-						onClick={openTrashDialog}
-						className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-						title="Open Trash / Recently Deleted"
-					>
-						<span className="flex items-center gap-1.5">
-							<Trash2 className="size-3.5" />
-							<span>Trash</span>
-						</span>
-						{trashedFiles.length > 0 && (
-							<span className="rounded-full bg-sidebar-accent px-1.5 py-0 text-[10px] tabular-nums text-foreground">
-								{trashedFiles.length}
-							</span>
-						)}
-					</button>
+				<SidebarFooter className="border-t border-sidebar-border/70 p-1.5">
 					<button
 						type="button"
 						onClick={() => void handleOpenExternalLink()}

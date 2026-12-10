@@ -333,15 +333,6 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									Export All Backup (.json)…
 									<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
 								</MenubarItem>
-								<MenubarSeparator />
-								<MenubarItem
-									className="text-xs"
-									onClick={openTrashDialog}
-								>
-									Trash / Recently Deleted{trashedFiles.length > 0
-										? ` (${trashedFiles.length})`
-										: ""}…
-								</MenubarItem>
 							</MenubarContent>
 						</MenubarMenu>
 						<MenubarMenu>
@@ -565,6 +556,12 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								</MenubarItem>
 								<MenubarItem className="text-xs" onClick={() => void handleOpenTodo()}>
 									Open Todo Window
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem className="text-xs" onClick={openTrashDialog}>
+									Trash / Recently Deleted{trashedFiles.length > 0
+										? ` (${trashedFiles.length})`
+										: ""}…
 								</MenubarItem>
 							</MenubarContent>
 						</MenubarMenu>
