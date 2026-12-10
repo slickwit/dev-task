@@ -5,6 +5,7 @@ import { useEditorState } from "@tiptap/react";
 import {
 	ArrowDownAZ,
 	Binary,
+	BookmarkPlus,
 	Braces,
 	CheckSquare,
 	Clipboard,
@@ -12,6 +13,7 @@ import {
 	ClipboardType,
 	Clock,
 	Code,
+	Code2,
 	CodeSquare,
 	FileCode2,
 	FilePlus,
@@ -70,7 +72,9 @@ import {
 import { NOTE_TEMPLATES } from "@/features/editor/lib/slash-commands";
 import { useFileContext } from "@/features/notes/providers/file-provider";
 import { useFileStore } from "@/features/notes/store/file.store";
+import { displayShortcut } from "@/features/settings/lib/shortcuts";
 import { useSettingStore } from "@/features/settings/store/setting.store";
+import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { useTodoStore } from "@/features/todos/store/todo.store";
 import { useVoiceStore } from "@/features/voice/store/voice.store";
 import { formatShortcut } from "@/shared/lib/tauri";
@@ -111,6 +115,7 @@ export default function EditorContextMenuContent({
 		notify,
 	} = useFileContext();
 	const voiceStatus = useVoiceStore(state => state.status);
+	const openSnippetsShortcut = useSettingStore(state => state.shortcuts.openSnippets);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
@@ -529,6 +534,24 @@ export default function EditorContextMenuContent({
 			<ContextMenuItem onClick={() => void handleCopyAsMarkdown()}>
 				<FileCode2 className="mr-2 size-3.5" />
 				Copy Document as Markdown
+			</ContextMenuItem>
+			<ContextMenuItem onClick={() => useSnippetStore.getState().openSnippetsDialog()}>
+				<Code2 className="mr-2 size-3.5" />
+				Snippets Vault
+				<ContextMenuShortcut>{displayShortcut(openSnippetsShortcut)}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem
+				disabled={!state.selectedText}
+				onClick={() =>
+					useSnippetStore.getState().openSnippetsDialog({
+						draft: {
+							code: state.selectedText,
+							language: useSettingStore.getState().defaultCodeLanguage,
+						},
+					})}
+			>
+				<BookmarkPlus className="mr-2 size-3.5" />
+				Save Selection as Snippet
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />

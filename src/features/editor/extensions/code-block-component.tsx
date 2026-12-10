@@ -1,8 +1,10 @@
 import type { NodeViewProps } from "@tiptap/react";
 
 import { NodeViewContent, NodeViewWrapper } from "@tiptap/react";
-import { Braces, Check, Copy } from "lucide-react";
+import { BookmarkPlus, Braces, Check, Copy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 
 // ----------------------------------------------------------------------
 
@@ -120,6 +122,21 @@ export default function CodeBlockComponent({
 							<span>{formatError ? "Invalid JSON" : "Format"}</span>
 						</button>
 					)}
+					<button
+						type="button"
+						onClick={() =>
+							useSnippetStore.getState().openSnippetsDialog({
+								draft: {
+									code: node.textContent,
+									language: currentLanguage || "ts",
+								},
+							})}
+						title="Save code block to Snippets Vault"
+						className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-slate-300 transition-colors hover:bg-white/10 hover:text-white dark:text-muted-foreground dark:hover:bg-accent dark:hover:text-foreground"
+					>
+						<BookmarkPlus className="size-3" />
+						<span>Snippet</span>
+					</button>
 					<button
 						type="button"
 						onClick={() => void handleCopy()}

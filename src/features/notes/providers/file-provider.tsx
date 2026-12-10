@@ -23,6 +23,8 @@ import { openSettingsWindow as launchSettingsWindow } from "@/features/settings/
 import SettingsDialog from "@/features/settings/components/settings-dialog";
 import { matchesShortcut } from "@/features/settings/lib/shortcuts";
 import { useSettingStore } from "@/features/settings/store/setting.store";
+import SnippetsDialog from "@/features/snippets/components/snippets-dialog";
+import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import QuickAddTodo from "@/features/todos/components/quick-add-todo";
 import { onVoiceToggleShortcut } from "@/features/voice/api/voice.api";
 import { MicrophoneRecorder } from "@/features/voice/lib/audio-recorder";
@@ -711,6 +713,18 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
+		if (matchesShortcut(e, shortcuts.openSnippets)) {
+			e.preventDefault();
+			const snippetState = useSnippetStore.getState();
+			if (snippetState.dialogOpen) {
+				snippetState.closeSnippetsDialog();
+			}
+			else {
+				snippetState.openSnippetsDialog();
+			}
+			return;
+		}
+
 		// Find & Find/Replace work inside the editor (skip when a modal dialog is open)
 		if (matchesShortcut(e, shortcuts.find) || matchesShortcut(e, shortcuts.findReplace)) {
 			const inDialog = e.target instanceof HTMLElement && Boolean(e.target.closest("[role='dialog']"));
@@ -877,6 +891,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onClose={settingsDialog.onFalse}
 				onNotify={notify}
 			/>
+			<SnippetsDialog onNotify={notify} />
 			<EncryptNoteDialog
 				file={pendingEncryptFile}
 				onClose={() => setPendingEncryptFile(null)}

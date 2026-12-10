@@ -6,11 +6,13 @@ import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { z } from "zod";
 
 import type { TFile } from "@/features/notes/store/file.store";
+import type { TSnippet } from "@/features/snippets/store/snippet.store";
 import type { TTodoItem } from "@/features/todos/store/todo.store";
 
 import { useEditorStore } from "@/features/editor/store/editor.store";
 import { extractPlainTextFromHtml, getFileDisplayName, MAX_FILE_NAME_LENGTH, truncateTitle } from "@/features/notes/lib/file-display";
 import { fileSchema, prepareFilesForDisk, selectActiveTab, useFileStore } from "@/features/notes/store/file.store";
+import { snippetSchema, useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { todoItemSchema, useTodoStore } from "@/features/todos/store/todo.store";
 
 // ----------------------------------------------------------------------
@@ -21,6 +23,7 @@ export const workspaceBackupSchema = z.object({
 	exportedAt: z.number(),
 	files: z.array(fileSchema),
 	todos: z.array(todoItemSchema),
+	snippets: z.array(snippetSchema).optional(),
 });
 
 export type TWorkspaceBackup = z.infer<typeof workspaceBackupSchema>;
@@ -405,13 +408,18 @@ export function serializeSelectedMarkdown(files: TFile[], todos: TTodoItem[]): s
 	return sections.join("\n\n---\n\n");
 }
 
-export function serializeWorkspaceBackup(files: TFile[], todos: TTodoItem[]): string {
+export function serializeWorkspaceBackup(
+	files: TFile[],
+	todos: TTodoItem[],
+	snippets: TSnippet[] = useSnippetStore.getState().snippets,
+): string {
 	const payload: TWorkspaceBackup = {
 		app: "dev-task",
 		version: 1,
 		exportedAt: Date.now(),
 		files: prepareFilesForDisk(files),
 		todos,
+		snippets,
 	};
 	return JSON.stringify(payload, null, 2);
 }
@@ -723,14 +731,21 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 			})),
 		);
 		const addedTodos = await useTodoStore.getState().mergeTodos(parsed.data.todos);
+		const importedSnippets = parsed.data.snippets?.length
+			? await useSnippetStore.getState().importSnippets(parsed.data.snippets)
+			: 0;
 
 		return {
 			ok: true,
 			message: `Imported ${createdFiles.length} note${createdFiles.length === 1
 				? ""
-				: "s"} and ${addedTodos} todo${addedTodos === 1
+				: "s"}, ${addedTodos} todo${addedTodos === 1
 				? ""
-				: "s"}`,
+				: "s"}${importedSnippets > 0
+				? `, and ${importedSnippets} snippet${importedSnippets === 1
+					? ""
+					: "s"}`
+				: ""}`,
 		};
 	}
 	catch (error) {

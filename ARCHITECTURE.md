@@ -58,6 +58,11 @@ src/
     │   ├── components/     # quick-add-todo, todo-window-app
     │   └── store/          # todo.store.ts
     │
+    ├── snippets/           # Reusable Code Snippets Vault with {{variable}} interpolation & .snippets.dat store
+    │   ├── components/     # snippets-dialog.tsx
+    │   ├── lib/            # snippet-variables.ts ({{var:default}} parser & starter seeds)
+    │   └── store/          # snippet.store.ts
+    │
     ├── settings/           # Dedicated Settings window, themes (built-in & custom), customizable keyboard shortcuts
     │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts)
     │   ├── components/     # settings-app, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog

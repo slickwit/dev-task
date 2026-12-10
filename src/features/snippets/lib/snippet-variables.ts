@@ -1,0 +1,103 @@
+export interface SnippetVariable {
+	name: string;
+	defaultValue: string;
+}
+
+const VARIABLE_PATTERN = /\{\{\s*([a-z_][\w-]*)(?::([^}]*)|\s*)\}\}/gi;
+
+/**
+ * Extract unique `{{variable}}` or `{{variable:defaultValue}}` placeholders
+ * in order of first appearance.
+ */
+export function extractSnippetVariables(code: string): SnippetVariable[] {
+	const seen = new Map<string, SnippetVariable>();
+	for (const match of code.matchAll(VARIABLE_PATTERN)) {
+		const name = match[1]?.trim();
+		if (!name) {
+			continue;
+		}
+		const defaultValue = (match[2] ?? "").trim();
+		const existing = seen.get(name);
+		if (!existing) {
+			seen.set(name, { name, defaultValue });
+		}
+		else if (!existing.defaultValue && defaultValue) {
+			seen.set(name, { name, defaultValue });
+		}
+	}
+	return [
+		...seen.values(),
+	];
+}
+
+/**
+ * Replace all `{{variable}}` / `{{variable:default}}` placeholders using `values`,
+ * falling back to each placeholder's default value (or leaving `{{variable}}` if both are empty).
+ */
+export function interpolateSnippet(
+	code: string,
+	values: Record<string, string>,
+): string {
+	return code.replace(VARIABLE_PATTERN, (fullMatch, rawName: string, rawDefault?: string) => {
+		const name = rawName.trim();
+		const provided = values[name];
+		if (typeof provided === "string" && provided.length > 0) {
+			return provided;
+		}
+		const fallback = (rawDefault ?? "").trim();
+		if (fallback.length > 0) {
+			return fallback;
+		}
+		return fullMatch;
+	});
+}
+
+export interface StarterSnippetSeed {
+	title: string;
+	description: string;
+	language: string;
+	tags: string[];
+	code: string;
+}
+
+export const STARTER_SNIPPETS: StarterSnippetSeed[] = [
+	{
+		title: "Git: Feature Branch",
+		description: "Create and switch to a ticketed feature branch",
+		language: "bash",
+		tags: ["git"],
+		code: "git checkout -b {{type:feat}}/{{ticket}}-{{slug}}",
+	},
+	{
+		title: "Docker: Interactive Shell",
+		description: "Exec into a running container with sh or bash",
+		language: "bash",
+		tags: ["docker"],
+		code: "docker exec -it {{container}} {{shell:/bin/sh}}",
+	},
+	{
+		title: "cURL: Authenticated JSON POST",
+		description: "Send a Bearer-authenticated JSON request",
+		language: "bash",
+		tags: ["api", "curl"],
+		code: [
+			"curl -X POST \"{{url:http://localhost:3000/api}}\" \\",
+			"  -H \"Authorization: Bearer {{token}}\" \\",
+			"  -H \"Content-Type: application/json\" \\",
+			"  -d '{\"{{key:id}}\": \"{{value:123}}\"}'",
+		].join("\n"),
+	},
+	{
+		title: "SQL: Safe Rollback Transaction",
+		description: "Test mutating SQL safely inside a transaction before committing",
+		language: "sql",
+		tags: ["sql", "db"],
+		code: [
+			"BEGIN;",
+			"",
+			"{{query:SELECT * FROM users WHERE id = 1;}}",
+			"",
+			"ROLLBACK; -- Switch to COMMIT once verified",
+		].join("\n"),
+	},
+];

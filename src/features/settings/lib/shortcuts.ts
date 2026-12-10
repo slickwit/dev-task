@@ -26,6 +26,7 @@ export type ShortcutActionId
 		| "editTags"
 		| "toggleEncrypt"
 		| "toggleSidebar"
+		| "openSnippets"
 		| "openSettings";
 
 export interface ShortcutDefinition {
@@ -179,6 +180,13 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
 		description: "Show or hide the Explorer sidebar",
 		category: "workspace",
 		defaultCombo: "Mod+\\",
+	},
+	{
+		id: "openSnippets",
+		label: "Open Snippets Vault",
+		description: "Browse, fill {{variables}}, and insert reusable code snippets",
+		category: "workspace",
+		defaultCombo: "Mod+Shift+Y",
 	},
 	{
 		id: "openSettings",

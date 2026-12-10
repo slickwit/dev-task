@@ -33,6 +33,7 @@ import { displayShortcut } from "@/features/settings/lib/shortcuts";
 import { useSettingStore } from "@/features/settings/store/setting.store";
 import { hideMainWindow, quitApplication } from "@/features/shell/api/shell.api";
 import AboutDialog from "@/features/shell/components/about-dialog";
+import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { openTodoWindow } from "@/features/todos/api/todos.api";
 import { useTodoStore } from "@/features/todos/store/todo.store";
 import { useVoiceStore } from "@/features/voice/store/voice.store";
@@ -575,7 +576,14 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								<MenubarSeparator />
 								<MenubarItem className="text-xs" onClick={openCommandPalette}>
 									Quick Search
-									<MenubarShortcut>{formatShortcut("Mod+K")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.commandPalette)}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									onClick={() => useSnippetStore.getState().openSnippetsDialog()}
+								>
+									Snippets Vault
+									<MenubarShortcut>{displayShortcut(shortcuts.openSnippets)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem className="text-xs" onClick={() => void handleOpenTodo()}>
 									Open Todo Window

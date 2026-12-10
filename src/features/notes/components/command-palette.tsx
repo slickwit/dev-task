@@ -1,5 +1,6 @@
 import {
 	CheckSquare,
+	Code2,
 	Download,
 	ExternalLink,
 	EyeOff,
@@ -55,8 +56,10 @@ import {
 import { searchFiles } from "@/features/notes/lib/search";
 import { useFileContext } from "@/features/notes/providers/file-provider";
 import { useFileStore } from "@/features/notes/store/file.store";
+import { displayShortcut } from "@/features/settings/lib/shortcuts";
 import { useSettingStore } from "@/features/settings/store/setting.store";
 import { hideMainWindow } from "@/features/shell/api/shell.api";
+import { sortSnippets, useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { openTodoWindow } from "@/features/todos/api/todos.api";
 import { useVoiceStore } from "@/features/voice/store/voice.store";
 import { formatShortcut } from "@/shared/lib/tauri";
@@ -125,6 +128,8 @@ export default function CommandPalette({
 	const editor = useEditorStore(state => state.editor);
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
+	const openSnippetsShortcut = useSettingStore(state => state.shortcuts.openSnippets);
+	const snippets = useSnippetStore(state => state.snippets);
 
 	useEffect(() => {
 		if (open) {
@@ -184,6 +189,15 @@ export default function CommandPalette({
 				shortcut: formatShortcut("Mod+Shift+T"),
 				icon: <CheckSquare className="size-4 text-primary" />,
 				onSelect: () => onOpenQuickAddTodo(),
+			},
+			{
+				id: "cmd:snippets-vault",
+				kind: "command",
+				title: "Open Snippets Vault",
+				subtitle: `Browse and insert reusable code snippets (${snippets.length} saved)`,
+				shortcut: displayShortcut(openSnippetsShortcut),
+				icon: <Code2 className="size-4 text-primary" />,
+				onSelect: () => useSnippetStore.getState().openSnippetsDialog(),
 			},
 			{
 				id: "cmd:voice-dictation",
@@ -520,13 +534,36 @@ export default function CommandPalette({
 			onSelect: () => setTabById(result.file.id),
 		}));
 
+		const matchedSnippets: PaletteItem[] = effectiveQuery
+			? sortSnippets(snippets)
+					.filter(s =>
+						s.title.toLowerCase().includes(effectiveQuery)
+						|| (s.description ?? "").toLowerCase().includes(effectiveQuery)
+						|| s.language.toLowerCase().includes(effectiveQuery)
+						|| (s.tags ?? []).some(t => t.toLowerCase().includes(effectiveQuery)),
+					)
+					.slice(0, 6)
+					.map(s => ({
+						id: `snippet:${s.id}`,
+						kind: "command" as const,
+						title: `Snippet: ${s.title}`,
+						subtitle: s.description || `${s.language.toUpperCase()} snippet`,
+						shortcut: s.language.toUpperCase(),
+						icon: <Code2 className="size-4 text-primary" />,
+						onSelect: () => useSnippetStore.getState().openSnippetsDialog({ snippetId: s.id }),
+					}))
+			: [];
+
 		return [
 			...matchedFiles,
+			...matchedSnippets,
 			...matchedCommands,
 		];
 	}, [
 		query,
 		files,
+		snippets,
+		openSnippetsShortcut,
 		activeTabId,
 		addFile,
 		saveFile,
