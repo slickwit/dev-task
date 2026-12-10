@@ -121,6 +121,17 @@
     position: relative;
   }
 
+  .search-match {
+    background-color: hsl(45 93% 50% / 0.28);
+    border-radius: 2px;
+  }
+
+  .search-match-active {
+    background-color: hsl(38 95% 52% / 0.55);
+    outline: 1px solid hsl(38 95% 52%);
+    border-radius: 2px;
+  }
+
   pre {
     border-radius: 0.5rem;
     font-family: var(--font-mono);

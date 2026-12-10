@@ -31,6 +31,7 @@ import { createLowlight } from "lowlight";
 import { Markdown } from "tiptap-markdown";
 
 import CodeBlockComponent from "./code-block-component";
+import { SearchReplace } from "./search-replace";
 
 // ----------------------------------------------------------------------
 
@@ -116,6 +117,7 @@ export const extensions = [
 		nested: true,
 	}),
 	CharacterCount,
+	SearchReplace,
 	Markdown.configure({
 		transformPastedText: true,
 	}),

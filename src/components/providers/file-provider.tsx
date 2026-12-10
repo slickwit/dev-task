@@ -26,6 +26,11 @@ import { useSettingStore } from "@/store/setting.store";
 interface IFileContext {
 	editorDetailOpen: boolean;
 	editorDetailToggle: () => void;
+	findBarOpen: boolean;
+	findShowReplace: boolean;
+	openFindBar: (withReplace?: boolean) => void;
+	closeFindBar: () => void;
+	toggleFindReplace: () => void;
 	openQuickAddTodo: () => void;
 	openCommandPalette: () => void;
 	openEncryptDialog: (id?: string) => void;
@@ -58,7 +63,25 @@ function isEditableInputTarget(target: EventTarget | null): boolean {
 
 function FileProvider({ children }: { children?: React.ReactNode }) {
 	const showMenu = useBoolean(false);
+	const [findBarOpen, setFindBarOpen] = React.useState(false);
+	const [findShowReplace, setFindShowReplace] = React.useState(false);
 	const quickAddTodoDialog = useBoolean(false);
+
+	const openFindBar = React.useCallback((withReplace = false) => {
+		setFindBarOpen(true);
+		if (withReplace) {
+			setFindShowReplace(true);
+		}
+	}, []);
+
+	const closeFindBar = React.useCallback(() => {
+		setFindBarOpen(false);
+		setFindShowReplace(false);
+	}, []);
+
+	const toggleFindReplace = React.useCallback(() => {
+		setFindShowReplace(prev => !prev);
+	}, []);
 	const commandPaletteDialog = useBoolean(false);
 	const selectiveExportDialog = useBoolean(false);
 	const [pendingClose, setPendingClose] = React.useState<{
@@ -239,6 +262,16 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
+		// Allow Ctrl+F (Find) and Ctrl+H (Find & Replace) inside the editor (skip when a modal dialog is open)
+		if (!e.shiftKey && !e.altKey && (key === "f" || key === "h")) {
+			const inDialog = e.target instanceof HTMLElement && Boolean(e.target.closest("[role='dialog']"));
+			if (!inDialog) {
+				e.preventDefault();
+				openFindBar(key === "h");
+				return;
+			}
+		}
+
 		if (isEditableInputTarget(e.target)) {
 			return;
 		}
@@ -329,6 +362,11 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const contextValue = React.useMemo<IFileContext>(() => ({
 		editorDetailOpen: showMenu.value,
 		editorDetailToggle: showMenu.onToggle,
+		findBarOpen,
+		findShowReplace,
+		openFindBar,
+		closeFindBar,
+		toggleFindReplace,
 		openQuickAddTodo: quickAddTodoDialog.onTrue,
 		openCommandPalette: commandPaletteDialog.onTrue,
 		openEncryptDialog,
@@ -339,6 +377,11 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	}), [
 		showMenu.value,
 		showMenu.onToggle,
+		findBarOpen,
+		findShowReplace,
+		openFindBar,
+		closeFindBar,
+		toggleFindReplace,
 		quickAddTodoDialog.onTrue,
 		commandPaletteDialog.onTrue,
 		openEncryptDialog,

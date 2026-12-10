@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.8.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.8.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.8.0/dev-task_1.8.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.8.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.8.0/dev-task_1.8.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.8.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.8.0/dev-task_1.8.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.8.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.8.0/dev-task_1.8.0_x64.dmg) |
+
+### Highlights
+
+- **In-Note Find & Replace (`Ctrl+F` / `Ctrl+H`):** Added a floating VS Code-style Find & Replace bar inside the editor powered by a custom ProseMirror `SearchReplace` decoration plugin — supports live match highlighting across marks and code blocks, match counter (`3 / 12`), case-sensitivity toggle, `Enter` / `Shift+Enter` navigation, and undoable **Replace** / **Replace All**.
+
 ## v1.7.0
 
 ### Downloads

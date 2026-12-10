@@ -14,6 +14,7 @@ import {
 	PanelTop,
 	Pin,
 	PinOff,
+	Replace,
 	Save,
 	Search,
 	Sun,
@@ -24,6 +25,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ExportImportFeedback } from "@/lib/export-import";
 
+import { useFileContext } from "@/components/providers/file-provider";
 import {
 	Dialog,
 	DialogContent,
@@ -93,6 +95,7 @@ export default function CommandPalette({
 	const isActivePinned = Boolean(activeFile?.pinned);
 	const isActiveEncrypted = Boolean(activeFile?.encrypted);
 	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
+	const { openFindBar } = useFileContext();
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
 
@@ -119,6 +122,24 @@ export default function CommandPalette({
 				shortcut: formatShortcut("Mod+T"),
 				icon: <FilePlus className="size-4 text-primary" />,
 				onSelect: () => addFile(),
+			},
+			{
+				id: "cmd:find-in-note",
+				kind: "command",
+				title: "Find in Current Note",
+				subtitle: "Search and highlight text inside the active note",
+				shortcut: formatShortcut("Mod+F"),
+				icon: <Search className="size-4 text-primary" />,
+				onSelect: () => openFindBar(false),
+			},
+			{
+				id: "cmd:replace-in-note",
+				kind: "command",
+				title: "Find & Replace in Current Note",
+				subtitle: "Search and replace occurrences inside the active note",
+				shortcut: formatShortcut("Mod+H"),
+				icon: <Replace className="size-4 text-primary" />,
+				onSelect: () => openFindBar(true),
 			},
 			{
 				id: "cmd:quick-todo",
@@ -350,6 +371,7 @@ export default function CommandPalette({
 		onToggleToolbar,
 		onOpenEncryptDialog,
 		onOpenSelectiveExport,
+		openFindBar,
 		onNotify,
 		themeMode,
 		updateThemeMode,

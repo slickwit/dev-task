@@ -26,8 +26,10 @@ import {
 	Quote,
 	Redo,
 	RemoveFormatting,
+	Replace,
 	Save,
 	Scissors,
+	Search,
 	SeparatorHorizontal,
 	TextCursorInput,
 	Trash2,
@@ -67,7 +69,14 @@ export default function EditorContextMenuContent({
 	editor: Editor;
 	targetBlock?: TargetBlockRange | null;
 }) {
-	const { openQuickAddTodo, openEncryptDialog, editorDetailOpen, editorDetailToggle, requestCloseTab } = useFileContext();
+	const {
+		openQuickAddTodo,
+		openEncryptDialog,
+		openFindBar,
+		editorDetailOpen,
+		editorDetailToggle,
+		requestCloseTab,
+	} = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
@@ -376,6 +385,19 @@ export default function EditorContextMenuContent({
 				<Redo className="mr-2 size-3.5" />
 				Redo
 				<ContextMenuShortcut>{formatShortcut("Mod+Shift+Z")}</ContextMenuShortcut>
+			</ContextMenuItem>
+
+			<ContextMenuSeparator />
+
+			<ContextMenuItem onClick={() => openFindBar(false)}>
+				<Search className="mr-2 size-3.5" />
+				Find…
+				<ContextMenuShortcut>{formatShortcut("Mod+F")}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem onClick={() => openFindBar(true)}>
+				<Replace className="mr-2 size-3.5" />
+				Find &amp; Replace…
+				<ContextMenuShortcut>{formatShortcut("Mod+H")}</ContextMenuShortcut>
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />

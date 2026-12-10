@@ -42,6 +42,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 	const {
 		editorDetailOpen,
 		editorDetailToggle,
+		openFindBar,
 		openQuickAddTodo,
 		openCommandPalette,
 		openEncryptDialog,
@@ -335,6 +336,21 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									onClick={() => editor?.chain().focus().selectAll().run()}
 								>
 									Select All <MenubarShortcut>{formatShortcut("Mod+A")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor}
+									onClick={() => openFindBar(false)}
+								>
+									Find… <MenubarShortcut>{formatShortcut("Mod+F")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									disabled={!editor}
+									onClick={() => openFindBar(true)}
+								>
+									Find &amp; Replace… <MenubarShortcut>{formatShortcut("Mod+H")}</MenubarShortcut>
 								</MenubarItem>
 							</MenubarContent>
 						</MenubarMenu>
