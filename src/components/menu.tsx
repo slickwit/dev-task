@@ -40,6 +40,7 @@ import {
 	importMarkdownNotes,
 	importWorkspaceBackup,
 } from "@/lib/export-import";
+import { NOTE_TEMPLATES } from "@/lib/slash-commands";
 import { formatShortcut, getAppWindow } from "@/lib/tauri";
 import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
@@ -218,6 +219,22 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								<MenubarItem className="text-xs" onClick={() => void addFile()}>
 									New Tab <MenubarShortcut>{formatShortcut("Mod+T")}</MenubarShortcut>
 								</MenubarItem>
+								<MenubarSub>
+									<MenubarSubTrigger className="text-xs">
+										New from Template
+									</MenubarSubTrigger>
+									<MenubarSubContent className="w-52">
+										{NOTE_TEMPLATES.map(tpl => (
+											<MenubarItem
+												key={tpl.id}
+												className="text-xs"
+												onClick={() => void addFile(tpl.name, tpl.buildHtml())}
+											>
+												{tpl.name}
+											</MenubarItem>
+										))}
+									</MenubarSubContent>
+								</MenubarSub>
 								<MenubarItem className="text-xs" onClick={openQuickAddTodo}>
 									Quick Add Todo <MenubarShortcut>{formatShortcut("Mod+Shift+T")}</MenubarShortcut>
 								</MenubarItem>

@@ -2,6 +2,22 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.10.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.10.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.10.0/dev-task_1.10.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.10.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.10.0/dev-task_1.10.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.10.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.10.0/dev-task_1.10.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.10.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.10.0/dev-task_1.10.0_x64.dmg) |
+
+### Highlights
+
+- **Slash Commands (`/`):** Type `/` anywhere outside a code block to open a floating keyboard-navigable menu to insert **Code Blocks**, **Task Checklists**, **Headings**, **Lists**, **Blockquotes**, **Dividers**, **Date & Time**, **UUID v4**, or full developer templates.
+- **Quick Note Templates:** Added 5 built-in dev templates (**Daily Standup**, **Bug Report**, **PR / Release Checklist**, **Meeting Notes**, **API Endpoint Spec**) accessible via `/`, **File → New from Template**, Editor Right-Click → **Insert Template**, and `Ctrl+K`.
+
 ## v1.9.0
 
 ### Downloads

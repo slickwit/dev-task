@@ -53,7 +53,7 @@ interface IFileStoreActions {
 	closeAllTabs: () => Promise<void>;
 	editorUpdate: (editorUpdate: EditorEvents["update"], id: string) => void;
 	updateFileContent: (id: string, content: string) => void;
-	addFile: (fileName?: string) => Promise<boolean>;
+	addFile: (fileName?: string, initialContent?: string) => Promise<boolean>;
 	updateFileName: (fileName: string, id: string) => Promise<boolean>;
 	saveFile: (id?: string) => Promise<void>;
 	saveAll: () => Promise<void>;
@@ -84,11 +84,11 @@ const defaultState: IFileStoreState = {
 	_hasHydrated: false,
 };
 
-function createEmptyFile(fileName: string | null = null): TFile {
+function createEmptyFile(fileName: string | null = null, content = ""): TFile {
 	return {
 		id: crypto.randomUUID(),
 		fileName,
-		content: "",
+		content,
 		saved: true,
 		pinned: false,
 		createdAt: Date.now(),
@@ -427,18 +427,30 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		get().updateFileContent(id, editor.getHTML());
 	},
 
-	addFile: async (fileName) => {
+	addFile: async (fileName, initialContent = "") => {
 		const trimmedName = fileName?.trim() || null;
 		const { files, openedTabIds } = get();
 
-		if (trimmedName) {
-			const exists = files.some(f => f.fileName === trimmedName);
+		let resolvedName = trimmedName;
+		if (resolvedName && !initialContent) {
+			const exists = files.some(f => f.fileName === resolvedName);
 			if (exists) {
 				return false;
 			}
 		}
+		else if (resolvedName && initialContent) {
+			// Auto-deduplicate template note names cleanly (e.g. "Daily Standup (2)")
+			const usedNames = new Set(files.map(f => f.fileName?.trim()).filter(Boolean));
+			if (usedNames.has(resolvedName)) {
+				let suffix = 2;
+				while (usedNames.has(`${resolvedName} (${suffix})`)) {
+					suffix += 1;
+				}
+				resolvedName = `${resolvedName} (${suffix})`;
+			}
+		}
 
-		const newFile = createEmptyFile(trimmedName);
+		const newFile = createEmptyFile(resolvedName, initialContent);
 		const nextFiles = [...files, newFile];
 		const nextOpenedTabIds = [...openedTabIds, newFile.id];
 

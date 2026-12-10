@@ -47,6 +47,7 @@ import EditorContextMenuContent from "./editor-context-menu-content";
 import { extensions } from "./extensions/extensions";
 import FindReplaceBar from "./find-replace-bar";
 import EditorMenuBar from "./menu-bar";
+import SlashCommandMenu from "./slash-command-menu";
 import "./tiptap.css";
 
 // ----------------------------------------------------------------------
@@ -483,6 +484,7 @@ export default function Editor() {
 											onToggleReplace={toggleFindReplace}
 											onClose={closeFindBar}
 										/>
+										<SlashCommandMenu editor={editor} />
 										<ContextMenu>
 											<ContextMenuTrigger asChild>
 												<div

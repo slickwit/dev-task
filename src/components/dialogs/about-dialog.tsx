@@ -29,6 +29,7 @@ const SHORTCUT_GROUPS = [
 			["Quick Search & Commands", "Mod+K"],
 			["Find in Note", "Mod+F"],
 			["Find & Replace", "Mod+H"],
+			["Slash Commands (in editor)", "/"],
 			["New Tab", "Mod+T"],
 			["Close Tab", "Mod+W"],
 			["Next Tab", "Ctrl+Tab"],

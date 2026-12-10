@@ -40,6 +40,7 @@ import {
 	Scissors,
 	Search,
 	SeparatorHorizontal,
+	Sparkles,
 	TextCursorInput,
 	Trash2,
 	Type,
@@ -74,6 +75,7 @@ import {
 	minifyJsonText,
 	sortLines,
 } from "@/lib/dev-utils";
+import { NOTE_TEMPLATES } from "@/lib/slash-commands";
 import { formatShortcut } from "@/lib/tauri";
 import { useFileStore } from "@/store/file.store";
 import { useTodoStore } from "@/store/todo.store";
@@ -368,6 +370,23 @@ export default function EditorContextMenuContent({
 						<SeparatorHorizontal className="mr-2 size-3.5" />
 						Horizontal Rule
 					</ContextMenuItem>
+				</ContextMenuSubContent>
+			</ContextMenuSub>
+
+			<ContextMenuSub>
+				<ContextMenuSubTrigger>
+					<Sparkles className="mr-2 size-3.5" />
+					Insert Template
+				</ContextMenuSubTrigger>
+				<ContextMenuSubContent className="w-52">
+					{NOTE_TEMPLATES.map(tpl => (
+						<ContextMenuItem
+							key={tpl.id}
+							onClick={() => editor.chain().focus().insertContent(tpl.buildHtml()).run()}
+						>
+							{tpl.name}
+						</ContextMenuItem>
+					))}
 				</ContextMenuSubContent>
 			</ContextMenuSub>
 

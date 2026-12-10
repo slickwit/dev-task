@@ -17,6 +17,7 @@ import {
 	Replace,
 	Save,
 	Search,
+	Sparkles,
 	Sun,
 	Terminal,
 	Upload,
@@ -53,6 +54,7 @@ import {
 	importWorkspaceBackup,
 } from "@/lib/export-import";
 import { searchFiles } from "@/lib/search";
+import { NOTE_TEMPLATES } from "@/lib/slash-commands";
 import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/editor.store";
@@ -157,6 +159,14 @@ export default function CommandPalette({
 				icon: <Replace className="size-4 text-primary" />,
 				onSelect: () => openFindBar(true),
 			},
+			...NOTE_TEMPLATES.map(tpl => ({
+				id: `cmd:template:${tpl.id}`,
+				kind: "command" as const,
+				title: `New Note from Template: ${tpl.name}`,
+				subtitle: tpl.description,
+				icon: <Sparkles className="size-4 text-primary" />,
+				onSelect: () => addFile(tpl.name, tpl.buildHtml()),
+			})),
 			{
 				id: "cmd:quick-todo",
 				kind: "command",
