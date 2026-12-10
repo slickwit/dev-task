@@ -10,6 +10,7 @@ import EncryptNoteDialog from "@/components/dialogs/encrypt-note-dialog";
 import ManageTagsDialog from "@/components/dialogs/manage-tags-dialog";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import SelectiveExportDialog from "@/components/dialogs/selective-export-dialog";
+import TrashDialog from "@/components/dialogs/trash-dialog";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
 import {
@@ -37,6 +38,7 @@ interface IFileContext {
 	openEncryptDialog: (id?: string) => void;
 	openTagsDialog: (id?: string) => void;
 	openSelectiveExport: () => void;
+	openTrashDialog: () => void;
 	requestCloseTab: (id?: string) => void;
 	requestCloseAllTabs: () => void;
 	notify: (feedback: ExportImportFeedback) => void;
@@ -86,6 +88,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	}, []);
 	const commandPaletteDialog = useBoolean(false);
 	const selectiveExportDialog = useBoolean(false);
+	const trashDialog = useBoolean(false);
 	const [pendingClose, setPendingClose] = React.useState<{
 		mode: "single" | "all";
 		files: TFile[];
@@ -391,6 +394,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openEncryptDialog,
 		openTagsDialog,
 		openSelectiveExport: selectiveExportDialog.onTrue,
+		openTrashDialog: trashDialog.onTrue,
 		requestCloseTab,
 		requestCloseAllTabs,
 		notify,
@@ -407,6 +411,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openEncryptDialog,
 		openTagsDialog,
 		selectiveExportDialog.onTrue,
+		trashDialog.onTrue,
 		requestCloseTab,
 		requestCloseAllTabs,
 		notify,
@@ -432,6 +437,11 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			<SelectiveExportDialog
 				open={selectiveExportDialog.value}
 				onClose={selectiveExportDialog.onFalse}
+				onNotify={notify}
+			/>
+			<TrashDialog
+				open={trashDialog.value}
+				onClose={trashDialog.onFalse}
 				onNotify={notify}
 			/>
 			<EncryptNoteDialog

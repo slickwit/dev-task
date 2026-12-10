@@ -21,6 +21,7 @@ import {
 	Sun,
 	Tag,
 	Terminal,
+	Trash2,
 	Upload,
 	Wrench,
 } from "lucide-react";
@@ -113,7 +114,8 @@ export default function CommandPalette({
 	const isActivePinned = Boolean(activeFile?.pinned);
 	const isActiveEncrypted = Boolean(activeFile?.encrypted);
 	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
-	const { openFindBar, openTagsDialog } = useFileContext();
+	const { openFindBar, openTagsDialog, openTrashDialog } = useFileContext();
+	const trashedCount = useFileStore(state => state.trashedFiles.length);
 	const editor = useEditorStore(state => state.editor);
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
@@ -410,6 +412,16 @@ export default function CommandPalette({
 					]
 				: []),
 			{
+				id: "cmd:open-trash",
+				kind: "command",
+				title: trashedCount > 0
+					? `Open Trash / Recently Deleted (${trashedCount})`
+					: "Open Trash / Recently Deleted",
+				subtitle: "Restore recently deleted notes or empty Trash",
+				icon: <Trash2 className="size-4 text-muted-foreground" />,
+				onSelect: () => openTrashDialog(),
+			},
+			{
 				id: "cmd:toggle-toolbar",
 				kind: "command",
 				title: "Toggle Formatting Toolbar",
@@ -506,6 +518,8 @@ export default function CommandPalette({
 		onOpenSelectiveExport,
 		openFindBar,
 		openTagsDialog,
+		openTrashDialog,
+		trashedCount,
 		editor,
 		onNotify,
 		themeMode,

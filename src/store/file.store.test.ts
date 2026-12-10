@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { TFile } from "@/store/file.store";
 
-import { migrateFileStoreData, prepareFilesForDisk, selectActiveTab, selectOpenedTabs, useFileStore } from "@/store/file.store";
+import {
+	migrateFileStoreData,
+	prepareFilesForDisk,
+	purgeExpiredTrash,
+	selectActiveTab,
+	selectOpenedTabs,
+	TRASH_RETENTION_MS,
+	useFileStore,
+} from "@/store/file.store";
 
 function makeFile(overrides: Partial<TFile> = {}): TFile {
 	return {
@@ -60,6 +68,7 @@ describe("useFileStore actions", () => {
 			files: [],
 			openedTabIds: [],
 			activeTabId: null,
+			trashedFiles: [],
 			unlockedFileIds: [],
 			_hasHydrated: true,
 		});
@@ -217,5 +226,35 @@ describe("useFileStore actions", () => {
 		expect(stored.encrypted).toBe(false);
 		expect(stored.encryptedContent).toBeUndefined();
 		expect(stored.content).toBe("<p>SECRET_TOKEN=rotated999</p>");
+	});
+
+	it("moves deleted notes to Trash, restores with name deduplication, and purges expired items", async () => {
+		const f1 = makeFile({ id: "t-1", fileName: "Deploy Notes", content: "<p>important</p>" });
+		useFileStore.setState({
+			files: [f1],
+			openedTabIds: ["t-1"],
+			activeTabId: "t-1",
+			trashedFiles: [],
+		});
+
+		await useFileStore.getState().deleteFile("t-1");
+		expect(useFileStore.getState().files).toHaveLength(0);
+		expect(useFileStore.getState().trashedFiles).toHaveLength(1);
+		expect(useFileStore.getState().trashedFiles[0].id).toBe("t-1");
+
+		// Create a colliding note before restoring
+		await useFileStore.getState().addFile("Deploy Notes");
+		await useFileStore.getState().restoreFromTrash("t-1");
+
+		expect(useFileStore.getState().trashedFiles).toHaveLength(0);
+		const restored = useFileStore.getState().files.find(f => f.id === "t-1");
+		expect(restored?.fileName).toBe("Deploy Notes (2)");
+		expect(useFileStore.getState().activeTabId).toBe("t-1");
+
+		// Expired trash items older than 30 days are purged cleanly
+		const now = 1_700_000_000_000;
+		const fresh = { ...f1, id: "fresh", deletedAt: now - 1000 };
+		const expired = { ...f1, id: "old", deletedAt: now - TRASH_RETENTION_MS - 1000 };
+		expect(purgeExpiredTrash([fresh, expired], now).map(i => i.id)).toEqual(["fresh"]);
 	});
 });

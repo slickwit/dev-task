@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.12.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.12.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.12.0/dev-task_1.12.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.12.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.12.0/dev-task_1.12.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.12.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.12.0/dev-task_1.12.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.12.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.12.0/dev-task_1.12.0_x64.dmg) |
+
+### Highlights
+
+- **Trash / Recently Deleted:** Deleting a note now moves it safely to **Trash** instead of permanently erasing it (flushing and stripping plaintext for encrypted notes). Includes 30-day automatic expiration, 1-click **Restore** (with filename deduplication), individual permanent delete, and a 2-step **Empty Trash** guard — accessible from the Sidebar footer, **File → Trash / Recently Deleted…**, and `Ctrl+K`.
+
 ## v1.11.0
 
 ### Downloads

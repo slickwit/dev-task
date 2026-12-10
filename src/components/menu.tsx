@@ -68,11 +68,13 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 		openEncryptDialog,
 		openTagsDialog,
 		openSelectiveExport,
+		openTrashDialog,
 		notify,
 	} = useFileContext();
 	const aboutDialog = useBoolean(false);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
+	const trashedFiles = useFileStore(state => state.trashedFiles);
 	const unlockedFileIds = useFileStore(state => state.unlockedFileIds);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
@@ -330,6 +332,15 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								>
 									Export All Backup (.json)…
 									<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem
+									className="text-xs"
+									onClick={openTrashDialog}
+								>
+									Trash / Recently Deleted{trashedFiles.length > 0
+										? ` (${trashedFiles.length})`
+										: ""}…
 								</MenubarItem>
 							</MenubarContent>
 						</MenubarMenu>

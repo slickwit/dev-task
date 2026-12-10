@@ -33,6 +33,13 @@ export const fileSchema = z.object({
 	updatedAt: z.number().nullable(),
 });
 
+export const trashedFileSchema = fileSchema.extend({
+	deletedAt: z.number(),
+});
+
+export const TRASH_RETENTION_DAYS = 30;
+export const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
 export const persistedFileStoreSchema = z.object({
 	activeTabId: z.string().nullable(),
 	openedTabIds: z.array(z.string()),
@@ -40,9 +47,11 @@ export const persistedFileStoreSchema = z.object({
 });
 
 export type TFile = z.infer<typeof fileSchema>;
+export type TTrashedFile = z.infer<typeof trashedFileSchema>;
 export type TPersistedFileStore = z.infer<typeof persistedFileStoreSchema>;
 
 export interface IFileStoreState extends TPersistedFileStore {
+	trashedFiles: TTrashedFile[];
 	unlockedFileIds: string[];
 	_hasHydrated: boolean;
 }
@@ -60,6 +69,9 @@ interface IFileStoreActions {
 	saveFile: (id?: string) => Promise<void>;
 	saveAll: () => Promise<void>;
 	deleteFile: (id?: string) => Promise<void>;
+	restoreFromTrash: (id: string) => Promise<void>;
+	permanentlyDeleteFromTrash: (id: string) => Promise<void>;
+	emptyTrash: () => Promise<void>;
 	togglePinFile: (id?: string) => Promise<void>;
 	updateFileTags: (id: string, tags: string[]) => Promise<void>;
 	encryptFile: (id: string, password: string) => Promise<{ ok: boolean; error?: string }>;
@@ -84,6 +96,7 @@ const defaultState: IFileStoreState = {
 	activeTabId: null,
 	files: [],
 	openedTabIds: [],
+	trashedFiles: [],
 	unlockedFileIds: [],
 	_hasHydrated: false,
 };
@@ -238,6 +251,23 @@ async function syncDirtyEncryptedFiles(files: TFile[]): Promise<TFile[]> {
 	}
 
 	return nextFiles;
+}
+
+async function saveTrashedFilesStorage(trashedFiles: TTrashedFile[]) {
+	if (!isTauri()) {
+		return;
+	}
+	const sanitized: TTrashedFile[] = trashedFiles.map(file =>
+		file.encrypted
+			? { ...file, content: "" }
+			: file,
+	);
+	await tauriFileStore.set("trashedFiles", sanitized);
+	await tauriFileStore.save();
+}
+
+export function purgeExpiredTrash(trashedFiles: TTrashedFile[], now = Date.now()): TTrashedFile[] {
+	return trashedFiles.filter(item => now - item.deletedAt < TRASH_RETENTION_MS);
 }
 
 async function saveFileStorage({ files, openedTabIds, activeTabId }: TPersistedFileStore) {
@@ -556,22 +586,58 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 	},
 
 	deleteFile: async (id?: string) => {
-		const { files, openedTabIds, activeTabId } = get();
+		const { files, activeTabId, trashedFiles } = get();
 		const selId = id ?? activeTabId;
 		if (!selId) {
 			return;
 		}
 
+		const target = files.find(f => f.id === selId);
+		if (!target) {
+			return;
+		}
+
+		// Flush & re-lock unlocked encrypted note before moving to trash so ciphertext is up-to-date
+		let archivedFile: TFile = target;
+		if (target.encrypted && unlockedPasswords.has(selId)) {
+			const password = unlockedPasswords.get(selId);
+			let latestCiphertext = target.encryptedContent;
+			if (password && dirtyEncryptedIds.has(selId)) {
+				latestCiphertext = await encryptNoteContent(target.content, password);
+			}
+			archivedFile = {
+				...target,
+				content: "",
+				encryptedContent: latestCiphertext,
+			};
+		}
+		else if (target.encrypted) {
+			archivedFile = { ...target, content: "" };
+		}
+
 		unlockedPasswords.delete(selId);
 		dirtyEncryptedIds.delete(selId);
 
-		const closedIndex = openedTabIds.indexOf(selId);
-		const nextFiles = files.filter(f => f.id !== selId);
-		const nextOpenedTabIds = openedTabIds.filter(tabId => tabId !== selId);
-		const nextUnlockedFileIds = get().unlockedFileIds.filter(uid => uid !== selId);
+		const isBlankUntitled = !archivedFile.encrypted && !archivedFile.fileName && archivedFile.content.trim() === "";
+		const nextTrashedFiles: TTrashedFile[] = isBlankUntitled
+			? trashedFiles
+			: [
+					{
+						...archivedFile,
+						pinned: false,
+						deletedAt: Date.now(),
+					},
+					...trashedFiles.filter(item => item.id !== selId),
+				];
+
+		const latestState = get();
+		const closedIndex = latestState.openedTabIds.indexOf(selId);
+		const nextFiles = latestState.files.filter(f => f.id !== selId);
+		const nextOpenedTabIds = latestState.openedTabIds.filter(tabId => tabId !== selId);
+		const nextUnlockedFileIds = latestState.unlockedFileIds.filter(uid => uid !== selId);
 		const nextActiveTabId
-			= selId !== activeTabId
-				? activeTabId
+			= selId !== latestState.activeTabId
+				? latestState.activeTabId
 				: closedIndex !== -1
 					? nextOpenedTabIds[closedIndex] ?? nextOpenedTabIds[closedIndex - 1] ?? null
 					: nextOpenedTabIds[0] ?? null;
@@ -580,14 +646,85 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 			files: nextFiles,
 			openedTabIds: nextOpenedTabIds,
 			activeTabId: nextActiveTabId,
+			trashedFiles: nextTrashedFiles,
 			unlockedFileIds: nextUnlockedFileIds,
 		});
 
-		await saveFileStorage({
+		await Promise.all([
+			saveFileStorage({
+				files: nextFiles,
+				openedTabIds: nextOpenedTabIds,
+				activeTabId: nextActiveTabId,
+			}),
+			saveTrashedFilesStorage(nextTrashedFiles),
+		]);
+	},
+
+	restoreFromTrash: async (id: string) => {
+		const { trashedFiles, files, openedTabIds } = get();
+		const target = trashedFiles.find(item => item.id === id);
+		if (!target) {
+			return;
+		}
+
+		const { deletedAt: _deletedAt, ...restoredBase } = target;
+		const usedNames = new Set(
+			files
+				.map(f => f.fileName?.trim())
+				.filter((name): name is string => Boolean(name)),
+		);
+
+		let resolvedName = restoredBase.fileName?.trim() || null;
+		if (resolvedName && usedNames.has(resolvedName)) {
+			let suffix = 2;
+			while (usedNames.has(`${resolvedName} (${suffix})`)) {
+				suffix += 1;
+			}
+			resolvedName = `${resolvedName} (${suffix})`;
+		}
+
+		const restoredFile: TFile = {
+			...restoredBase,
+			fileName: resolvedName,
+			saved: true,
+			updatedAt: Date.now(),
+		};
+
+		const nextFiles = [restoredFile, ...files];
+		const nextTrashedFiles = trashedFiles.filter(item => item.id !== id);
+		const nextOpenedTabIds = openedTabIds.includes(restoredFile.id)
+			? openedTabIds
+			: [...openedTabIds, restoredFile.id];
+
+		set({
 			files: nextFiles,
+			trashedFiles: nextTrashedFiles,
 			openedTabIds: nextOpenedTabIds,
-			activeTabId: nextActiveTabId,
+			activeTabId: restoredFile.id,
 		});
+
+		await Promise.all([
+			saveFileStorage({
+				files: nextFiles,
+				openedTabIds: nextOpenedTabIds,
+				activeTabId: restoredFile.id,
+			}),
+			saveTrashedFilesStorage(nextTrashedFiles),
+		]);
+	},
+
+	permanentlyDeleteFromTrash: async (id: string) => {
+		const nextTrashedFiles = get().trashedFiles.filter(item => item.id !== id);
+		set({ trashedFiles: nextTrashedFiles });
+		await saveTrashedFilesStorage(nextTrashedFiles);
+	},
+
+	emptyTrash: async () => {
+		if (get().trashedFiles.length === 0) {
+			return;
+		}
+		set({ trashedFiles: [] });
+		await saveTrashedFilesStorage([]);
 	},
 
 	togglePinFile: async (id?: string) => {
@@ -953,13 +1090,23 @@ async function hydrateFileStore() {
 			return;
 		}
 
-		const [rawFiles, rawOpenedTabIds, rawActiveTabId, legacyOpenedTab, legacyActiveTab] = await Promise.all([
+		const [rawFiles, rawOpenedTabIds, rawActiveTabId, legacyOpenedTab, legacyActiveTab, rawTrashedFiles] = await Promise.all([
 			tauriFileStore.get("files"),
 			tauriFileStore.get("openedTabIds"),
 			tauriFileStore.get("activeTabId"),
 			tauriFileStore.get("openedTab"),
 			tauriFileStore.get("activeTab"),
+			tauriFileStore.get("trashedFiles"),
 		]);
+
+		const parsedTrash = z.array(trashedFileSchema).safeParse(rawTrashedFiles);
+		if (parsedTrash.success) {
+			const purged = purgeExpiredTrash(parsedTrash.data);
+			useFileStore.setState({ trashedFiles: purged });
+			if (purged.length !== parsedTrash.data.length) {
+				await saveTrashedFilesStorage(purged);
+			}
+		}
 
 		const migratedResult = rawFiles !== undefined
 			? migrateFileStoreData({

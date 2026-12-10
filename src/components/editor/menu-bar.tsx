@@ -45,6 +45,7 @@ export default function EditorMenuBar() {
 		openTagsDialog,
 		requestCloseTab,
 		requestCloseAllTabs,
+		notify,
 	} = useFileContext();
 	const files = useFileStore(state => state.files);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
@@ -309,10 +310,13 @@ export default function EditorMenuBar() {
 									<ContextMenuSeparator />
 									<ContextMenuItem
 										className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-										onClick={() => void deleteFile(file.id)}
+										onClick={async () => {
+											await deleteFile(file.id);
+											notify({ ok: true, message: `Moved "${displayName}" to Trash.` });
+										}}
 									>
 										<Trash2 className="mr-2 size-3.5" />
-										Delete
+										Move to Trash
 									</ContextMenuItem>
 								</ContextMenuContent>
 							</ContextMenu>
