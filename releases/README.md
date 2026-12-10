@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.6.1
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.6.1_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.6.1/dev-task_1.6.1_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.6.1_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.6.1/dev-task_1.6.1_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.6.1_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.6.1/dev-task_1.6.1_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.6.1_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.6.1/dev-task_1.6.1_x64.dmg) |
+
+### Highlights
+
+- **Tab & Header Refinements:** Added **Close All Tabs** (with multi-tab unsaved list dialog + *"Don't worry, they will be cached!"*), clickable left/right tab overflow scroll arrows, **Delete Block** in the editor context menu, sidebar-matching tab context menus, a balanced 3-zone desktop titlebar, red Delete styling in the sidebar, and updated **About DevTask~** with `Ctrl+Shift+Tab`.
+
 ## v1.6.0
 
 ### Downloads

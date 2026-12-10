@@ -1,4 +1,4 @@
-import { HardDriveDownload, Save } from "lucide-react";
+import { FileText, HardDriveDownload, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { TFile } from "@/store/file.store";
@@ -18,35 +18,40 @@ import { getFileDisplayName } from "@/lib/file-display";
 // ----------------------------------------------------------------------
 
 interface CloseUnsavedTabDialogProps {
-	file: TFile | null;
+	files: TFile[];
+	mode: "single" | "all";
 	onCancel: () => void;
 	onSaveAndClose: (dontShowAgain: boolean) => Promise<void> | void;
 	onCloseWithoutSaving: (dontShowAgain: boolean) => Promise<void> | void;
 }
 
 export default function CloseUnsavedTabDialog({
-	file,
+	files,
+	mode,
 	onCancel,
 	onSaveAndClose,
 	onCloseWithoutSaving,
 }: CloseUnsavedTabDialogProps) {
 	const [dontShowAgain, setDontShowAgain] = useState(false);
+	const isOpen = files.length > 0;
+	const isMultiple = mode === "all" && files.length > 1;
+	const singleFile = files[0] ?? null;
 
 	useEffect(() => {
-		if (file) {
+		if (isOpen) {
 			setDontShowAgain(false);
 		}
-	}, [file]);
+	}, [isOpen]);
 
-	const displayName = file
-		? getFileDisplayName(file, 28)
+	const singleDisplayName = singleFile
+		? getFileDisplayName(singleFile, 28)
 		: "";
 
 	return (
 		<Dialog
-			open={Boolean(file)}
-			onOpenChange={(isOpen) => {
-				if (!isOpen) {
+			open={isOpen}
+			onOpenChange={(open) => {
+				if (!open) {
 					onCancel();
 				}
 			}}
@@ -58,19 +63,50 @@ export default function CloseUnsavedTabDialog({
 							<HardDriveDownload className="size-5" />
 						</div>
 						<div className="min-w-0 flex-1 overflow-hidden">
-							<DialogTitle className="block truncate text-base" title={displayName}>
-								Close &ldquo;{displayName}&rdquo;?
+							<DialogTitle
+								className="block truncate text-base"
+								title={isMultiple
+									? `Close all tabs (${files.length} unsaved)?`
+									: singleDisplayName}
+							>
+								{isMultiple
+									? "Close All Tabs?"
+									: `Close “${singleDisplayName}”?`}
 							</DialogTitle>
 							<DialogDescription className="mt-0.5 text-xs">
-								This tab has unsaved changes.
+								{isMultiple
+									? `${files.length} open tabs have unsaved changes.`
+									: "This tab has unsaved changes."}
 							</DialogDescription>
 						</div>
 					</div>
 				</DialogHeader>
 
+				{isMultiple && (
+					<div className="max-h-32 space-y-1 overflow-y-auto rounded-md border bg-muted/20 p-2">
+						{files.map(file => (
+							<div
+								key={file.id}
+								className="flex items-center gap-2 text-xs text-foreground"
+							>
+								<FileText className="size-3.5 flex-shrink-0 text-muted-foreground" />
+								<span className="min-w-0 flex-1 truncate">
+									{getFileDisplayName(file, 42)}
+								</span>
+							</div>
+						))}
+					</div>
+				)}
+
 				<div className="rounded-md border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-					<span className="font-medium text-foreground">Don&apos;t worry, it will be cached!</span>{" "}
-					Your latest edits are automatically stored locally and will still be there when you reopen this note from the sidebar.
+					<span className="font-medium text-foreground">
+						{isMultiple
+							? "Don’t worry, they will be cached!"
+							: "Don’t worry, it will be cached!"}
+					</span>{" "}
+					{isMultiple
+						? "Your latest edits are automatically stored locally and will still be there when you reopen these notes from the sidebar."
+						: "Your latest edits are automatically stored locally and will still be there when you reopen this note from the sidebar."}
 				</div>
 
 				<label
@@ -108,7 +144,7 @@ export default function CloseUnsavedTabDialog({
 						onClick={() => void onSaveAndClose(dontShowAgain)}
 					>
 						<Save className="size-3.5" />
-						Save &amp; Close
+						{isMultiple ? "Save All & Close" : "Save & Close"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

@@ -170,7 +170,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 							</MenubarTrigger>
 							<MenubarContent sideOffset={0} className="w-64 rounded-sm">
 								<MenubarItem className="text-xs" onClick={aboutDialog.onTrue}>
-									About App
+									About DevTask~
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarCheckboxItem

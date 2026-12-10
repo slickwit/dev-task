@@ -1,7 +1,7 @@
 {
   "name": "dev-task",
   "type": "module",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "lint": "eslint .",
+    "types": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

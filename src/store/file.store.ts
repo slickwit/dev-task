@@ -50,6 +50,7 @@ interface IFileStoreActions {
 	setTab: (index: number) => Promise<void>;
 	cycleTab: (direction: 1 | -1) => Promise<void>;
 	closeTab: (id?: string) => Promise<void>;
+	closeAllTabs: () => Promise<void>;
 	editorUpdate: (editorUpdate: EditorEvents["update"], id: string) => void;
 	updateFileContent: (id: string, content: string) => void;
 	addFile: (fileName?: string) => Promise<boolean>;
@@ -352,6 +353,39 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 			files: nextFiles,
 			openedTabIds: nextOpenedTabIds,
 			activeTabId: nextActiveTabId,
+		});
+	},
+
+	closeAllTabs: async () => {
+		const { openedTabIds, files } = get();
+		if (openedTabIds.length === 0) {
+			return;
+		}
+
+		// Flush & re-lock any unlocked encrypted notes before closing all tabs
+		for (const tabId of openedTabIds) {
+			const tab = files.find(f => f.id === tabId);
+			if (tab?.encrypted && unlockedPasswords.has(tabId)) {
+				await get().lockFile(tabId);
+			}
+		}
+
+		const latestFiles = get().files;
+		const openedSet = new Set(openedTabIds);
+		const nextFiles = latestFiles.filter(f =>
+			!(openedSet.has(f.id) && !f.encrypted && !f.fileName && f.content === "" && f.saved),
+		);
+
+		set({
+			files: nextFiles,
+			openedTabIds: [],
+			activeTabId: null,
+		});
+
+		await saveFileStorage({
+			files: nextFiles,
+			openedTabIds: [],
+			activeTabId: null,
 		});
 	},
 

@@ -1,5 +1,19 @@
-import { ChevronDown, ChevronUp, FilePlus, Lock, LockOpen, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	ChevronUp,
+	FilePlus,
+	Lock,
+	LockOpen,
+	Pencil,
+	Pin,
+	PinOff,
+	Trash2,
+	X,
+	XCircle,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import NewUpdateFile from "@/components/dialogs/new-update-file";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,7 +37,7 @@ import { useFileContext } from "../providers/file-provider";
 // ----------------------------------------------------------------------
 
 export default function EditorMenuBar() {
-	const { editorDetailOpen, editorDetailToggle, openEncryptDialog, requestCloseTab } = useFileContext();
+	const { editorDetailOpen, editorDetailToggle, openEncryptDialog, requestCloseTab, requestCloseAllTabs } = useFileContext();
 	const files = useFileStore(state => state.files);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const activeTabId = useFileStore(state => state.activeTabId);
@@ -33,12 +47,23 @@ export default function EditorMenuBar() {
 	const deleteFile = useFileStore(state => state.deleteFile);
 	const tabStripRef = useRef<HTMLDivElement | null>(null);
 	const tabRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+	const [canScrollLeft, setCanScrollLeft] = useState(false);
+	const [canScrollRight, setCanScrollRight] = useState(false);
 	const newFileDialog = useBoolean();
 	const renameFileDialog = useBoolean();
 	const [renameTarget, setRenameTarget] = useState<{ id?: string; name?: string | null }>({
 		id: undefined,
 		name: undefined,
 	});
+
+	const updateScrollButtons = useCallback(() => {
+		const el = tabStripRef.current;
+		if (!el) {
+			return;
+		}
+		setCanScrollLeft(el.scrollLeft > 1);
+		setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+	}, []);
 
 	const openedTab = useMemo(
 		() => selectOpenedTabs({ files, openedTabIds }),
@@ -72,7 +97,29 @@ export default function EditorMenuBar() {
 				block: "nearest",
 			});
 		}
-	}, [activeTabId, activeUpdatedAt]);
+		updateScrollButtons();
+	}, [activeTabId, activeUpdatedAt, updateScrollButtons]);
+
+	useEffect(() => {
+		updateScrollButtons();
+		const el = tabStripRef.current;
+		if (!el || typeof ResizeObserver === "undefined") {
+			return;
+		}
+		const observer = new ResizeObserver(() => {
+			updateScrollButtons();
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [openedTab.length, updateScrollButtons]);
+
+	const scrollTabsBy = (delta: number) => {
+		const el = tabStripRef.current;
+		if (!el) {
+			return;
+		}
+		el.scrollBy({ left: delta, behavior: "smooth" });
+	};
 
 	const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
 		const el = tabStripRef.current;
@@ -81,6 +128,7 @@ export default function EditorMenuBar() {
 		}
 		if (el.scrollWidth > el.clientWidth) {
 			el.scrollLeft += event.deltaY;
+			updateScrollButtons();
 		}
 	};
 
@@ -91,9 +139,23 @@ export default function EditorMenuBar() {
 					className="size-8 flex-shrink-0 rounded-none border-r text-muted-foreground hover:bg-accent/50 hover:text-foreground"
 					title={`Toggle Sidebar (${formatShortcut("Mod+\\")})`}
 				/>
+				{canScrollLeft && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						onClick={() => scrollTabsBy(-180)}
+						className="h-full w-6 flex-shrink-0 rounded-none border-r text-muted-foreground hover:bg-accent/60 hover:text-foreground [&_svg]:size-3.5"
+						title="Scroll tabs left"
+						aria-label="Scroll tabs left"
+					>
+						<ChevronLeft />
+					</Button>
+				)}
 				<div
 					ref={tabStripRef}
 					onWheel={handleWheel}
+					onScroll={updateScrollButtons}
 					className="scrollbar-none flex h-full w-full items-center overflow-x-auto border-r"
 				>
 					{openedTab.map((file) => {
@@ -228,6 +290,11 @@ export default function EditorMenuBar() {
 										<X className="mr-2 size-3.5" />
 										Close Tab
 									</ContextMenuItem>
+									<ContextMenuItem onClick={requestCloseAllTabs}>
+										<XCircle className="mr-2 size-3.5" />
+										Close All Tabs
+									</ContextMenuItem>
+									<ContextMenuSeparator />
 									<ContextMenuItem
 										className="text-destructive focus:bg-destructive/10 focus:text-destructive"
 										onClick={() => void deleteFile(file.id)}
@@ -240,6 +307,19 @@ export default function EditorMenuBar() {
 						);
 					})}
 				</div>
+				{canScrollRight && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						onClick={() => scrollTabsBy(180)}
+						className="h-full w-6 flex-shrink-0 rounded-none border-r text-muted-foreground hover:bg-accent/60 hover:text-foreground [&_svg]:size-3.5"
+						title="Scroll tabs right"
+						aria-label="Scroll tabs right"
+					>
+						<ChevronRight />
+					</Button>
+				)}
 				<Button
 					type="button"
 					className="size-8 flex-shrink-0 rounded-none text-muted-foreground hover:bg-accent/50 hover:text-foreground"

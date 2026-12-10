@@ -31,6 +31,7 @@ interface IFileContext {
 	openEncryptDialog: (id?: string) => void;
 	openSelectiveExport: () => void;
 	requestCloseTab: (id?: string) => void;
+	requestCloseAllTabs: () => void;
 	notify: (feedback: ExportImportFeedback) => void;
 }
 
@@ -60,7 +61,10 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const quickAddTodoDialog = useBoolean(false);
 	const commandPaletteDialog = useBoolean(false);
 	const selectiveExportDialog = useBoolean(false);
-	const [pendingCloseFile, setPendingCloseFile] = React.useState<TFile | null>(null);
+	const [pendingClose, setPendingClose] = React.useState<{
+		mode: "single" | "all";
+		files: TFile[];
+	} | null>(null);
 	const [pendingEncryptFile, setPendingEncryptFile] = React.useState<TFile | null>(null);
 	const [toast, setToast] = React.useState<{ ok: boolean; message: string } | null>(null);
 	const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -90,6 +94,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const addFile = useFileStore(state => state.addFile);
 	const closeTab = useFileStore(state => state.closeTab);
+	const closeAllTabs = useFileStore(state => state.closeAllTabs);
 	const saveFile = useFileStore(state => state.saveFile);
 	const saveAll = useFileStore(state => state.saveAll);
 	const setTab = useFileStore(state => state.setTab);
@@ -133,42 +138,80 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 
 		const shouldConfirm = useSettingStore.getState().confirmCloseUnsaved;
 		if (!targetFile.saved && shouldConfirm) {
-			setPendingCloseFile(targetFile);
+			setPendingClose({
+				mode: "single",
+				files: [targetFile],
+			});
 			return;
 		}
 
 		void closeTab(targetId);
 	}, [closeTab]);
 
-	const handleSaveAndClose = React.useCallback(async (dontShowAgain: boolean) => {
-		if (!pendingCloseFile) {
+	const requestCloseAllTabs = React.useCallback(() => {
+		const { files, openedTabIds } = useFileStore.getState();
+		if (openedTabIds.length === 0) {
 			return;
 		}
-		const targetId = pendingCloseFile.id;
-		setPendingCloseFile(null);
+		const openedSet = new Set(openedTabIds);
+		const unsavedOpenTabs = files.filter(f => openedSet.has(f.id) && !f.saved);
+		const shouldConfirm = useSettingStore.getState().confirmCloseUnsaved;
+
+		if (unsavedOpenTabs.length > 0 && shouldConfirm) {
+			setPendingClose({ mode: "all", files: unsavedOpenTabs });
+			return;
+		}
+
+		void closeAllTabs();
+	}, [closeAllTabs]);
+
+	const handleSaveAndClose = React.useCallback(async (dontShowAgain: boolean) => {
+		if (!pendingClose) {
+			return;
+		}
+		const current = pendingClose;
+		setPendingClose(null);
 		if (dontShowAgain) {
 			await updateConfirmCloseUnsaved(false);
 		}
-		await saveFile(targetId);
-		await closeTab(targetId);
+		if (current.mode === "all") {
+			await saveAll();
+			await closeAllTabs();
+		}
+		else if (current.files[0]) {
+			await saveFile(current.files[0].id);
+			await closeTab(current.files[0].id);
+		}
 	}, [
-		pendingCloseFile,
+		pendingClose,
 		updateConfirmCloseUnsaved,
 		saveFile,
+		saveAll,
 		closeTab,
+		closeAllTabs,
 	]);
 
 	const handleCloseWithoutSaving = React.useCallback(async (dontShowAgain: boolean) => {
-		if (!pendingCloseFile) {
+		if (!pendingClose) {
 			return;
 		}
-		const targetId = pendingCloseFile.id;
-		setPendingCloseFile(null);
+		const current = pendingClose;
+		setPendingClose(null);
 		if (dontShowAgain) {
 			await updateConfirmCloseUnsaved(false);
 		}
-		await closeTab(targetId);
-	}, [pendingCloseFile, updateConfirmCloseUnsaved, closeTab]);
+		if (current.mode === "all") {
+			await closeAllTabs();
+		}
+		else if (current.files[0]) {
+			await closeTab(current.files[0].id);
+		}
+	}, [
+		pendingClose,
+		updateConfirmCloseUnsaved,
+		closeTab,
+		closeAllTabs,
+	]);
 
 	useEventListener("keydown", (e: KeyboardEvent) => {
 		// Ctrl+Tab / Ctrl+Shift+Tab cycles open tabs (works on Windows, Linux, and macOS)
@@ -291,6 +334,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openEncryptDialog,
 		openSelectiveExport: selectiveExportDialog.onTrue,
 		requestCloseTab,
+		requestCloseAllTabs,
 		notify,
 	}), [
 		showMenu.value,
@@ -300,6 +344,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openEncryptDialog,
 		selectiveExportDialog.onTrue,
 		requestCloseTab,
+		requestCloseAllTabs,
 		notify,
 	]);
 
@@ -331,8 +376,9 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onSuccess={message => notify({ ok: true, message })}
 			/>
 			<CloseUnsavedTabDialog
-				file={pendingCloseFile}
-				onCancel={() => setPendingCloseFile(null)}
+				files={pendingClose?.files ?? []}
+				mode={pendingClose?.mode ?? "single"}
+				onCancel={() => setPendingClose(null)}
 				onSaveAndClose={handleSaveAndClose}
 				onCloseWithoutSaving={handleCloseWithoutSaving}
 			/>
