@@ -1,4 +1,4 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import * as React from "react";
@@ -23,6 +23,7 @@ import {
 	importMarkdownNotes,
 	importWorkspaceBackup,
 } from "@/lib/export-import";
+import { matchesShortcut } from "@/lib/shortcuts";
 import { playMicErrorBeep, playMicStartBeep, playMicStopBeep } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import {
@@ -669,6 +670,18 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		closeAllTabs,
 	]);
 
+	const openSettingsWindow = React.useCallback(() => {
+		if (isTauri()) {
+			void invoke("settings_create_window").catch((err) => {
+				console.error("Failed to open settings window:", err);
+				settingsDialog.onTrue();
+			});
+		}
+		else {
+			settingsDialog.onToggle();
+		}
+	}, [settingsDialog]);
+
 	useEventListener("keydown", (e: KeyboardEvent) => {
 		// Ctrl+Tab / Ctrl+Shift+Tab cycles open tabs (works on Windows, Linux, and macOS)
 		if (e.ctrlKey && !e.altKey && !e.metaKey && e.key === "Tab") {
@@ -682,32 +695,27 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
-		if (!(e.metaKey || e.ctrlKey)) {
-			return;
-		}
+		const shortcuts = useSettingStore.getState().shortcuts;
 
-		const key = e.key.toLowerCase();
-
-		// Allow Ctrl+K / Ctrl+P to toggle Command Palette even from inside the editor
-		if (!e.shiftKey && !e.altKey && (key === "k" || key === "p")) {
+		// Command Palette & Settings work even from inside the editor
+		if (matchesShortcut(e, shortcuts.commandPalette)) {
 			e.preventDefault();
 			commandPaletteDialog.onToggle();
 			return;
 		}
 
-		// Allow Ctrl+, to open Global Settings
-		if (!e.shiftKey && !e.altKey && e.key === ",") {
+		if (matchesShortcut(e, shortcuts.openSettings)) {
 			e.preventDefault();
-			settingsDialog.onToggle();
+			openSettingsWindow();
 			return;
 		}
 
-		// Allow Ctrl+F (Find) and Ctrl+H (Find & Replace) inside the editor (skip when a modal dialog is open)
-		if (!e.shiftKey && !e.altKey && (key === "f" || key === "h")) {
+		// Find & Find/Replace work inside the editor (skip when a modal dialog is open)
+		if (matchesShortcut(e, shortcuts.find) || matchesShortcut(e, shortcuts.findReplace)) {
 			const inDialog = e.target instanceof HTMLElement && Boolean(e.target.closest("[role='dialog']"));
 			if (!inDialog) {
 				e.preventDefault();
-				openFindBar(key === "h");
+				openFindBar(matchesShortcut(e, shortcuts.findReplace));
 				return;
 			}
 		}
@@ -716,97 +724,81 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
-		if (e.altKey && !e.shiftKey) {
-			switch (key) {
-				case "o":
-					e.preventDefault();
-					void importWorkspaceBackup().then(notify);
-					break;
-				case "e":
-					e.preventDefault();
-					void exportWorkspaceBackup().then(notify);
-					break;
-				default:
-					break;
-			}
+		if (matchesShortcut(e, shortcuts.importBackup)) {
+			e.preventDefault();
+			void importWorkspaceBackup().then(notify);
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.exportAllBackup)) {
+			e.preventDefault();
+			void exportWorkspaceBackup().then(notify);
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.newTab)) {
+			e.preventDefault();
+			void addFile();
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.closeTab)) {
+			e.preventDefault();
+			requestCloseTab();
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.save)) {
+			e.preventDefault();
+			void saveFile(activeTabId ?? undefined);
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.saveAll)) {
+			e.preventDefault();
+			void saveAll();
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.importNote)) {
+			e.preventDefault();
+			void importMarkdownNotes().then(notify);
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.exportNote)) {
+			e.preventDefault();
+			void exportActiveNoteAsMarkdown().then(notify);
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.quickAddTodo)) {
+			e.preventDefault();
+			quickAddTodoDialog.onTrue();
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.togglePin)) {
+			e.preventDefault();
+			void togglePinFile();
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.toggleEncrypt)) {
+			e.preventDefault();
+			openEncryptDialog();
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.exportSelected)) {
+			e.preventDefault();
+			selectiveExportDialog.onTrue();
+			return;
+		}
+		if (matchesShortcut(e, shortcuts.editTags)) {
+			e.preventDefault();
+			openTagsDialog();
+			return;
+		}
+		if (!isTauri() && matchesShortcut(e, shortcuts.globalVoiceDictation)) {
+			e.preventDefault();
+			void toggleVoiceDictation();
 			return;
 		}
 
-		if (!e.shiftKey) {
-			switch (key) {
-				case "n":
-				case "t":
-					e.preventDefault();
-					void addFile();
-					break;
-				case "w":
-					e.preventDefault();
-					requestCloseTab();
-					break;
-				case "s":
-					e.preventDefault();
-					void saveFile(activeTabId ?? undefined);
-					break;
-				case "o":
-					e.preventDefault();
-					void importMarkdownNotes().then(notify);
-					break;
-				case "1":
-				case "2":
-				case "3":
-				case "4":
-				case "5":
-				case "6":
-				case "7":
-				case "8":
-				case "9":
-					e.preventDefault();
-					void setTab(Number(e.key) - 1);
-					break;
-				default:
-					break;
-			}
-		}
-		else {
-			switch (key) {
-				case "s":
-					e.preventDefault();
-					void saveAll();
-					break;
-				case "t":
-					e.preventDefault();
-					quickAddTodoDialog.onTrue();
-					break;
-				case "p":
-					e.preventDefault();
-					void togglePinFile();
-					break;
-				case "e":
-					e.preventDefault();
-					void exportActiveNoteAsMarkdown().then(notify);
-					break;
-				case "l":
-					e.preventDefault();
-					openEncryptDialog();
-					break;
-				case "b":
-					e.preventDefault();
-					selectiveExportDialog.onTrue();
-					break;
-				case "g":
-					e.preventDefault();
-					openTagsDialog();
-					break;
-				case "m":
-					// Fallback for browser dev mode (in Tauri desktop, Rust handles Ctrl+Shift+M globally)
-					if (!isTauri()) {
-						e.preventDefault();
-						void toggleVoiceDictation();
-					}
-					break;
-				default:
-					break;
-			}
+		// Quick tab jump Mod+1..9
+		if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) {
+			e.preventDefault();
+			void setTab(Number(e.key) - 1);
 		}
 	});
 
@@ -824,7 +816,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openTagsDialog,
 		openSelectiveExport: selectiveExportDialog.onTrue,
 		openTrashDialog: trashDialog.onTrue,
-		openSettingsDialog: settingsDialog.onTrue,
+		openSettingsDialog: openSettingsWindow,
 		toggleVoiceDictation,
 		cancelVoiceDictation,
 		requestCloseTab,
@@ -844,7 +836,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openTagsDialog,
 		selectiveExportDialog.onTrue,
 		trashDialog.onTrue,
-		settingsDialog.onTrue,
+		openSettingsWindow,
 		toggleVoiceDictation,
 		cancelVoiceDictation,
 		requestCloseTab,

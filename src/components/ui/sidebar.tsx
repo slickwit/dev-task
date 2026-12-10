@@ -17,7 +17,9 @@ import {
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { matchesShortcut } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { useSettingStore } from "@/store/setting.store";
 
 const SIDEBAR_COOKIE_NAME = "sidebar:state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -27,7 +29,6 @@ const SIDEBAR_DEFAULT_WIDTH = 192;
 const SIDEBAR_MIN_MAIN_WIDTH = 360;
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
-const SIDEBAR_KEYBOARD_SHORTCUT = "\\";
 
 function getMaxSidebarWidth(): number {
 	if (typeof window === "undefined") {
@@ -153,13 +154,11 @@ const SidebarProvider = React.forwardRef<
 				: setOpen(open => !open);
 		}, [isMobile, setOpen, setOpenMobile]);
 
-		// Adds a keyboard shortcut to toggle the sidebar.
+		// Adds a keyboard shortcut to toggle the sidebar (respects custom user shortcut).
 		React.useEffect(() => {
 			const handleKeyDown = (event: KeyboardEvent) => {
-				if (
-					event.key === SIDEBAR_KEYBOARD_SHORTCUT
-					&& (event.metaKey || event.ctrlKey)
-				) {
+				const sidebarShortcut = useSettingStore.getState().shortcuts.toggleSidebar;
+				if (matchesShortcut(event, sidebarShortcut)) {
 					event.preventDefault();
 					toggleSidebar();
 				}

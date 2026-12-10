@@ -1,8 +1,9 @@
 import { Loader2, Mic } from "lucide-react";
 
 import { useFileContext } from "@/components/providers/file-provider";
-import { formatShortcut } from "@/lib/tauri";
+import { displayShortcut } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { useSettingStore } from "@/store/setting.store";
 import { useVoiceStore } from "@/store/voice.store";
 
 // ----------------------------------------------------------------------
@@ -18,9 +19,10 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 	const elapsedSeconds = useVoiceStore(state => state.elapsedSeconds);
 	const audioLevel = useVoiceStore(state => state.audioLevel);
 	const progressLabel = useVoiceStore(state => state.progressLabel);
+	const voiceShortcut = useSettingStore(state => state.shortcuts.globalVoiceDictation);
 	const { toggleVoiceDictation } = useFileContext();
 
-	const shortcutHint = formatShortcut("Ctrl+Shift+M");
+	const shortcutHint = displayShortcut(voiceShortcut);
 
 	if (status === "recording") {
 		const level = Math.max(0, Math.min(1, audioLevel));
@@ -37,7 +39,9 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 					"inline-flex items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-0.5 text-xs text-primary transition-colors hover:bg-primary/15",
 					className,
 				)}
-				title={`Stop voice dictation (${shortcutHint})`}
+				title={shortcutHint
+					? `Stop voice dictation (${shortcutHint})`
+					: "Stop voice dictation"}
 				aria-label="Stop voice dictation"
 			>
 				<span className="relative flex size-4 items-center justify-center">
@@ -86,7 +90,9 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 				"inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-border/60 hover:bg-muted/60 hover:text-foreground",
 				className,
 			)}
-			title={`Voice Dictation (${shortcutHint})`}
+			title={shortcutHint
+				? `Voice Dictation (${shortcutHint})`
+				: "Voice Dictation"}
 			aria-label="Start voice dictation"
 		>
 			<Mic className="size-3.5" />

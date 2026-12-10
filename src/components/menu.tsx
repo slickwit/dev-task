@@ -40,6 +40,7 @@ import {
 	importMarkdownNotes,
 	importWorkspaceBackup,
 } from "@/lib/export-import";
+import { displayShortcut } from "@/lib/shortcuts";
 import { NOTE_TEMPLATES } from "@/lib/slash-commands";
 import { formatShortcut, getAppWindow } from "@/lib/tauri";
 import { useEditorStore } from "@/store/editor.store";
@@ -89,6 +90,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 	const flushTodoSaves = useTodoStore(state => state.flushPendingSave);
 	const closeToTray = useSettingStore(state => state.closeToTray);
 	const updateCloseToTray = useSettingStore(state => state.updateCloseToTray);
+	const shortcuts = useSettingStore(state => state.shortcuts);
 	const editor = useEditorStore(state => state.editor);
 	const activeFile = activeTabId
 		? files.find(f => f.id === activeTabId)
@@ -202,7 +204,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								</MenubarItem>
 								<MenubarItem className="text-xs" onClick={openSettingsDialog}>
 									Settings
-									<MenubarShortcut>{formatShortcut("Mod+,")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.openSettings)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarCheckboxItem
@@ -214,7 +216,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								</MenubarCheckboxItem>
 								<MenubarItem className="text-xs" onClick={() => void handleHideToTray()}>
 									Hide to Tray
-									<MenubarShortcut>Ctrl+Shift+Space</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.globalToggleApp)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarItem className="text-xs" onClick={() => void handleQuitApp()}>
@@ -228,7 +230,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 							</MenubarTrigger>
 							<MenubarContent sideOffset={0} className="w-72 rounded-sm">
 								<MenubarItem className="text-xs" onClick={() => void addFile()}>
-									New Tab <MenubarShortcut>{formatShortcut("Mod+T")}</MenubarShortcut>
+									New Tab <MenubarShortcut>{displayShortcut(shortcuts.newTab)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSub>
 									<MenubarSubTrigger className="text-xs">
@@ -247,7 +249,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									</MenubarSubContent>
 								</MenubarSub>
 								<MenubarItem className="text-xs" onClick={openQuickAddTodo}>
-									Quick Add Todo <MenubarShortcut>{formatShortcut("Mod+Shift+T")}</MenubarShortcut>
+									Quick Add Todo <MenubarShortcut>{displayShortcut(shortcuts.quickAddTodo)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
@@ -255,7 +257,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									onClick={() => void togglePinFile()}
 								>
 									{isActivePinned ? "Unpin Note" : "Pin Note"}
-									<MenubarShortcut>{formatShortcut("Mod+Shift+P")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.togglePin)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
@@ -263,7 +265,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									onClick={() => openTagsDialog()}
 								>
 									Edit Note Tags
-									<MenubarShortcut>{formatShortcut("Mod+Shift+G")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.editTags)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
@@ -271,7 +273,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									onClick={() => openEncryptDialog()}
 								>
 									{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock Note"}
-									<MenubarShortcut>{formatShortcut("Mod+Shift+L")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.toggleEncrypt)}</MenubarShortcut>
 								</MenubarItem>
 								{unlockedFileIds.length > 0 && (
 									<MenubarItem
@@ -290,10 +292,10 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									disabled={!activeTabId}
 									onClick={() => void saveFile()}
 								>
-									Save <MenubarShortcut>{formatShortcut("Mod+S")}</MenubarShortcut>
+									Save <MenubarShortcut>{displayShortcut(shortcuts.save)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem className="text-xs" onClick={() => void saveAll()}>
-									Save All <MenubarShortcut>{formatShortcut("Mod+Shift+S")}</MenubarShortcut>
+									Save All <MenubarShortcut>{displayShortcut(shortcuts.saveAll)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarItem
@@ -303,7 +305,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									}}
 								>
 									Import Note (.md / .txt)
-									<MenubarShortcut>{formatShortcut("Mod+O")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.importNote)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
@@ -313,7 +315,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									}}
 								>
 									Export Note (.md)
-									<MenubarShortcut>{formatShortcut("Mod+Shift+E")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.exportNote)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarItem
@@ -323,14 +325,14 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									}}
 								>
 									Import Backup (.json)
-									<MenubarShortcut>{formatShortcut("Mod+Alt+O")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.importBackup)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
 									onClick={openSelectiveExport}
 								>
 									Export Selected (.md / .json)
-									<MenubarShortcut>{formatShortcut("Mod+Shift+B")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.exportSelected)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
@@ -339,7 +341,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									}}
 								>
 									Export All Backup (.json)
-									<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.exportAllBackup)}</MenubarShortcut>
 								</MenubarItem>
 							</MenubarContent>
 						</MenubarMenu>
@@ -398,14 +400,14 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									disabled={!editor}
 									onClick={() => openFindBar(false)}
 								>
-									Find <MenubarShortcut>{formatShortcut("Mod+F")}</MenubarShortcut>
+									Find <MenubarShortcut>{displayShortcut(shortcuts.find)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
 									disabled={!editor}
 									onClick={() => openFindBar(true)}
 								>
-									Find &amp; Replace <MenubarShortcut>{formatShortcut("Mod+H")}</MenubarShortcut>
+									Find &amp; Replace <MenubarShortcut>{displayShortcut(shortcuts.findReplace)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarItem
@@ -416,7 +418,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									{voiceStatus === "recording"
 										? "Stop Voice Dictation"
 										: "Voice Dictation"}
-									<MenubarShortcut>{formatShortcut("Ctrl+Shift+M")}</MenubarShortcut>
+									<MenubarShortcut>{displayShortcut(shortcuts.globalVoiceDictation)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarSub>

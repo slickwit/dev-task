@@ -607,3 +607,28 @@
     display: none;
   }
 }
+
+@keyframes shortcut-wiggle {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-5px);
+  }
+  36% {
+    transform: translateX(5px);
+  }
+  54% {
+    transform: translateX(-4px);
+  }
+  72% {
+    transform: translateX(3px);
+  }
+  88% {
+    transform: translateX(-2px);
+  }
+}
+
+.animate-shortcut-wiggle {
+  animation: shortcut-wiggle 0.36s ease-in-out;
+}

@@ -22,6 +22,7 @@ export default defineConfig(async () => ({
 			input: {
 				main: path.resolve(import.meta.dirname, "index.html"),
 				todo: path.resolve(import.meta.dirname, "todo/index.html"),
+				settings: path.resolve(import.meta.dirname, "settings/index.html"),
 				splashscreen: path.resolve(import.meta.dirname, "splashscreen/index.html"),
 			},
 			output: {

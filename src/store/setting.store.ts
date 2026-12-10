@@ -4,6 +4,7 @@ import { z } from "zod";
 import { create } from "zustand";
 
 import type { TCustomTheme } from "@/lib/custom-theme";
+import type { TShortcutMap } from "@/lib/shortcuts";
 import type { TVoiceEngine, TVoiceLocalModel } from "@/lib/voice-transcription";
 
 import {
@@ -11,6 +12,12 @@ import {
 	clearCustomThemeVarsFromDom,
 	customThemeSchema,
 } from "@/lib/custom-theme";
+import {
+	DEFAULT_SHORTCUTS,
+	resolveShortcuts,
+	shortcutMapSchema,
+	toTauriGlobalAccelerator,
+} from "@/lib/shortcuts";
 
 // ----------------------------------------------------------------------
 
@@ -130,6 +137,7 @@ interface ISettingState {
 	voiceBeepEnabled: boolean;
 	voiceIncludeTimestamp: boolean;
 	voiceLiveStreaming: boolean;
+	shortcuts: TShortcutMap;
 	_hasHydrated: boolean;
 }
 
@@ -155,6 +163,7 @@ const defaultState: ISettingState = {
 	voiceBeepEnabled: true,
 	voiceIncludeTimestamp: false,
 	voiceLiveStreaming: true,
+	shortcuts: { ...DEFAULT_SHORTCUTS },
 	_hasHydrated: false,
 };
 
@@ -182,6 +191,7 @@ interface ISettingAction {
 	updateVoiceBeepEnabled: (enabled: boolean) => Promise<void>;
 	updateVoiceIncludeTimestamp: (enabled: boolean) => Promise<void>;
 	updateVoiceLiveStreaming: (enabled: boolean) => Promise<void>;
+	updateShortcuts: (next: TShortcutMap) => Promise<{ ok: boolean; error?: string }>;
 	resetSettings: () => Promise<void>;
 }
 
@@ -534,21 +544,56 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		}
 	},
 
+	updateShortcuts: async (next) => {
+		const resolved = resolveShortcuts(next);
+		if (isTauri()) {
+			try {
+				await invoke("update_global_shortcuts", {
+					toggleApp: toTauriGlobalAccelerator(resolved.globalToggleApp),
+					voiceDictation: toTauriGlobalAccelerator(resolved.globalVoiceDictation),
+				});
+			}
+			catch (err) {
+				return {
+					ok: false,
+					error: typeof err === "string"
+						? err
+						: err instanceof Error
+							? err.message
+							: "Failed to register global shortcut.",
+				};
+			}
+		}
+
+		set({ shortcuts: resolved });
+		if (isTauri()) {
+			await tauriSettingStore.set("shortcuts", resolved);
+			await tauriSettingStore.save();
+		}
+		return { ok: true };
+	},
+
 	resetSettings: async () => {
 		const preservedCustomThemes = get().customThemes;
 		const preservedGroqKey = get().voiceGroqApiKey;
 		const preservedOpenAiKey = get().voiceOpenAiApiKey;
+		const defaultShortcuts = { ...DEFAULT_SHORTCUTS };
 		set({
 			...defaultState,
 			customThemes: preservedCustomThemes,
 			voiceGroqApiKey: preservedGroqKey,
 			voiceOpenAiApiKey: preservedOpenAiKey,
+			shortcuts: defaultShortcuts,
 			_hasHydrated: true,
 		});
 		applyResolvedThemeToDom(get());
 		applyEditorTypographyToDom(get());
 		if (isTauri()) {
 			await invoke("set_close_to_tray", { enabled: defaultState.closeToTray }).catch(() => {});
+			await invoke("update_global_shortcuts", {
+				toggleApp: toTauriGlobalAccelerator(defaultShortcuts.globalToggleApp),
+				voiceDictation: toTauriGlobalAccelerator(defaultShortcuts.globalVoiceDictation),
+			}).catch(() => {});
 			await Promise.all([
 				tauriSettingStore.set("themeColorPreset", defaultState.themeColorPreset),
 				tauriSettingStore.set("themeMode", defaultState.themeMode),
@@ -567,6 +612,7 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 				tauriSettingStore.set("voiceBeepEnabled", defaultState.voiceBeepEnabled),
 				tauriSettingStore.set("voiceIncludeTimestamp", defaultState.voiceIncludeTimestamp),
 				tauriSettingStore.set("voiceLiveStreaming", defaultState.voiceLiveStreaming),
+				tauriSettingStore.set("shortcuts", defaultShortcuts),
 			]);
 			await tauriSettingStore.save();
 		}
@@ -610,6 +656,7 @@ async function hydrateSettingStore() {
 			rawVoiceBeepEnabled,
 			rawVoiceIncludeTimestamp,
 			rawVoiceLiveStreaming,
+			rawShortcuts,
 		] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
 			tauriSettingStore.get("themeMode"),
@@ -633,6 +680,7 @@ async function hydrateSettingStore() {
 			tauriSettingStore.get("voiceBeepEnabled"),
 			tauriSettingStore.get("voiceIncludeTimestamp"),
 			tauriSettingStore.get("voiceLiveStreaming"),
+			tauriSettingStore.get("shortcuts"),
 		]);
 
 		let preset: TThemeColorPreset = "default";
@@ -767,6 +815,9 @@ async function hydrateSettingStore() {
 			? parsedVoiceLiveStreaming.data
 			: true;
 
+		const parsedShortcuts = shortcutMapSchema.safeParse(rawShortcuts);
+		const shortcuts = resolveShortcuts(parsedShortcuts.success ? parsedShortcuts.data : undefined);
+
 		useSettingStore.setState({
 			themeColorPreset: preset,
 			themeMode: mode,
@@ -789,6 +840,7 @@ async function hydrateSettingStore() {
 			voiceBeepEnabled,
 			voiceIncludeTimestamp,
 			voiceLiveStreaming,
+			shortcuts,
 		});
 		applyResolvedThemeToDom(useSettingStore.getState());
 		applyEditorTypographyToDom(useSettingStore.getState());
@@ -796,6 +848,18 @@ async function hydrateSettingStore() {
 		void invoke("set_close_to_tray", { enabled: closeToTray }).catch((error) => {
 			console.error("Failed to sync initial closeToTray setting:", error);
 		});
+
+		if (
+			shortcuts.globalToggleApp !== DEFAULT_SHORTCUTS.globalToggleApp
+			|| shortcuts.globalVoiceDictation !== DEFAULT_SHORTCUTS.globalVoiceDictation
+		) {
+			void invoke("update_global_shortcuts", {
+				toggleApp: toTauriGlobalAccelerator(shortcuts.globalToggleApp),
+				voiceDictation: toTauriGlobalAccelerator(shortcuts.globalVoiceDictation),
+			}).catch((error) => {
+				console.error("Failed to sync initial global shortcuts:", error);
+			});
+		}
 
 		void tauriSettingStore.onKeyChange<unknown>("themeColorPreset", (value) => {
 			const parsed = themePresetSchema.safeParse(value);
@@ -828,6 +892,115 @@ async function hydrateSettingStore() {
 			if (nextId !== useSettingStore.getState().activeCustomThemeId) {
 				useSettingStore.setState({ activeCustomThemeId: nextId });
 				applyResolvedThemeToDom(useSettingStore.getState());
+			}
+		});
+
+		// Cross-window live sync from dedicated Settings window to main window
+		void tauriSettingStore.onKeyChange<unknown>("editorFontSize", (value) => {
+			const parsed = editorFontSizeSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ editorFontSize: parsed.data });
+				applyEditorTypographyToDom(useSettingStore.getState());
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("codeFontSize", (value) => {
+			const parsed = codeFontSizeSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ codeFontSize: parsed.data });
+				applyEditorTypographyToDom(useSettingStore.getState());
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("editorLineHeight", (value) => {
+			const parsed = editorLineHeightSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ editorLineHeight: parsed.data });
+				applyEditorTypographyToDom(useSettingStore.getState());
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("defaultCodeLanguage", (value) => {
+			const parsed = defaultCodeLanguageSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ defaultCodeLanguage: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("spellCheck", (value) => {
+			const parsed = spellCheckSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ spellCheck: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("showWordCount", (value) => {
+			const parsed = showWordCountSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ showWordCount: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("confirmCloseUnsaved", (value) => {
+			const parsed = confirmCloseUnsavedSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ confirmCloseUnsaved: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("closeToTray", (value) => {
+			const parsed = closeToTraySchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ closeToTray: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceEngine", (value) => {
+			const parsed = voiceEngineSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceEngine: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceLocalModel", (value) => {
+			const parsed = voiceLocalModelSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceLocalModel: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceGroqApiKey", (value) => {
+			const parsed = voiceApiKeySchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceGroqApiKey: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceOpenAiApiKey", (value) => {
+			const parsed = voiceApiKeySchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceOpenAiApiKey: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceLanguage", (value) => {
+			const parsed = voiceLanguageSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceLanguage: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceBeepEnabled", (value) => {
+			const parsed = voiceBeepEnabledSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceBeepEnabled: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceIncludeTimestamp", (value) => {
+			const parsed = voiceIncludeTimestampSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceIncludeTimestamp: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceLiveStreaming", (value) => {
+			const parsed = voiceLiveStreamingSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceLiveStreaming: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("shortcuts", (value) => {
+			const parsed = shortcutMapSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({
+					shortcuts: resolveShortcuts(parsed.data),
+				});
 			}
 		});
 	}
