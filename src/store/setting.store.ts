@@ -101,6 +101,7 @@ export const voiceApiKeySchema = z.string().max(512);
 export const voiceLanguageSchema = z.string().min(2).max(12);
 export const voiceBeepEnabledSchema = z.boolean();
 export const voiceIncludeTimestampSchema = z.boolean();
+export const voiceLiveStreamingSchema = z.boolean();
 export const customThemesListSchema = z.array(customThemeSchema);
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
@@ -127,6 +128,7 @@ interface ISettingState {
 	voiceLanguage: string;
 	voiceBeepEnabled: boolean;
 	voiceIncludeTimestamp: boolean;
+	voiceLiveStreaming: boolean;
 	_hasHydrated: boolean;
 }
 
@@ -150,6 +152,7 @@ const defaultState: ISettingState = {
 	voiceLanguage: "en",
 	voiceBeepEnabled: true,
 	voiceIncludeTimestamp: false,
+	voiceLiveStreaming: true,
 	_hasHydrated: false,
 };
 
@@ -175,6 +178,7 @@ interface ISettingAction {
 	updateVoiceLanguage: (language: string) => Promise<void>;
 	updateVoiceBeepEnabled: (enabled: boolean) => Promise<void>;
 	updateVoiceIncludeTimestamp: (enabled: boolean) => Promise<void>;
+	updateVoiceLiveStreaming: (enabled: boolean) => Promise<void>;
 	resetSettings: () => Promise<void>;
 }
 
@@ -510,6 +514,14 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		}
 	},
 
+	updateVoiceLiveStreaming: async (voiceLiveStreaming) => {
+		set({ voiceLiveStreaming });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceLiveStreaming", voiceLiveStreaming);
+			await tauriSettingStore.save();
+		}
+	},
+
 	resetSettings: async () => {
 		const preservedCustomThemes = get().customThemes;
 		const preservedVoiceApiKey = get().voiceApiKey;
@@ -540,6 +552,7 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 				tauriSettingStore.set("voiceLanguage", defaultState.voiceLanguage),
 				tauriSettingStore.set("voiceBeepEnabled", defaultState.voiceBeepEnabled),
 				tauriSettingStore.set("voiceIncludeTimestamp", defaultState.voiceIncludeTimestamp),
+				tauriSettingStore.set("voiceLiveStreaming", defaultState.voiceLiveStreaming),
 			]);
 			await tauriSettingStore.save();
 		}
@@ -580,6 +593,7 @@ async function hydrateSettingStore() {
 			rawVoiceLanguage,
 			rawVoiceBeepEnabled,
 			rawVoiceIncludeTimestamp,
+			rawVoiceLiveStreaming,
 		] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
 			tauriSettingStore.get("themeMode"),
@@ -600,6 +614,7 @@ async function hydrateSettingStore() {
 			tauriSettingStore.get("voiceLanguage"),
 			tauriSettingStore.get("voiceBeepEnabled"),
 			tauriSettingStore.get("voiceIncludeTimestamp"),
+			tauriSettingStore.get("voiceLiveStreaming"),
 		]);
 
 		let preset: TThemeColorPreset = "default";
@@ -707,6 +722,11 @@ async function hydrateSettingStore() {
 			? parsedVoiceTimestamp.data
 			: false;
 
+		const parsedVoiceLiveStreaming = voiceLiveStreamingSchema.safeParse(rawVoiceLiveStreaming);
+		const voiceLiveStreaming = parsedVoiceLiveStreaming.success
+			? parsedVoiceLiveStreaming.data
+			: true;
+
 		useSettingStore.setState({
 			themeColorPreset: preset,
 			themeMode: mode,
@@ -727,6 +747,7 @@ async function hydrateSettingStore() {
 			voiceLanguage,
 			voiceBeepEnabled,
 			voiceIncludeTimestamp,
+			voiceLiveStreaming,
 		});
 		applyResolvedThemeToDom(useSettingStore.getState());
 		applyEditorTypographyToDom(useSettingStore.getState());

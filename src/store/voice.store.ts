@@ -15,6 +15,7 @@ interface IVoiceActions {
 	setRecording: () => void;
 	setElapsedSeconds: (seconds: number) => void;
 	setAudioLevel: (level: number) => void;
+	setProgressLabel: (progressLabel: string | null) => void;
 	setProcessing: (status: "loading" | "transcribing", progressLabel?: string | null) => void;
 	reset: () => void;
 }
@@ -39,6 +40,8 @@ export const useVoiceStore = create<IVoiceState & IVoiceActions>()(set => ({
 	setElapsedSeconds: elapsedSeconds => set({ elapsedSeconds }),
 
 	setAudioLevel: audioLevel => set({ audioLevel }),
+
+	setProgressLabel: progressLabel => set({ progressLabel }),
 
 	setProcessing: (status, progressLabel = null) => set({
 		status,

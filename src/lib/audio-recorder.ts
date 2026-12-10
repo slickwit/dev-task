@@ -77,6 +77,14 @@ export interface RecorderCallbacks {
 	onLevel?: (level: number) => void;
 }
 
+export interface SegmentStats {
+	durationSec: number;
+	hasSpeech: boolean;
+	silenceDurationSec: number;
+}
+
+const SPEECH_RMS_THRESHOLD = 0.014;
+
 export class MicrophoneRecorder {
 	private stream: MediaStream | null = null;
 	private audioContext: AudioContext | null = null;
@@ -84,6 +92,9 @@ export class MicrophoneRecorder {
 	private processor: ScriptProcessorNode | null = null;
 	private silentGain: GainNode | null = null;
 	private chunks: Float32Array[] = [];
+	private totalSegmentSamples = 0;
+	private hasSpeechInSegment = false;
+	private lastSpeechAt = 0;
 	private inputSampleRate = 48000;
 	private recording = false;
 
@@ -123,6 +134,9 @@ export class MicrophoneRecorder {
 		silentGain.gain.value = 0;
 
 		this.chunks = [];
+		this.totalSegmentSamples = 0;
+		this.hasSpeechInSegment = false;
+		this.lastSpeechAt = 0;
 		this.inputSampleRate = audioContext.sampleRate;
 
 		processor.onaudioprocess = (event) => {
@@ -133,13 +147,19 @@ export class MicrophoneRecorder {
 			const copy = new Float32Array(channelData.length);
 			copy.set(channelData);
 			this.chunks.push(copy);
+			this.totalSegmentSamples += copy.length;
+
+			let sumSquares = 0;
+			for (let i = 0; i < copy.length; i++) {
+				sumSquares += copy[i] * copy[i];
+			}
+			const rms = Math.sqrt(sumSquares / copy.length);
+			if (rms >= SPEECH_RMS_THRESHOLD) {
+				this.hasSpeechInSegment = true;
+				this.lastSpeechAt = Date.now();
+			}
 
 			if (callbacks?.onLevel) {
-				let sumSquares = 0;
-				for (let i = 0; i < copy.length; i++) {
-					sumSquares += copy[i] * copy[i];
-				}
-				const rms = Math.sqrt(sumSquares / copy.length);
 				// Boost gently so normal speaking voice maps nicely to 0..1
 				callbacks.onLevel(Math.min(1, rms * 5.5));
 			}
@@ -157,23 +177,53 @@ export class MicrophoneRecorder {
 		this.recording = true;
 	}
 
+	getSegmentStats(): SegmentStats {
+		const durationSec = this.inputSampleRate > 0
+			? this.totalSegmentSamples / this.inputSampleRate
+			: 0;
+		const silenceDurationSec = this.lastSpeechAt > 0
+			? Math.max(0, (Date.now() - this.lastSpeechAt) / 1000)
+			: 0;
+		return {
+			durationSec,
+			hasSpeech: this.hasSpeechInSegment,
+			silenceDurationSec,
+		};
+	}
+
+	/** Snapshot the current speech segment at 16 kHz without clearing the rolling buffer. */
+	getSegmentAudio16k(): Float32Array {
+		if (this.totalSegmentSamples === 0) {
+			return new Float32Array(0);
+		}
+		const merged = new Float32Array(this.totalSegmentSamples);
+		let offset = 0;
+		for (const chunk of this.chunks) {
+			merged.set(chunk, offset);
+			offset += chunk.length;
+		}
+		return resampleTo16k(merged, this.inputSampleRate, TARGET_SAMPLE_RATE);
+	}
+
+	/** Return the current speech segment at 16 kHz and reset the buffer for the next phrase. */
+	commitSegment(): Float32Array {
+		const audio = this.getSegmentAudio16k();
+		this.chunks = [];
+		this.totalSegmentSamples = 0;
+		this.hasSpeechInSegment = false;
+		this.lastSpeechAt = 0;
+		return audio;
+	}
+
 	async stop(): Promise<Float32Array> {
 		if (!this.recording) {
 			return new Float32Array(0);
 		}
 		this.recording = false;
 
-		const totalLength = this.chunks.reduce((acc, chunk) => acc + chunk.length, 0);
-		const merged = new Float32Array(totalLength);
-		let offset = 0;
-		for (const chunk of this.chunks) {
-			merged.set(chunk, offset);
-			offset += chunk.length;
-		}
-		const rate = this.inputSampleRate;
-
+		const audio = this.getSegmentAudio16k();
 		await this.cleanup();
-		return resampleTo16k(merged, rate, TARGET_SAMPLE_RATE);
+		return audio;
 	}
 
 	async cancel(): Promise<void> {
@@ -183,6 +233,9 @@ export class MicrophoneRecorder {
 
 	private async cleanup(): Promise<void> {
 		this.chunks = [];
+		this.totalSegmentSamples = 0;
+		this.hasSpeechInSegment = false;
+		this.lastSpeechAt = 0;
 		try {
 			this.processor?.disconnect();
 			this.source?.disconnect();

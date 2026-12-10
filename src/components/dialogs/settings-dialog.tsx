@@ -76,6 +76,7 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 	const voiceLanguage = useSettingStore(state => state.voiceLanguage);
 	const voiceBeepEnabled = useSettingStore(state => state.voiceBeepEnabled);
 	const voiceIncludeTimestamp = useSettingStore(state => state.voiceIncludeTimestamp);
+	const voiceLiveStreaming = useSettingStore(state => state.voiceLiveStreaming);
 
 	const updateEditorFontSize = useSettingStore(state => state.updateEditorFontSize);
 	const updateCodeFontSize = useSettingStore(state => state.updateCodeFontSize);
@@ -94,6 +95,7 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 	const updateVoiceLanguage = useSettingStore(state => state.updateVoiceLanguage);
 	const updateVoiceBeepEnabled = useSettingStore(state => state.updateVoiceBeepEnabled);
 	const updateVoiceIncludeTimestamp = useSettingStore(state => state.updateVoiceIncludeTimestamp);
+	const updateVoiceLiveStreaming = useSettingStore(state => state.updateVoiceLiveStreaming);
 	const resetSettings = useSettingStore(state => state.resetSettings);
 
 	const tabs: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
@@ -540,6 +542,18 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 						</div>
 
 						<div className="space-y-2 border-t pt-3">
+							<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+								<div>
+									<p className="font-medium text-foreground">Live Write &amp; Correct As You Speak</p>
+									<p className="text-[11px] text-muted-foreground">
+										Stream and refine text into your note in real time while recording
+									</p>
+								</div>
+								<Checkbox
+									checked={voiceLiveStreaming}
+									onCheckedChange={checked => void updateVoiceLiveStreaming(Boolean(checked))}
+								/>
+							</label>
 							<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
 								<div>
 									<p className="font-medium text-foreground">Play Start &amp; Stop Beep</p>

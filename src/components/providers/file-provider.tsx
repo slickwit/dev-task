@@ -115,7 +115,20 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 	const recorderRef = React.useRef<MicrophoneRecorder | null>(null);
 	const voiceTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+	const liveLoopRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 	const voiceStartedAtRef = React.useRef<number>(0);
+	const liveSessionRef = React.useRef<{
+		targetFileId: string | null;
+		createdNewNote: boolean;
+		segmentFrom: number | null;
+		segmentTo: number | null;
+		lastRenderedText: string;
+		segmentStartedAt: Date;
+		insertAtCursor: boolean;
+		inFlight: boolean;
+		aborted: boolean;
+		wroteAnyText: boolean;
+	} | null>(null);
 
 	const notify = React.useCallback((feedback: ExportImportFeedback) => {
 		if (feedback.cancelled || !feedback.message) {
@@ -138,89 +151,220 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			if (voiceTimerRef.current) {
 				clearInterval(voiceTimerRef.current);
 			}
+			if (liveLoopRef.current) {
+				clearInterval(liveLoopRef.current);
+			}
+			if (liveSessionRef.current) {
+				liveSessionRef.current.aborted = true;
+			}
 			void recorderRef.current?.cancel();
 		};
 	}, []);
 
-	const stopVoiceTimer = React.useCallback(() => {
+	const stopVoiceTimers = React.useCallback(() => {
 		if (voiceTimerRef.current) {
 			clearInterval(voiceTimerRef.current);
 			voiceTimerRef.current = null;
 		}
+		if (liveLoopRef.current) {
+			clearInterval(liveLoopRef.current);
+			liveLoopRef.current = null;
+		}
 	}, []);
 
-	const insertDictatedText = React.useCallback(async (text: string): Promise<"active" | "new"> => {
-		const { activeTabId: currentActiveId, files, unlockedFileIds, addFile: createNote, updateFileContent } = useFileStore.getState();
-		const activeFile = currentActiveId
-			? files.find(f => f.id === currentActiveId) ?? null
-			: null;
-		const isLocked = Boolean(activeFile?.encrypted && !unlockedFileIds.includes(activeFile.id));
-
-		// No open note (or active note is encrypted & locked) -> create a new note with the dictation
-		if (!activeFile || isLocked) {
-			const html = `<p>${escapeHtmlForParagraph(text)}</p>`;
-			await createNote(undefined, html);
-			return "new";
+	const applyLiveSegmentText = React.useCallback(async (text: string): Promise<void> => {
+		const session = liveSessionRef.current;
+		if (!session || session.aborted || !text || text === session.lastRenderedText) {
+			return;
 		}
 
+		// Ensure we have a writable target note (create one if none is open or active is locked)
+		if (!session.targetFileId) {
+			const { activeTabId: currentActiveId, files, unlockedFileIds, addFile: createNote } = useFileStore.getState();
+			const activeFile = currentActiveId
+				? files.find(f => f.id === currentActiveId) ?? null
+				: null;
+			const isLocked = Boolean(activeFile?.encrypted && !unlockedFileIds.includes(activeFile.id));
+
+			if (!activeFile || isLocked) {
+				await createNote(undefined, `<p>${escapeHtmlForParagraph(text)}</p>`);
+				const newId = useFileStore.getState().activeTabId;
+				session.targetFileId = newId;
+				session.createdNewNote = true;
+				session.segmentFrom = 1;
+				session.segmentTo = 1 + text.length;
+				session.lastRenderedText = text;
+				session.wroteAnyText = true;
+				await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+				return;
+			}
+			session.targetFileId = activeFile.id;
+		}
+
+		const { activeTabId: currentActiveId, files, updateFileContent } = useFileStore.getState();
 		const editor = useEditorStore.getState().editor;
-		if (editor && !editor.isDestroyed) {
-			if (editor.isFocused) {
-				// Insert cleanly at the active cursor position
-				const { from } = editor.state.selection;
+
+		if (editor && !editor.isDestroyed && currentActiveId === session.targetFileId) {
+			if (session.segmentFrom !== null && session.segmentTo !== null) {
+				// Replace the live range in place to refine/correct words as you speak
+				const maxPos = editor.state.doc.content.size;
+				const from = Math.max(0, Math.min(session.segmentFrom, maxPos));
+				const to = Math.max(from, Math.min(session.segmentTo, maxPos));
+				const tr = editor.state.tr.insertText(text, from, to);
+				editor.view.dispatch(tr);
+				session.segmentFrom = from;
+				session.segmentTo = from + text.length;
+			}
+			else if (session.insertAtCursor && editor.isFocused) {
+				const { from, to } = editor.state.selection;
 				const charBefore = from > 1
 					? editor.state.doc.textBetween(from - 1, from, "")
 					: "";
 				const needsSpace = Boolean(charBefore && !/\s/.test(charBefore));
-				editor.chain().focus().insertContent(needsSpace
+				const insertion = needsSpace
 					? ` ${text}`
-					: text).run();
+					: text;
+				const tr = editor.state.tr.insertText(insertion, from, to);
+				editor.view.dispatch(tr);
+				session.segmentFrom = from + (needsSpace ? 1 : 0);
+				session.segmentTo = from + insertion.length;
 			}
 			else if (editor.isEmpty) {
-				// Unfocused empty note: fill without stealing OS window focus
 				editor.commands.setContent(`<p>${escapeHtmlForParagraph(text)}</p>`, { emitUpdate: true });
+				session.segmentFrom = 1;
+				session.segmentTo = 1 + text.length;
 			}
 			else {
-				// Unfocused non-empty note: append a new paragraph without stealing focus
 				const endPos = editor.state.doc.content.size;
-				editor.commands.insertContentAt(endPos, {
-					type: "paragraph",
-					content: [
-						{ type: "text", text },
-					],
-				});
+				const para = editor.state.schema.nodes.paragraph.create(
+					null,
+					editor.state.schema.text(text),
+				);
+				const tr = editor.state.tr.insert(endPos, para);
+				editor.view.dispatch(tr);
+				session.segmentFrom = endPos + 1;
+				session.segmentTo = endPos + 1 + text.length;
 			}
-			return "active";
+
+			session.lastRenderedText = text;
+			session.wroteAnyText = true;
+			return;
 		}
 
-		// Fallback when editor instance isn't mounted
-		const existing = activeFile.content.trim();
-		const nextHtml = existing && existing !== "<p></p>"
-			? `${existing}<p>${escapeHtmlForParagraph(text)}</p>`
-			: `<p>${escapeHtmlForParagraph(text)}</p>`;
-		updateFileContent(activeFile.id, nextHtml);
-		return "active";
+		// Fallback if the target note is not currently the mounted tab
+		const targetFile = files.find(f => f.id === session.targetFileId);
+		if (targetFile) {
+			const existing = targetFile.content.trim();
+			const nextHtml = existing && existing !== "<p></p>"
+				? `${existing}<p>${escapeHtmlForParagraph(text)}</p>`
+				: `<p>${escapeHtmlForParagraph(text)}</p>`;
+			updateFileContent(targetFile.id, nextHtml);
+			session.lastRenderedText = text;
+			session.wroteAnyText = true;
+		}
 	}, []);
+
+	const runLiveTranscriptionTick = React.useCallback(async () => {
+		const session = liveSessionRef.current;
+		const recorder = recorderRef.current;
+		if (!session || session.aborted || session.inFlight || !recorder) {
+			return;
+		}
+
+		const stats = recorder.getSegmentStats();
+		if (!stats.hasSpeech || stats.durationSec < 0.7) {
+			return;
+		}
+
+		// Auto-commit the sentence on a natural ~1.2s pause or after 15s of continuous speech
+		const shouldCommit = (stats.silenceDurationSec >= 1.2 && stats.durationSec >= 1.2)
+			|| stats.durationSec >= 15;
+		const samples = shouldCommit
+			? recorder.commitSegment()
+			: recorder.getSegmentAudio16k();
+		const settings = useSettingStore.getState();
+
+		session.inFlight = true;
+		try {
+			const rawText = await transcribeAudio(samples, {
+				engine: settings.voiceEngine,
+				localModel: settings.voiceLocalModel,
+				apiKey: settings.voiceApiKey,
+				language: settings.voiceLanguage,
+				onProgress: (status, percent) => {
+					if (useVoiceStore.getState().status !== "recording") {
+						return;
+					}
+					if (status === "transcribing") {
+						useVoiceStore.getState().setProgressLabel(null);
+					}
+					else if (typeof percent === "number") {
+						useVoiceStore.getState().setProgressLabel(`Model ${percent}%`);
+					}
+					else {
+						useVoiceStore.getState().setProgressLabel("Loading model...");
+					}
+				},
+			});
+
+			if (session.aborted) {
+				return;
+			}
+
+			const formatted = formatTranscriptForNote(rawText, {
+				includeTimestamp: settings.voiceIncludeTimestamp,
+				now: session.segmentStartedAt,
+			});
+
+			if (formatted) {
+				await applyLiveSegmentText(formatted);
+			}
+
+			if (shouldCommit) {
+				session.segmentFrom = null;
+				session.segmentTo = null;
+				session.lastRenderedText = "";
+				session.segmentStartedAt = new Date();
+			}
+		}
+		catch (err) {
+			if (!session.aborted && (settings.voiceEngine === "groq" || settings.voiceEngine === "openai")) {
+				const message = err instanceof Error
+					? err.message
+					: "Live transcription error.";
+				notify({ ok: false, message });
+			}
+		}
+		finally {
+			session.inFlight = false;
+			if (useVoiceStore.getState().status === "recording") {
+				useVoiceStore.getState().setProgressLabel(null);
+			}
+		}
+	}, [applyLiveSegmentText, notify]);
 
 	const cancelVoiceDictation = React.useCallback(async () => {
 		const { status } = useVoiceStore.getState();
 		if (status !== "recording") {
 			return;
 		}
-		stopVoiceTimer();
+		if (liveSessionRef.current) {
+			liveSessionRef.current.aborted = true;
+			liveSessionRef.current = null;
+		}
+		stopVoiceTimers();
 		await recorderRef.current?.cancel();
 		if (useSettingStore.getState().voiceBeepEnabled) {
 			playMicStopBeep();
 		}
 		useVoiceStore.getState().reset();
 		notify({ ok: true, message: "Voice recording cancelled." });
-	}, [notify, stopVoiceTimer]);
+	}, [notify, stopVoiceTimers]);
 
 	const toggleVoiceDictation = React.useCallback(async () => {
 		const voiceStore = useVoiceStore.getState();
 		const settings = useSettingStore.getState();
 
-		// Ignore while currently transcribing/loading model
 		if (voiceStore.status === "loading" || voiceStore.status === "transcribing") {
 			return;
 		}
@@ -236,18 +380,43 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				if (settings.voiceBeepEnabled) {
 					playMicStartBeep();
 				}
+
+				const editor = useEditorStore.getState().editor;
+				liveSessionRef.current = {
+					targetFileId: null,
+					createdNewNote: false,
+					segmentFrom: null,
+					segmentTo: null,
+					lastRenderedText: "",
+					segmentStartedAt: new Date(),
+					insertAtCursor: Boolean(editor && !editor.isDestroyed && editor.isFocused),
+					inFlight: false,
+					aborted: false,
+					wroteAnyText: false,
+				};
+
 				voiceStartedAtRef.current = Date.now();
 				voiceStore.setRecording();
-				stopVoiceTimer();
+				stopVoiceTimers();
 				voiceTimerRef.current = setInterval(() => {
 					const secs = Math.floor((Date.now() - voiceStartedAtRef.current) / 1000);
 					useVoiceStore.getState().setElapsedSeconds(secs);
 				}, 250);
+
+				if (settings.voiceLiveStreaming) {
+					const pollMs = settings.voiceEngine === "local"
+						? 1500
+						: 1000;
+					liveLoopRef.current = setInterval(() => {
+						void runLiveTranscriptionTick();
+					}, pollMs);
+				}
 			}
 			catch (err) {
 				if (settings.voiceBeepEnabled) {
 					playMicErrorBeep();
 				}
+				liveSessionRef.current = null;
 				voiceStore.reset();
 				const message = err instanceof Error
 					? err.message
@@ -257,50 +426,62 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
-		// Currently recording -> stop, beep, transcribe, and insert into note
-		stopVoiceTimer();
+		// Currently recording -> stop timers, beep, and run final polish pass on remaining audio
+		stopVoiceTimers();
 		if (settings.voiceBeepEnabled) {
 			playMicStopBeep();
 		}
 
+		const session = liveSessionRef.current;
+		const remainingStats = recorderRef.current?.getSegmentStats();
+
 		try {
 			const samples = await (recorderRef.current?.stop() ?? Promise.resolve(new Float32Array(0)));
-			voiceStore.setProcessing("transcribing", "Transcribing...");
+			const hasRemainingSpeech = remainingStats
+				? remainingStats.hasSpeech
+				: true;
 
-			const rawText = await transcribeAudio(samples, {
-				engine: settings.voiceEngine,
-				localModel: settings.voiceLocalModel,
-				apiKey: settings.voiceApiKey,
-				language: settings.voiceLanguage,
-				onProgress: (status, percent) => {
-					if (status === "transcribing") {
-						useVoiceStore.getState().setProcessing("transcribing", "Transcribing...");
-					}
-					else if (typeof percent === "number") {
-						useVoiceStore.getState().setProcessing("loading", `Loading model ${percent}%`);
-					}
-					else {
-						useVoiceStore.getState().setProcessing("loading", "Loading speech model...");
-					}
-				},
-			});
+			if (hasRemainingSpeech && samples.length >= 4000) {
+				voiceStore.setProcessing("transcribing", "Finalizing...");
+				const rawText = await transcribeAudio(samples, {
+					engine: settings.voiceEngine,
+					localModel: settings.voiceLocalModel,
+					apiKey: settings.voiceApiKey,
+					language: settings.voiceLanguage,
+					onProgress: (status, percent) => {
+						if (status === "transcribing") {
+							useVoiceStore.getState().setProcessing("transcribing", "Finalizing...");
+						}
+						else if (typeof percent === "number") {
+							useVoiceStore.getState().setProcessing("loading", `Loading model ${percent}%`);
+						}
+						else {
+							useVoiceStore.getState().setProcessing("loading", "Loading speech model...");
+						}
+					},
+				});
 
-			const formatted = formatTranscriptForNote(rawText, {
-				includeTimestamp: settings.voiceIncludeTimestamp,
-			});
+				const formatted = formatTranscriptForNote(rawText, {
+					includeTimestamp: settings.voiceIncludeTimestamp,
+					now: session?.segmentStartedAt,
+				});
 
-			if (!formatted) {
-				notify({ ok: false, message: "No speech detected." });
-				return;
+				if (formatted) {
+					await applyLiveSegmentText(formatted);
+				}
 			}
 
-			const target = await insertDictatedText(formatted);
-			notify({
-				ok: true,
-				message: target === "new"
-					? "Dictation saved to a new note."
-					: "Dictation added to note.",
-			});
+			if (!session?.wroteAnyText) {
+				notify({ ok: false, message: "No speech detected." });
+			}
+			else {
+				notify({
+					ok: true,
+					message: session.createdNewNote
+						? "Dictation saved to a new note."
+						: "Dictation finished.",
+				});
+			}
 		}
 		catch (err) {
 			if (useSettingStore.getState().voiceBeepEnabled) {
@@ -312,9 +493,15 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			notify({ ok: false, message });
 		}
 		finally {
+			liveSessionRef.current = null;
 			useVoiceStore.getState().reset();
 		}
-	}, [insertDictatedText, notify, stopVoiceTimer]);
+	}, [
+		applyLiveSegmentText,
+		notify,
+		runLiveTranscriptionTick,
+		stopVoiceTimers,
+	]);
 
 	// Listen for Rust global shortcut Ctrl+Shift+M (works even when app is unfocused/minimized)
 	React.useEffect(() => {

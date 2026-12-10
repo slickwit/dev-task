@@ -48,6 +48,11 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 					<span className="font-mono text-[11px] tabular-nums">
 						{formatElapsed(elapsedSeconds)}
 					</span>
+					{progressLabel && (
+						<span className="text-[10px] opacity-80">
+							· {progressLabel}
+						</span>
+					)}
 					<Square className="size-2.5 fill-current" />
 				</button>
 				<button
