@@ -246,7 +246,7 @@ export default function AppSidebar() {
 					</ContextMenuItem>
 					<ContextMenuItem onClick={() => openTagsDialog(f.id)}>
 						<Tag className="mr-2 size-3.5" />
-						Edit Tags…
+						Edit Tags
 					</ContextMenuItem>
 					<ContextMenuItem
 						onClick={() => {
@@ -275,7 +275,7 @@ export default function AppSidebar() {
 							: (
 									<>
 										<Lock className="mr-2 size-3.5" />
-										Encrypt &amp; Lock…
+										Encrypt &amp; Lock
 									</>
 								)}
 					</ContextMenuItem>

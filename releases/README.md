@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.13.1
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.13.1_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.13.1/dev-task_1.13.1_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.13.1_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.13.1/dev-task_1.13.1_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.13.1_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.13.1/dev-task_1.13.1_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.13.1_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.13.1/dev-task_1.13.1_x64.dmg) |
+
+### Highlights
+
+- **Cleaner Menu Labels:** Removed trailing ellipses (`…`) from menu and context menu items for a cleaner, less cluttered look.
+
 ## v1.13.0
 
 ### Downloads

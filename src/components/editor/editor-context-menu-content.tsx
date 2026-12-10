@@ -564,12 +564,12 @@ export default function EditorContextMenuContent({
 
 			<ContextMenuItem onClick={() => openFindBar(false)}>
 				<Search className="mr-2 size-3.5" />
-				Find…
+				Find
 				<ContextMenuShortcut>{formatShortcut("Mod+F")}</ContextMenuShortcut>
 			</ContextMenuItem>
 			<ContextMenuItem onClick={() => openFindBar(true)}>
 				<Replace className="mr-2 size-3.5" />
-				Find &amp; Replace…
+				Find &amp; Replace
 				<ContextMenuShortcut>{formatShortcut("Mod+H")}</ContextMenuShortcut>
 			</ContextMenuItem>
 
@@ -603,7 +603,7 @@ export default function EditorContextMenuContent({
 			</ContextMenuItem>
 			<ContextMenuItem onClick={() => openEncryptDialog()}>
 				<Lock className="mr-2 size-3.5" />
-				{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock…"}
+				{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock"}
 				<ContextMenuShortcut>{formatShortcut("Mod+Shift+L")}</ContextMenuShortcut>
 			</ContextMenuItem>
 			<ContextMenuItem onClick={editorDetailToggle}>

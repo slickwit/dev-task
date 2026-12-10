@@ -249,7 +249,7 @@ export default function EditorMenuBar() {
 									</ContextMenuItem>
 									<ContextMenuItem onClick={() => openTagsDialog(file.id)}>
 										<Tag className="mr-2 size-3.5" />
-										Edit Tags…
+										Edit Tags
 									</ContextMenuItem>
 									<ContextMenuItem
 										onClick={() => {
@@ -278,7 +278,7 @@ export default function EditorMenuBar() {
 											: (
 													<>
 														<Lock className="mr-2 size-3.5" />
-														Encrypt &amp; Lock…
+														Encrypt &amp; Lock
 													</>
 												)}
 									</ContextMenuItem>

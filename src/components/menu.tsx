@@ -198,7 +198,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									About DevTask~
 								</MenubarItem>
 								<MenubarItem className="text-xs" onClick={openSettingsDialog}>
-									Settings…
+									Settings
 									<MenubarShortcut>{formatShortcut("Mod+,")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
@@ -259,7 +259,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									disabled={!activeTabId}
 									onClick={() => openTagsDialog()}
 								>
-									Edit Note Tags…
+									Edit Note Tags
 									<MenubarShortcut>{formatShortcut("Mod+Shift+G")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
@@ -267,7 +267,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									disabled={!activeTabId || (isActiveEncrypted && !isActiveUnlocked)}
 									onClick={() => openEncryptDialog()}
 								>
-									{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock Note…"}
+									{isActiveEncrypted ? "Lock Note" : "Encrypt & Lock Note"}
 									<MenubarShortcut>{formatShortcut("Mod+Shift+L")}</MenubarShortcut>
 								</MenubarItem>
 								{unlockedFileIds.length > 0 && (
@@ -299,7 +299,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 										notify(await importMarkdownNotes());
 									}}
 								>
-									Import Note (.md / .txt)…
+									Import Note (.md / .txt)
 									<MenubarShortcut>{formatShortcut("Mod+O")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
@@ -309,7 +309,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 										notify(await exportActiveNoteAsMarkdown());
 									}}
 								>
-									Export Note (.md)…
+									Export Note (.md)
 									<MenubarShortcut>{formatShortcut("Mod+Shift+E")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
@@ -319,14 +319,14 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 										notify(await importWorkspaceBackup());
 									}}
 								>
-									Import Backup (.json)…
+									Import Backup (.json)
 									<MenubarShortcut>{formatShortcut("Mod+Alt+O")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
 									onClick={openSelectiveExport}
 								>
-									Export Selected (.md / .json)…
+									Export Selected (.md / .json)
 									<MenubarShortcut>{formatShortcut("Mod+Shift+B")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
@@ -335,7 +335,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 										notify(await exportWorkspaceBackup());
 									}}
 								>
-									Export All Backup (.json)…
+									Export All Backup (.json)
 									<MenubarShortcut>{formatShortcut("Mod+Alt+E")}</MenubarShortcut>
 								</MenubarItem>
 							</MenubarContent>
@@ -395,14 +395,14 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									disabled={!editor}
 									onClick={() => openFindBar(false)}
 								>
-									Find… <MenubarShortcut>{formatShortcut("Mod+F")}</MenubarShortcut>
+									Find <MenubarShortcut>{formatShortcut("Mod+F")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"
 									disabled={!editor}
 									onClick={() => openFindBar(true)}
 								>
-									Find &amp; Replace… <MenubarShortcut>{formatShortcut("Mod+H")}</MenubarShortcut>
+									Find &amp; Replace <MenubarShortcut>{formatShortcut("Mod+H")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarSub>
@@ -556,7 +556,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								</MenubarCheckboxItem>
 								<MenubarSeparator />
 								<MenubarItem className="text-xs" onClick={openCommandPalette}>
-									Quick Search…
+									Quick Search
 									<MenubarShortcut>{formatShortcut("Mod+K")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem className="text-xs" onClick={() => void handleOpenTodo()}>
@@ -566,7 +566,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								<MenubarItem className="text-xs" onClick={openTrashDialog}>
 									Trash / Recently Deleted{trashedFiles.length > 0
 										? ` (${trashedFiles.length})`
-										: ""}…
+										: ""}
 								</MenubarItem>
 							</MenubarContent>
 						</MenubarMenu>

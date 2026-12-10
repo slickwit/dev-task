@@ -160,11 +160,11 @@ function CustomThemeSection({
 			)}
 			<MenubarItem className="flex items-center gap-x-2 rounded-sm text-xs" onClick={onOpenManage}>
 				<Palette className="size-3.5 text-primary" />
-				<span>Manage / New Theme…</span>
+				<span>Manage / New Theme</span>
 			</MenubarItem>
 			<MenubarItem className="flex items-center gap-x-2 rounded-sm text-xs" onClick={() => void handleImport()}>
 				<Upload className="size-3.5 text-muted-foreground" />
-				<span>Import Theme (.json)…</span>
+				<span>Import Theme (.json)</span>
 			</MenubarItem>
 			{customThemes.length > 0 && (
 				<MenubarItem
@@ -174,7 +174,7 @@ function CustomThemeSection({
 					}}
 				>
 					<Download className="size-3.5 text-muted-foreground" />
-					<span>Export Custom Themes (.json)…</span>
+					<span>Export Custom Themes (.json)</span>
 				</MenubarItem>
 			)}
 		</>
