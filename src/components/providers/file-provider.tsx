@@ -21,7 +21,7 @@ import {
 	importWorkspaceBackup,
 } from "@/lib/export-import";
 import { cn } from "@/lib/utils";
-import { useFileStore } from "@/store/file.store";
+import { isEmptyUntitledNote, useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
@@ -181,7 +181,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		}
 
 		const shouldConfirm = useSettingStore.getState().confirmCloseUnsaved;
-		if (!targetFile.saved && shouldConfirm) {
+		if (!targetFile.saved && !isEmptyUntitledNote(targetFile) && shouldConfirm) {
 			setPendingClose({
 				mode: "single",
 				files: [targetFile],
@@ -198,7 +198,9 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 		const openedSet = new Set(openedTabIds);
-		const unsavedOpenTabs = files.filter(f => openedSet.has(f.id) && !f.saved);
+		const unsavedOpenTabs = files.filter(
+			f => openedSet.has(f.id) && !f.saved && !isEmptyUntitledNote(f),
+		);
 		const shouldConfirm = useSettingStore.getState().confirmCloseUnsaved;
 
 		if (unsavedOpenTabs.length > 0 && shouldConfirm) {

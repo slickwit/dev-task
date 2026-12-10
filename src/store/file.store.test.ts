@@ -257,4 +257,19 @@ describe("useFileStore actions", () => {
 		const expired = { ...f1, id: "old", deletedAt: now - TRASH_RETENTION_MS - 1000 };
 		expect(purgeExpiredTrash([fresh, expired], now).map(i => i.id)).toEqual(["fresh"]);
 	});
+
+	it("deletes empty untitled notes (even with <p></p> and saved=false) on closeTab without caching", async () => {
+		await useFileStore.getState().addFile();
+		const id = useFileStore.getState().activeTabId!;
+
+		// Simulate typing then clearing all content in TipTap (leaves "<p></p>" and saved: false)
+		useFileStore.getState().updateFileContent(id, "<p>temp</p>");
+		useFileStore.getState().updateFileContent(id, "<p></p>");
+		expect(useFileStore.getState().files[0].saved).toBe(false);
+
+		await useFileStore.getState().closeTab(id);
+		expect(useFileStore.getState().files).toHaveLength(0);
+		expect(useFileStore.getState().openedTabIds).toHaveLength(0);
+		expect(useFileStore.getState().trashedFiles).toHaveLength(0);
+	});
 });

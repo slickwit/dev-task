@@ -8,6 +8,7 @@ import { create } from "zustand";
 
 import { decryptNoteContent, encryptNoteContent } from "@/lib/crypto";
 import { debounceAsync } from "@/lib/debounce";
+import { extractPlainTextFromHtml } from "@/lib/file-display";
 import { normalizeTagList } from "@/lib/tags";
 import { useSettingStore } from "@/store/setting.store";
 
@@ -203,6 +204,13 @@ export function migrateFileStoreData(raw: {
 	};
 }
 
+export function isEmptyUntitledNote(file: Pick<TFile, "fileName" | "content" | "encrypted">): boolean {
+	if (file.encrypted || file.fileName?.trim()) {
+		return false;
+	}
+	return extractPlainTextFromHtml(file.content).trim().length === 0;
+}
+
 /**
  * Strips in-memory decrypted plaintext from encrypted files before writing to
  * disk or exporting JSON backups so secrets are only ever persisted as ciphertext.
@@ -368,7 +376,7 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		const nextOpenedTabIds = latestState.openedTabIds.filter(tabId => tabId !== selectedTabId);
 
 		let nextFiles = latestFiles;
-		if (latestSelected && !latestSelected.encrypted && !latestSelected.fileName && latestSelected.content === "" && latestSelected.saved) {
+		if (latestSelected && isEmptyUntitledNote(latestSelected)) {
 			nextFiles = latestFiles.filter(f => f.id !== selectedTabId);
 		}
 
@@ -407,7 +415,7 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		const latestFiles = get().files;
 		const openedSet = new Set(openedTabIds);
 		const nextFiles = latestFiles.filter(f =>
-			!(openedSet.has(f.id) && !f.encrypted && !f.fileName && f.content === "" && f.saved),
+			!(openedSet.has(f.id) && isEmptyUntitledNote(f)),
 		);
 
 		set({
@@ -618,7 +626,7 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		unlockedPasswords.delete(selId);
 		dirtyEncryptedIds.delete(selId);
 
-		const isBlankUntitled = !archivedFile.encrypted && !archivedFile.fileName && archivedFile.content.trim() === "";
+		const isBlankUntitled = isEmptyUntitledNote(archivedFile);
 		const nextTrashedFiles: TTrashedFile[] = isBlankUntitled
 			? trashedFiles
 			: [
