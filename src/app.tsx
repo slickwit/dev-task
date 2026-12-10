@@ -1,4 +1,4 @@
-import Editor from "@/components/editor/editor";
+import Editor from "@/features/editor/components/editor";
 
 function App() {
 	return <Editor />;

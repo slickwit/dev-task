@@ -1,12 +1,11 @@
 import { useState } from "react";
 
-import AppSidebar from "@/components/app-sidebar";
-import Menu from "@/components/menu";
-import { FileProvider } from "@/components/providers/file-provider";
-import { SidebarProvider } from "@/components/ui/sidebar";
-import { useSettingStore } from "@/store/setting.store";
-
-import LayoutProvider from "./components/providers/layout-provider";
+import AppSidebar from "@/features/notes/components/app-sidebar";
+import { FileProvider } from "@/features/notes/providers/file-provider";
+import { useSettingStore } from "@/features/settings/store/setting.store";
+import Menu from "@/features/shell/components/menu";
+import LayoutProvider from "@/features/shell/providers/layout-provider";
+import { SidebarProvider } from "@/shared/ui/sidebar";
 
 // ----------------------------------------------------------------------
 

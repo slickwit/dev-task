@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "dev-task"
-version = "2.6.6"
+version = "2.8.4"
 dependencies = [
  "aes-gcm",
  "argon2",

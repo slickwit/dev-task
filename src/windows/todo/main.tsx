@@ -2,13 +2,13 @@ import "@fontsource-variable/inter";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
-import { ErrorBoundary } from "@/components/error-boundary";
-import LayoutProvider from "@/components/providers/layout-provider";
-import ThemeProvider from "@/components/providers/theme-provider";
-import { useTodoStore } from "@/store/todo.store";
+import ThemeProvider from "@/features/settings/providers/theme-provider";
+import LayoutProvider from "@/features/shell/providers/layout-provider";
+import TodoWindowApp from "@/features/todos/components/todo-window-app";
+import { useTodoStore } from "@/features/todos/store/todo.store";
 
 import "../../globals.css";
-import App from "./app";
+import { ErrorBoundary } from "@/shared/components/error-boundary";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
 	<React.StrictMode>
@@ -26,7 +26,7 @@ function TodoProvider() {
 		return null;
 	return (
 		<LayoutProvider>
-			<App />
+			<TodoWindowApp />
 		</LayoutProvider>
 	);
 }
