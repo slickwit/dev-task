@@ -60,7 +60,44 @@ export interface StarterSnippetSeed {
 	code: string;
 }
 
+export const STARTER_SNIPPETS_VERSION = 2;
+
 export const STARTER_SNIPPETS: StarterSnippetSeed[] = [
+	{
+		title: "OpenSSL: Generate Hex Secret (24 bytes)",
+		description: "Generate a cryptographically random 24-byte (48-char) hex string",
+		language: "bash",
+		tags: ["security", "openssl"],
+		code: "openssl rand -hex {{bytes:24}}",
+	},
+	{
+		title: "OpenSSL: Generate Base64 Secret",
+		description: "Generate a random Base64 secret key for JWT_SECRET / AUTH_SECRET",
+		language: "bash",
+		tags: ["security", "openssl"],
+		code: "openssl rand -base64 {{bytes:32}}",
+	},
+	{
+		title: "SSH: Remote Server Login",
+		description: "Connect to a remote host over SSH with optional custom port",
+		language: "bash",
+		tags: ["ssh", "ops"],
+		code: "ssh -p {{port:22}} {{user:root}}@{{host}}",
+	},
+	{
+		title: "SSH: Local Port Forward (Tunnel)",
+		description: "Forward a remote service (e.g. Postgres/Redis) to a local port",
+		language: "bash",
+		tags: ["ssh", "tunnel"],
+		code: "ssh -N -L {{localPort:5432}}:127.0.0.1:{{remotePort:5432}} {{user:root}}@{{host}}",
+	},
+	{
+		title: "SSH: Copy Public Key to Server",
+		description: "Install your local SSH public key on a remote server",
+		language: "bash",
+		tags: ["ssh", "ops"],
+		code: "ssh-copy-id -i ~/.ssh/{{keyFile:id_ed25519.pub}} -p {{port:22}} {{user:root}}@{{host}}",
+	},
 	{
 		title: "Git: Feature Branch",
 		description: "Create and switch to a ticketed feature branch",

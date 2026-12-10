@@ -4,7 +4,7 @@ import { z } from "zod";
 import { create } from "zustand";
 
 import { normalizeTagList } from "@/features/notes/lib/tags";
-import { STARTER_SNIPPETS } from "@/features/snippets/lib/snippet-variables";
+import { STARTER_SNIPPETS, STARTER_SNIPPETS_VERSION } from "@/features/snippets/lib/snippet-variables";
 
 // ----------------------------------------------------------------------
 
@@ -89,12 +89,42 @@ async function persistSnippets(snippets: TSnippet[]) {
 	if (!isTauri()) {
 		if (typeof localStorage !== "undefined") {
 			localStorage.setItem("devtask:snippets", JSON.stringify(snippets));
+			localStorage.setItem("devtask:snippets:seedVersion", String(STARTER_SNIPPETS_VERSION));
 		}
 		return;
 	}
 	await tauriSnippetStore.set("snippets", snippets);
 	await tauriSnippetStore.set("seeded", true);
+	await tauriSnippetStore.set("seedVersion", STARTER_SNIPPETS_VERSION);
 	await tauriSnippetStore.save();
+}
+
+function mergeMissingStarterSnippets(existing: TSnippet[]): { list: TSnippet[]; added: boolean } {
+	const existingTitles = new Set(existing.map(s => s.title.toLowerCase()));
+	const missingSeeds = STARTER_SNIPPETS.filter(seed => !existingTitles.has(seed.title.toLowerCase()));
+	if (missingSeeds.length === 0) {
+		return { list: existing, added: false };
+	}
+	const now = Date.now();
+	const additions: TSnippet[] = missingSeeds.map((seed, idx) => ({
+		id: generateId(),
+		title: seed.title,
+		description: seed.description,
+		language: seed.language,
+		code: seed.code,
+		tags: normalizeTagList(seed.tags),
+		pinned: false,
+		usageCount: 0,
+		createdAt: now + idx,
+		updatedAt: now + idx,
+	}));
+	return {
+		list: [
+			...additions,
+			...existing,
+		],
+		added: true,
+	};
 }
 
 export function sortSnippets(list: TSnippet[]): TSnippet[] {
@@ -266,12 +296,23 @@ async function hydrateSnippetStore() {
 			const rawLocal = typeof localStorage !== "undefined"
 				? localStorage.getItem("devtask:snippets")
 				: null;
+			const localSeedVer = Number(
+				(typeof localStorage !== "undefined"
+					? localStorage.getItem("devtask:snippets:seedVersion")
+					: null) ?? "0",
+			);
 			if (rawLocal) {
 				const parsed = z.array(snippetSchema).safeParse(JSON.parse(rawLocal));
 				if (parsed.success) {
-					const sorted = sortSnippets(parsed.data);
+					const merged = localSeedVer < STARTER_SNIPPETS_VERSION
+						? mergeMissingStarterSnippets(parsed.data)
+						: { list: parsed.data, added: false };
+					if (merged.added) {
+						await persistSnippets(merged.list);
+					}
+					const sorted = sortSnippets(merged.list);
 					useSnippetStore.setState({
-						snippets: parsed.data,
+						snippets: merged.list,
 						selectedSnippetId: sorted[0]?.id ?? null,
 					});
 					return;
@@ -285,16 +326,26 @@ async function hydrateSnippetStore() {
 			return;
 		}
 
-		const [rawSnippets, rawSeeded] = await Promise.all([
+		const [rawSnippets, rawSeeded, rawSeedVersion] = await Promise.all([
 			tauriSnippetStore.get("snippets"),
 			tauriSnippetStore.get("seeded"),
+			tauriSnippetStore.get("seedVersion"),
 		]);
 
 		const parsed = z.array(snippetSchema).safeParse(rawSnippets);
 		if (parsed.success && (parsed.data.length > 0 || rawSeeded === true)) {
-			const sorted = sortSnippets(parsed.data);
+			const currentSeedVer = typeof rawSeedVersion === "number"
+				? rawSeedVersion
+				: 1;
+			const merged = currentSeedVer < STARTER_SNIPPETS_VERSION
+				? mergeMissingStarterSnippets(parsed.data)
+				: { list: parsed.data, added: false };
+			if (merged.added || currentSeedVer < STARTER_SNIPPETS_VERSION) {
+				await persistSnippets(merged.list);
+			}
+			const sorted = sortSnippets(merged.list);
 			useSnippetStore.setState({
-				snippets: parsed.data,
+				snippets: merged.list,
 				selectedSnippetId: sorted[0]?.id ?? null,
 			});
 			return;
