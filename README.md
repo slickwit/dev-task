@@ -2,7 +2,7 @@
 
 # DevTask~
 
-![Version](https://img.shields.io/badge/version-2.6.3-blue)
+![Version](https://img.shields.io/badge/version-2.6.4-blue)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 
@@ -28,14 +28,14 @@ With **DevTask~**, you get:
 
 ## Download
 
-Latest version: **`v2.6.3`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
+Latest version: **`v2.6.4`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
 
 | Platform | Architecture | Installer | Download |
 | --- | --- | --- | --- |
-| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_2.6.3_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v2.6.3/dev-task_2.6.3_x64-setup.exe) |
-| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_2.6.3_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v2.6.3/dev-task_2.6.3_x64_en-US.msi) |
-| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_2.6.3_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v2.6.3/dev-task_2.6.3_aarch64.dmg) |
-| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_2.6.3_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v2.6.3/dev-task_2.6.3_x64.dmg) |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_2.6.4_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v2.6.4/dev-task_2.6.4_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_2.6.4_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v2.6.4/dev-task_2.6.4_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_2.6.4_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v2.6.4/dev-task_2.6.4_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_2.6.4_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v2.6.4/dev-task_2.6.4_x64.dmg) |
 
 ## Roadmap & Features
 
@@ -94,8 +94,8 @@ pnpm build
 Installers for Windows and macOS are built automatically via GitHub Actions ([.github/workflows/release.yml](./.github/workflows/release.yml)) whenever a version tag is pushed:
 
 ```bash
-git tag v2.6.3
-git push origin v2.6.3
+git tag v2.6.4
+git push origin v2.6.4
 ```
 
 This creates a draft GitHub Release with all `.exe`, `.msi`, and `.dmg` installers attached for review before publishing.

@@ -47,9 +47,17 @@ const CATEGORY_META: Array<{ id: ShortcutCategory; title: string; description: s
 
 interface ShortcutsPanelProps {
 	onNotify: (feedback: ExportImportFeedback) => void;
+	onDirtyChange?: (dirty: boolean) => void;
+	onRecordingChange?: (recording: boolean) => void;
+	saveHandlerRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }
 
-export default function ShortcutsPanel({ onNotify }: ShortcutsPanelProps) {
+export default function ShortcutsPanel({
+	onNotify,
+	onDirtyChange,
+	onRecordingChange,
+	saveHandlerRef,
+}: ShortcutsPanelProps) {
 	const storedShortcuts = useSettingStore(state => state.shortcuts);
 	const updateShortcuts = useSettingStore(state => state.updateShortcuts);
 
@@ -81,6 +89,14 @@ export default function ShortcutsPanel({ onNotify }: ShortcutsPanelProps) {
 	useEffect(() => {
 		reset(storedShortcuts);
 	}, [storedShortcuts, reset]);
+
+	useEffect(() => {
+		onDirtyChange?.(isDirty);
+	}, [isDirty, onDirtyChange]);
+
+	useEffect(() => {
+		onRecordingChange?.(recordingId !== null);
+	}, [recordingId, onRecordingChange]);
 
 	const values = watch();
 
@@ -160,7 +176,7 @@ export default function ShortcutsPanel({ onNotify }: ShortcutsPanelProps) {
 		});
 	};
 
-	const onValidSubmit = async (data: TShortcutMap) => {
+	const onValidSubmit = async (data: TShortcutMap): Promise<boolean> => {
 		setSaving(true);
 		const result = await updateShortcuts(data);
 		setSaving(false);
@@ -173,17 +189,40 @@ export default function ShortcutsPanel({ onNotify }: ShortcutsPanelProps) {
 			setError(targetField, { type: "manual", message: msg });
 			focusTopErrorField({ [targetField]: true });
 			onNotify({ ok: false, message: msg });
-			return;
+			return false;
 		}
 
 		clearErrors();
 		reset(data);
 		onNotify({ ok: true, message: "Shortcuts saved and applied." });
+		return true;
 	};
 
 	const onInvalidSubmit = (formErrors: Partial<Record<ShortcutActionId, unknown>>) => {
 		focusTopErrorField(formErrors);
 	};
+
+	useEffect(() => {
+		if (!saveHandlerRef) {
+			return;
+		}
+		saveHandlerRef.current = async () => {
+			let saved = false;
+			await handleSubmit(
+				async (data) => {
+					saved = await onValidSubmit(data);
+				},
+				(formErrors) => {
+					saved = false;
+					onInvalidSubmit(formErrors);
+				},
+			)();
+			return saved;
+		};
+		return () => {
+			saveHandlerRef.current = null;
+		};
+	});
 
 	const handleResetAllDefaults = () => {
 		setRecordingId(null);

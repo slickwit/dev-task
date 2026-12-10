@@ -42,9 +42,9 @@ export const EDITOR_FONT_MIN = 12;
 export const EDITOR_FONT_MAX = 20;
 export const EDITOR_FONT_DEFAULT = 14;
 
-export const CODE_FONT_MIN = 11;
+export const CODE_FONT_MIN = 10;
 export const CODE_FONT_MAX = 16;
-export const CODE_FONT_DEFAULT = 13;
+export const CODE_FONT_DEFAULT = 12;
 
 export const LINE_HEIGHT_OPTIONS = ["compact", "comfortable", "relaxed"] as const;
 export const LINE_HEIGHT_VALUES: Record<(typeof LINE_HEIGHT_OPTIONS)[number], string> = {
@@ -303,8 +303,8 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		const existingIndex = customThemes.findIndex(t => t.id === normalized.id);
 		const nextThemes = existingIndex >= 0
 			? customThemes.map(t => (t.id === normalized.id
-					? normalized
-					: t))
+				? normalized
+				: t))
 			: [...customThemes, normalized];
 		const nextActiveId = activate ? normalized.id : activeCustomThemeId;
 
@@ -589,11 +589,11 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		applyResolvedThemeToDom(get());
 		applyEditorTypographyToDom(get());
 		if (isTauri()) {
-			await invoke("set_close_to_tray", { enabled: defaultState.closeToTray }).catch(() => {});
+			await invoke("set_close_to_tray", { enabled: defaultState.closeToTray }).catch(() => { });
 			await invoke("update_global_shortcuts", {
 				toggleApp: toTauriGlobalAccelerator(defaultShortcuts.globalToggleApp),
 				voiceDictation: toTauriGlobalAccelerator(defaultShortcuts.globalVoiceDictation),
-			}).catch(() => {});
+			}).catch(() => { });
 			await Promise.all([
 				tauriSettingStore.set("themeColorPreset", defaultState.themeColorPreset),
 				tauriSettingStore.set("themeMode", defaultState.themeMode),

@@ -1,5 +1,6 @@
 import {
 	AlertCircle,
+	AlertTriangle,
 	Check,
 	CheckCircle2,
 	Eye,
@@ -24,6 +25,14 @@ import type { TEditorLineHeight, TThemeMode } from "@/store/setting.store";
 import ShortcutsPanel from "@/components/settings/shortcuts-panel";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { displayShortcut } from "@/lib/shortcuts";
@@ -62,8 +71,12 @@ const VOICE_LANGUAGES = [
 export default function SettingsApp() {
 	const [activeSection, setActiveSection] = useState<SettingsSection>("editor");
 	const [showApiKey, setShowApiKey] = useState(false);
+	const [hasUnsavedShortcuts, setHasUnsavedShortcuts] = useState(false);
+	const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
+	const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
 	const [toast, setToast] = useState<{ ok: boolean; message: string } | null>(null);
 	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const shortcutsSaveRef = useRef<(() => Promise<boolean>) | null>(null);
 
 	const hydrated = useSettingStore(state => state._hasHydrated);
 	const editorFontSize = useSettingStore(state => state.editorFontSize);
@@ -128,6 +141,48 @@ export default function SettingsApp() {
 		};
 	}, []);
 
+	// Reveal the Settings window only after hydration & first themed paint (prevents white flash)
+	useEffect(() => {
+		if (!hydrated) {
+			return;
+		}
+		const rafId = requestAnimationFrame(() => {
+			const win = getAppWindow();
+			if (win) {
+				void win.show().then(() => win.setFocus()).catch(() => {});
+			}
+		});
+		return () => cancelAnimationFrame(rafId);
+	}, [hydrated]);
+
+	const requestCloseWindow = useCallback(() => {
+		if (hasUnsavedShortcuts) {
+			setShowUnsavedDialog(true);
+			return;
+		}
+		void getAppWindow()?.close();
+	}, [hasUnsavedShortcuts]);
+
+	// Close Settings window on Escape (or warn if shortcuts have unsaved changes)
+	useEffect(() => {
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") {
+				return;
+			}
+			// Let shortcut recorder, open Select poppers, or the unsaved dialog handle Escape first
+			if (isRecordingShortcut || showUnsavedDialog) {
+				return;
+			}
+			if (document.querySelector("[data-radix-popper-content-wrapper]")) {
+				return;
+			}
+			event.preventDefault();
+			requestCloseWindow();
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [isRecordingShortcut, showUnsavedDialog, requestCloseWindow]);
+
 	const navItems: Array<{ id: SettingsSection; label: string; icon: React.ReactNode }> = [
 		{ id: "editor", label: "Editor", icon: <Type className="size-3.5" /> },
 		{ id: "appearance", label: "Appearance", icon: <Palette className="size-3.5" /> },
@@ -163,9 +218,9 @@ export default function SettingsApp() {
 					</button>
 					<button
 						type="button"
-						onClick={() => void getAppWindow()?.close()}
+						onClick={requestCloseWindow}
 						className="inline-flex h-full w-10 items-center justify-center text-muted-foreground transition-colors hover:bg-destructive hover:text-destructive-foreground"
-						title="Close"
+						title="Close (Esc)"
 						aria-label="Close Settings window"
 					>
 						<X className="size-3.5" />
@@ -669,19 +724,25 @@ export default function SettingsApp() {
 						</div>
 					)}
 
-					{activeSection === "shortcuts" && (
-						<div className="flex min-h-0 flex-1 flex-col">
-							<div className="mb-3 flex-shrink-0">
-								<h2 className="text-sm font-semibold text-foreground">Keyboard Shortcuts</h2>
-								<p className="text-xs text-muted-foreground">
-									Customize app and system-wide global shortcuts. Overlapping bindings are blocked before saving.
-								</p>
-							</div>
-							<div className="min-h-0 flex-1">
-								<ShortcutsPanel onNotify={notify} />
-							</div>
+					<div className={cn("min-h-0 flex-1 flex-col", activeSection === "shortcuts"
+						? "flex"
+						: "hidden")}
+					>
+						<div className="mb-3 flex-shrink-0">
+							<h2 className="text-sm font-semibold text-foreground">Keyboard Shortcuts</h2>
+							<p className="text-xs text-muted-foreground">
+								Customize app and system-wide global shortcuts. Overlapping bindings are blocked before saving.
+							</p>
 						</div>
-					)}
+						<div className="min-h-0 flex-1">
+							<ShortcutsPanel
+								onNotify={notify}
+								onDirtyChange={setHasUnsavedShortcuts}
+								onRecordingChange={setIsRecordingShortcut}
+								saveHandlerRef={shortcutsSaveRef}
+							/>
+						</div>
+					</div>
 
 					{activeSection === "behavior" && (
 						<div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
@@ -721,6 +782,64 @@ export default function SettingsApp() {
 					)}
 				</main>
 			</div>
+
+			<Dialog open={showUnsavedDialog} onOpenChange={setShowUnsavedDialog}>
+				<DialogContent className="sm:max-w-[400px]">
+					<DialogHeader>
+						<div className="flex items-center gap-2.5">
+							<div className="flex size-9 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500">
+								<AlertTriangle className="size-4" />
+							</div>
+							<div className="min-w-0">
+								<DialogTitle className="text-sm">Unsaved Shortcut Changes</DialogTitle>
+								<DialogDescription className="text-xs">
+									You have modified keyboard shortcuts that haven&apos;t been saved yet.
+								</DialogDescription>
+							</div>
+						</div>
+					</DialogHeader>
+					<DialogFooter className="flex-row items-center justify-end gap-2 pt-2">
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="text-xs"
+							onClick={() => setShowUnsavedDialog(false)}
+						>
+							Cancel
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="text-xs"
+							onClick={() => {
+								setShowUnsavedDialog(false);
+								void getAppWindow()?.close();
+							}}
+						>
+							Discard &amp; Close
+						</Button>
+						<Button
+							type="button"
+							size="sm"
+							className="text-xs"
+							onClick={async () => {
+								setShowUnsavedDialog(false);
+								const ok = await shortcutsSaveRef.current?.();
+								if (ok) {
+									void getAppWindow()?.close();
+								}
+								else {
+									setActiveSection("shortcuts");
+								}
+							}}
+						>
+							Save &amp; Close
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 
 			{toast && (
 				<div
