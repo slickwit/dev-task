@@ -46,6 +46,7 @@ import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
 import { useTodoStore } from "@/store/todo.store";
+import { useVoiceStore } from "@/store/voice.store";
 
 import ThemeToggle from "./menu-theme";
 import { Button } from "./ui/button";
@@ -70,8 +71,10 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 		openSelectiveExport,
 		openTrashDialog,
 		openSettingsDialog,
+		toggleVoiceDictation,
 		notify,
 	} = useFileContext();
+	const voiceStatus = useVoiceStore(state => state.status);
 	const aboutDialog = useBoolean(false);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const files = useFileStore(state => state.files);
@@ -403,6 +406,17 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 									onClick={() => openFindBar(true)}
 								>
 									Find &amp; Replace <MenubarShortcut>{formatShortcut("Mod+H")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarItem
+									className="text-xs"
+									disabled={voiceStatus === "loading" || voiceStatus === "transcribing"}
+									onClick={() => void toggleVoiceDictation()}
+								>
+									{voiceStatus === "recording"
+										? "Stop Voice Dictation"
+										: "Voice Dictation"}
+									<MenubarShortcut>{formatShortcut("Ctrl+Shift+M")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarSub>

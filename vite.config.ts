@@ -13,6 +13,10 @@ export default defineConfig(async () => ({
 		react(),
 	],
 
+	worker: {
+		format: "es",
+	},
+
 	build: {
 		rollupOptions: {
 			input: {

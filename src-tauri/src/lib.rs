@@ -8,7 +8,7 @@ use handler::{
 use tauri::{
     menu::{MenuBuilder, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Manager, WindowEvent,
+    Emitter, Manager, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
@@ -19,9 +19,20 @@ fn global_toggle_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
 }
 
+fn global_voice_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyM)
+}
+
+fn emit_voice_toggle(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.emit("voice-toggle-recording", ());
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let toggle_shortcut = global_toggle_shortcut();
+    let voice_shortcut = global_voice_shortcut();
 
     tauri::Builder::default()
         .manage(AppTrayState::default())
@@ -32,8 +43,12 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
-                    if event.state() == ShortcutState::Pressed && shortcut == &toggle_shortcut {
-                        toggle_main_window(app);
+                    if event.state() == ShortcutState::Pressed {
+                        if shortcut == &toggle_shortcut {
+                            toggle_main_window(app);
+                        } else if shortcut == &voice_shortcut {
+                            emit_voice_toggle(app);
+                        }
                     }
                 })
                 .build(),
@@ -46,6 +61,13 @@ pub fn run() {
                 true,
                 None::<&str>,
             )?;
+            let voice_item = MenuItem::with_id(
+                app,
+                "toggle_voice",
+                "Toggle Voice Dictation (Ctrl+Shift+M)",
+                true,
+                None::<&str>,
+            )?;
             let todo_item =
                 MenuItem::with_id(app, "open_todo", "Open Todo List", true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
@@ -53,7 +75,7 @@ pub fn run() {
                 MenuItem::with_id(app, "quit", "Quit DevTask~", true, None::<&str>)?;
 
             let tray_menu = MenuBuilder::new(app)
-                .items(&[&toggle_item, &todo_item, &separator, &quit_item])
+                .items(&[&toggle_item, &voice_item, &todo_item, &separator, &quit_item])
                 .build()?;
 
             let mut tray_builder = TrayIconBuilder::with_id("main-tray")
@@ -62,6 +84,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "toggle_main" => toggle_main_window(app),
+                    "toggle_voice" => emit_voice_toggle(app),
                     "open_todo" => {
                         if let Err(err) = open_todo_window(app) {
                             eprintln!("Failed to open todo window from tray: {err}");
@@ -89,6 +112,9 @@ pub fn run() {
 
             if let Err(err) = app.global_shortcut().register(global_toggle_shortcut()) {
                 eprintln!("Warning: could not register global shortcut Ctrl+Shift+Space: {err}");
+            }
+            if let Err(err) = app.global_shortcut().register(global_voice_shortcut()) {
+                eprintln!("Warning: could not register global shortcut Ctrl+Shift+M: {err}");
             }
 
             // Safety fallback: ensure main window always appears even if frontend fails to signal ready

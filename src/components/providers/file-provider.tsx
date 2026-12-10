@@ -1,3 +1,5 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import * as React from "react";
 
@@ -14,15 +16,24 @@ import SettingsDialog from "@/components/dialogs/settings-dialog";
 import TrashDialog from "@/components/dialogs/trash-dialog";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
+import { MicrophoneRecorder } from "@/lib/audio-recorder";
 import {
 	exportActiveNoteAsMarkdown,
 	exportWorkspaceBackup,
 	importMarkdownNotes,
 	importWorkspaceBackup,
 } from "@/lib/export-import";
+import { playMicErrorBeep, playMicStartBeep, playMicStopBeep } from "@/lib/sound";
 import { cn } from "@/lib/utils";
+import {
+	escapeHtmlForParagraph,
+	formatTranscriptForNote,
+	transcribeAudio,
+} from "@/lib/voice-transcription";
+import { useEditorStore } from "@/store/editor.store";
 import { isEmptyUntitledNote, useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
+import { useVoiceStore } from "@/store/voice.store";
 
 // ----------------------------------------------------------------------
 
@@ -41,6 +52,8 @@ interface IFileContext {
 	openSelectiveExport: () => void;
 	openTrashDialog: () => void;
 	openSettingsDialog: () => void;
+	toggleVoiceDictation: () => Promise<void>;
+	cancelVoiceDictation: () => Promise<void>;
 	requestCloseTab: (id?: string) => void;
 	requestCloseAllTabs: () => void;
 	notify: (feedback: ExportImportFeedback) => void;
@@ -100,6 +113,9 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const [pendingTagsFile, setPendingTagsFile] = React.useState<TFile | null>(null);
 	const [toast, setToast] = React.useState<{ ok: boolean; message: string } | null>(null);
 	const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+	const recorderRef = React.useRef<MicrophoneRecorder | null>(null);
+	const voiceTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+	const voiceStartedAtRef = React.useRef<number>(0);
 
 	const notify = React.useCallback((feedback: ExportImportFeedback) => {
 		if (feedback.cancelled || !feedback.message) {
@@ -119,8 +135,211 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			if (toastTimerRef.current) {
 				clearTimeout(toastTimerRef.current);
 			}
+			if (voiceTimerRef.current) {
+				clearInterval(voiceTimerRef.current);
+			}
+			void recorderRef.current?.cancel();
 		};
 	}, []);
+
+	const stopVoiceTimer = React.useCallback(() => {
+		if (voiceTimerRef.current) {
+			clearInterval(voiceTimerRef.current);
+			voiceTimerRef.current = null;
+		}
+	}, []);
+
+	const insertDictatedText = React.useCallback(async (text: string): Promise<"active" | "new"> => {
+		const { activeTabId: currentActiveId, files, unlockedFileIds, addFile: createNote, updateFileContent } = useFileStore.getState();
+		const activeFile = currentActiveId
+			? files.find(f => f.id === currentActiveId) ?? null
+			: null;
+		const isLocked = Boolean(activeFile?.encrypted && !unlockedFileIds.includes(activeFile.id));
+
+		// No open note (or active note is encrypted & locked) -> create a new note with the dictation
+		if (!activeFile || isLocked) {
+			const html = `<p>${escapeHtmlForParagraph(text)}</p>`;
+			await createNote(undefined, html);
+			return "new";
+		}
+
+		const editor = useEditorStore.getState().editor;
+		if (editor && !editor.isDestroyed) {
+			if (editor.isFocused) {
+				// Insert cleanly at the active cursor position
+				const { from } = editor.state.selection;
+				const charBefore = from > 1
+					? editor.state.doc.textBetween(from - 1, from, "")
+					: "";
+				const needsSpace = Boolean(charBefore && !/\s/.test(charBefore));
+				editor.chain().focus().insertContent(needsSpace
+					? ` ${text}`
+					: text).run();
+			}
+			else if (editor.isEmpty) {
+				// Unfocused empty note: fill without stealing OS window focus
+				editor.commands.setContent(`<p>${escapeHtmlForParagraph(text)}</p>`, { emitUpdate: true });
+			}
+			else {
+				// Unfocused non-empty note: append a new paragraph without stealing focus
+				const endPos = editor.state.doc.content.size;
+				editor.commands.insertContentAt(endPos, {
+					type: "paragraph",
+					content: [
+						{ type: "text", text },
+					],
+				});
+			}
+			return "active";
+		}
+
+		// Fallback when editor instance isn't mounted
+		const existing = activeFile.content.trim();
+		const nextHtml = existing && existing !== "<p></p>"
+			? `${existing}<p>${escapeHtmlForParagraph(text)}</p>`
+			: `<p>${escapeHtmlForParagraph(text)}</p>`;
+		updateFileContent(activeFile.id, nextHtml);
+		return "active";
+	}, []);
+
+	const cancelVoiceDictation = React.useCallback(async () => {
+		const { status } = useVoiceStore.getState();
+		if (status !== "recording") {
+			return;
+		}
+		stopVoiceTimer();
+		await recorderRef.current?.cancel();
+		if (useSettingStore.getState().voiceBeepEnabled) {
+			playMicStopBeep();
+		}
+		useVoiceStore.getState().reset();
+		notify({ ok: true, message: "Voice recording cancelled." });
+	}, [notify, stopVoiceTimer]);
+
+	const toggleVoiceDictation = React.useCallback(async () => {
+		const voiceStore = useVoiceStore.getState();
+		const settings = useSettingStore.getState();
+
+		// Ignore while currently transcribing/loading model
+		if (voiceStore.status === "loading" || voiceStore.status === "transcribing") {
+			return;
+		}
+
+		if (voiceStore.status === "idle") {
+			if (!recorderRef.current) {
+				recorderRef.current = new MicrophoneRecorder();
+			}
+			try {
+				await recorderRef.current.start({
+					onLevel: level => useVoiceStore.getState().setAudioLevel(level),
+				});
+				if (settings.voiceBeepEnabled) {
+					playMicStartBeep();
+				}
+				voiceStartedAtRef.current = Date.now();
+				voiceStore.setRecording();
+				stopVoiceTimer();
+				voiceTimerRef.current = setInterval(() => {
+					const secs = Math.floor((Date.now() - voiceStartedAtRef.current) / 1000);
+					useVoiceStore.getState().setElapsedSeconds(secs);
+				}, 250);
+			}
+			catch (err) {
+				if (settings.voiceBeepEnabled) {
+					playMicErrorBeep();
+				}
+				voiceStore.reset();
+				const message = err instanceof Error
+					? err.message
+					: "Could not access microphone. Check OS microphone permissions.";
+				notify({ ok: false, message });
+			}
+			return;
+		}
+
+		// Currently recording -> stop, beep, transcribe, and insert into note
+		stopVoiceTimer();
+		if (settings.voiceBeepEnabled) {
+			playMicStopBeep();
+		}
+
+		try {
+			const samples = await (recorderRef.current?.stop() ?? Promise.resolve(new Float32Array(0)));
+			voiceStore.setProcessing("transcribing", "Transcribing...");
+
+			const rawText = await transcribeAudio(samples, {
+				engine: settings.voiceEngine,
+				localModel: settings.voiceLocalModel,
+				apiKey: settings.voiceApiKey,
+				language: settings.voiceLanguage,
+				onProgress: (status, percent) => {
+					if (status === "transcribing") {
+						useVoiceStore.getState().setProcessing("transcribing", "Transcribing...");
+					}
+					else if (typeof percent === "number") {
+						useVoiceStore.getState().setProcessing("loading", `Loading model ${percent}%`);
+					}
+					else {
+						useVoiceStore.getState().setProcessing("loading", "Loading speech model...");
+					}
+				},
+			});
+
+			const formatted = formatTranscriptForNote(rawText, {
+				includeTimestamp: settings.voiceIncludeTimestamp,
+			});
+
+			if (!formatted) {
+				notify({ ok: false, message: "No speech detected." });
+				return;
+			}
+
+			const target = await insertDictatedText(formatted);
+			notify({
+				ok: true,
+				message: target === "new"
+					? "Dictation saved to a new note."
+					: "Dictation added to note.",
+			});
+		}
+		catch (err) {
+			if (useSettingStore.getState().voiceBeepEnabled) {
+				playMicErrorBeep();
+			}
+			const message = err instanceof Error
+				? err.message
+				: "Voice transcription failed.";
+			notify({ ok: false, message });
+		}
+		finally {
+			useVoiceStore.getState().reset();
+		}
+	}, [insertDictatedText, notify, stopVoiceTimer]);
+
+	// Listen for Rust global shortcut Ctrl+Shift+M (works even when app is unfocused/minimized)
+	React.useEffect(() => {
+		if (!isTauri()) {
+			return;
+		}
+		let active = true;
+		let unlisten: (() => void) | null = null;
+		void listen("voice-toggle-recording", () => {
+			if (active) {
+				void toggleVoiceDictation();
+			}
+		}).then((fn) => {
+			if (active) {
+				unlisten = fn;
+			}
+			else {
+				fn();
+			}
+		});
+		return () => {
+			active = false;
+			unlisten?.();
+		};
+	}, [toggleVoiceDictation]);
 
 	const hydrated = useFileStore(state => state._hasHydrated);
 	const activeTabId = useFileStore(state => state.activeTabId);
@@ -387,6 +606,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 					e.preventDefault();
 					openTagsDialog();
 					break;
+				case "m":
+					// Fallback for browser dev mode (in Tauri desktop, Rust handles Ctrl+Shift+M globally)
+					if (!isTauri()) {
+						e.preventDefault();
+						void toggleVoiceDictation();
+					}
+					break;
 				default:
 					break;
 			}
@@ -408,6 +634,8 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openSelectiveExport: selectiveExportDialog.onTrue,
 		openTrashDialog: trashDialog.onTrue,
 		openSettingsDialog: settingsDialog.onTrue,
+		toggleVoiceDictation,
+		cancelVoiceDictation,
 		requestCloseTab,
 		requestCloseAllTabs,
 		notify,
@@ -426,6 +654,8 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		selectiveExportDialog.onTrue,
 		trashDialog.onTrue,
 		settingsDialog.onTrue,
+		toggleVoiceDictation,
+		cancelVoiceDictation,
 		requestCloseTab,
 		requestCloseAllTabs,
 		notify,

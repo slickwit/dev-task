@@ -49,6 +49,7 @@ import { extensions } from "./extensions/extensions";
 import FindReplaceBar from "./find-replace-bar";
 import EditorMenuBar from "./menu-bar";
 import SlashCommandMenu from "./slash-command-menu";
+import VoiceMicButton from "./voice-mic-button";
 import "./tiptap.css";
 
 // ----------------------------------------------------------------------
@@ -513,7 +514,7 @@ export default function Editor() {
 											<EditorContextMenuContent editor={editor} targetBlock={contextTargetBlock} />
 										</ContextMenu>
 									</div>
-									{showWordCount && <EditorFooter editor={editor} />}
+									<EditorFooter editor={editor} showWordCount={showWordCount} />
 								</div>
 							)
 					: (
@@ -522,12 +523,15 @@ export default function Editor() {
 								<div className="space-y-1">
 									<p className="text-sm font-medium text-foreground">No open files</p>
 									<p className="text-xs">
-										Press {formatShortcut("Mod+T")} to open a new tab or select a file from the sidebar.
+										Press {formatShortcut("Mod+T")} to open a new tab, {formatShortcut("Ctrl+Shift+M")} to dictate, or select a file from the sidebar.
 									</p>
 								</div>
-								<Button type="button" size="sm" variant="outline" onClick={() => void addFile()}>
-									New File
-								</Button>
+								<div className="flex items-center gap-2">
+									<Button type="button" size="sm" variant="outline" onClick={() => void addFile()}>
+										New File
+									</Button>
+									<VoiceMicButton className="border-border/70 px-3 py-1" />
+								</div>
 							</div>
 						)}
 			</Tabs>
@@ -842,7 +846,7 @@ function EditorHeader({ editor, open }: { editor: TipTapEditor; open: boolean })
 	);
 }
 
-function EditorFooter({ editor }: { editor: TipTapEditor }) {
+function EditorFooter({ editor, showWordCount }: { editor: TipTapEditor; showWordCount: boolean }) {
 	const counts = useEditorState({
 		editor,
 		selector: ({ editor: current }) => ({
@@ -852,9 +856,14 @@ function EditorFooter({ editor }: { editor: TipTapEditor }) {
 	});
 
 	return (
-		<div className="flex flex-shrink-0 items-center justify-end gap-x-3 bg-transparent px-3 py-1 text-xs tracking-wide text-muted-foreground">
-			<span>Char: {counts.characters}</span>
-			<span>Words: {counts.words}</span>
+		<div className="flex flex-shrink-0 items-center justify-between gap-x-3 bg-transparent px-3 py-1 text-xs tracking-wide text-muted-foreground">
+			<VoiceMicButton />
+			{showWordCount && (
+				<div className="flex items-center gap-x-3">
+					<span>Char: {counts.characters}</span>
+					<span>Words: {counts.words}</span>
+				</div>
+			)}
 		</div>
 	);
 }

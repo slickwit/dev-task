@@ -1,7 +1,8 @@
-import { Check, Minus, Palette, Plus, RotateCcw, Settings, Sliders, Type } from "lucide-react";
+import { Check, Eye, EyeOff, Mic, Minus, Palette, Plus, RotateCcw, Settings, Sliders, Type } from "lucide-react";
 import { useState } from "react";
 
 import type { ExportImportFeedback } from "@/lib/export-import";
+import type { TVoiceEngine, TVoiceLocalModel } from "@/lib/voice-transcription";
 import type { TEditorLineHeight, TThemeMode } from "@/store/setting.store";
 
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { LOCAL_WHISPER_MODELS } from "@/lib/voice-transcription";
 import {
 	CODE_FONT_MAX,
 	CODE_FONT_MIN,
@@ -31,7 +34,19 @@ import {
 
 // ----------------------------------------------------------------------
 
-type SettingsTab = "editor" | "appearance" | "behavior";
+type SettingsTab = "editor" | "appearance" | "voice" | "behavior";
+
+const VOICE_LANGUAGES = [
+	{ code: "en", label: "English" },
+	{ code: "auto", label: "Auto-detect" },
+	{ code: "tl", label: "Filipino / Tagalog" },
+	{ code: "es", label: "Spanish" },
+	{ code: "fr", label: "French" },
+	{ code: "de", label: "German" },
+	{ code: "ja", label: "Japanese" },
+	{ code: "ko", label: "Korean" },
+	{ code: "zh", label: "Chinese" },
+] as const;
 
 interface SettingsDialogProps {
 	open: boolean;
@@ -41,6 +56,7 @@ interface SettingsDialogProps {
 
 export default function SettingsDialog({ open, onClose, onNotify }: SettingsDialogProps) {
 	const [activeTab, setActiveTab] = useState<SettingsTab>("editor");
+	const [showApiKey, setShowApiKey] = useState(false);
 
 	const editorFontSize = useSettingStore(state => state.editorFontSize);
 	const codeFontSize = useSettingStore(state => state.codeFontSize);
@@ -54,6 +70,12 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 	const activeCustomThemeId = useSettingStore(state => state.activeCustomThemeId);
 	const closeToTray = useSettingStore(state => state.closeToTray);
 	const confirmCloseUnsaved = useSettingStore(state => state.confirmCloseUnsaved);
+	const voiceEngine = useSettingStore(state => state.voiceEngine);
+	const voiceLocalModel = useSettingStore(state => state.voiceLocalModel);
+	const voiceApiKey = useSettingStore(state => state.voiceApiKey);
+	const voiceLanguage = useSettingStore(state => state.voiceLanguage);
+	const voiceBeepEnabled = useSettingStore(state => state.voiceBeepEnabled);
+	const voiceIncludeTimestamp = useSettingStore(state => state.voiceIncludeTimestamp);
 
 	const updateEditorFontSize = useSettingStore(state => state.updateEditorFontSize);
 	const updateCodeFontSize = useSettingStore(state => state.updateCodeFontSize);
@@ -66,11 +88,18 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 	const selectCustomTheme = useSettingStore(state => state.selectCustomTheme);
 	const updateCloseToTray = useSettingStore(state => state.updateCloseToTray);
 	const updateConfirmCloseUnsaved = useSettingStore(state => state.updateConfirmCloseUnsaved);
+	const updateVoiceEngine = useSettingStore(state => state.updateVoiceEngine);
+	const updateVoiceLocalModel = useSettingStore(state => state.updateVoiceLocalModel);
+	const updateVoiceApiKey = useSettingStore(state => state.updateVoiceApiKey);
+	const updateVoiceLanguage = useSettingStore(state => state.updateVoiceLanguage);
+	const updateVoiceBeepEnabled = useSettingStore(state => state.updateVoiceBeepEnabled);
+	const updateVoiceIncludeTimestamp = useSettingStore(state => state.updateVoiceIncludeTimestamp);
 	const resetSettings = useSettingStore(state => state.resetSettings);
 
 	const tabs: Array<{ id: SettingsTab; label: string; icon: React.ReactNode }> = [
 		{ id: "editor", label: "Editor", icon: <Type className="size-3.5" /> },
 		{ id: "appearance", label: "Appearance", icon: <Palette className="size-3.5" /> },
+		{ id: "voice", label: "Voice", icon: <Mic className="size-3.5" /> },
 		{ id: "behavior", label: "Behavior", icon: <Sliders className="size-3.5" /> },
 	];
 
@@ -99,7 +128,7 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 				</DialogHeader>
 
 				{/* Section Tabs */}
-				<div className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/30 p-1">
+				<div className="grid grid-cols-4 gap-1 rounded-lg border bg-muted/30 p-1">
 					{tabs.map(tab => (
 						<button
 							key={tab.id}
@@ -384,6 +413,158 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 								</div>
 							</div>
 						)}
+					</div>
+				)}
+
+				{/* Voice Tab */}
+				{activeTab === "voice" && (
+					<div className="space-y-3.5 py-1">
+						<div className="flex items-center justify-between rounded-md border bg-muted/20 px-3 py-2 text-xs">
+							<div>
+								<p className="font-medium text-foreground">Global Dictation Shortcut</p>
+								<p className="text-[11px] text-muted-foreground">
+									Toggle recording anytime, even while unfocused in a meeting
+								</p>
+							</div>
+							<kbd className="rounded border bg-background px-2 py-0.5 font-mono text-[11px] text-foreground">
+								Ctrl+Shift+M
+							</kbd>
+						</div>
+
+						<div className="space-y-1.5">
+							<span className="block text-xs font-medium text-foreground">Transcription Engine</span>
+							<div className="grid grid-cols-3 gap-1.5">
+								{(
+									[
+										{ id: "local", label: "Local Offline", sub: "Free · Private" },
+										{ id: "groq", label: "Groq Whisper", sub: "Fast · Free tier" },
+										{ id: "openai", label: "OpenAI", sub: "Whisper API" },
+									] as Array<{ id: TVoiceEngine; label: string; sub: string }>
+								).map(engine => (
+									<button
+										key={engine.id}
+										type="button"
+										onClick={() => void updateVoiceEngine(engine.id)}
+										className={cn(
+											"flex flex-col items-start rounded-md border px-2.5 py-2 text-left transition-colors",
+											voiceEngine === engine.id
+												? "border-primary bg-primary/15 text-primary"
+												: "bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+										)}
+									>
+										<span className="text-xs font-medium">{engine.label}</span>
+										<span className="text-[10px] opacity-80">{engine.sub}</span>
+									</button>
+								))}
+							</div>
+						</div>
+
+						{voiceEngine === "local" && (
+							<div className="space-y-1.5">
+								<span className="block text-xs font-medium text-foreground">Offline Whisper Model</span>
+								<Select
+									value={voiceLocalModel}
+									onValueChange={val => void updateVoiceLocalModel(val as TVoiceLocalModel)}
+								>
+									<SelectTrigger className="h-8 text-xs">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										{(Object.entries(LOCAL_WHISPER_MODELS) as Array<[TVoiceLocalModel, { label: string; sizeHint: string }]>).map(([key, meta]) => (
+											<SelectItem key={key} value={key} className="text-xs">
+												<span>{meta.label}</span>
+												<span className="ml-2 text-[11px] text-muted-foreground">{meta.sizeHint}</span>
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								<p className="text-[11px] text-muted-foreground">
+									Downloaded once on first dictation and cached locally for offline use.
+								</p>
+							</div>
+						)}
+
+						{(voiceEngine === "groq" || voiceEngine === "openai") && (
+							<div className="space-y-1.5">
+								<span className="block text-xs font-medium text-foreground">
+									{voiceEngine === "groq"
+										? "Groq API Key"
+										: "OpenAI API Key"}
+								</span>
+								<div className="relative flex items-center">
+									<Input
+										type={showApiKey ? "text" : "password"}
+										value={voiceApiKey}
+										onChange={e => void updateVoiceApiKey(e.target.value)}
+										placeholder={voiceEngine === "groq"
+											? "gsk_..."
+											: "sk-..."}
+										className="h-8 pr-8 font-mono text-xs"
+									/>
+									<button
+										type="button"
+										onClick={() => setShowApiKey(prev => !prev)}
+										className="absolute right-2 text-muted-foreground hover:text-foreground"
+										aria-label={showApiKey ? "Hide API key" : "Show API key"}
+									>
+										{showApiKey
+											? <EyeOff className="size-3.5" />
+											: <Eye className="size-3.5" />}
+									</button>
+								</div>
+								<p className="text-[11px] text-muted-foreground">
+									Stored locally on your device. Audio is sent directly to {voiceEngine === "groq"
+										? "Groq"
+										: "OpenAI"} for transcription.
+								</p>
+							</div>
+						)}
+
+						<div className="space-y-1.5">
+							<span className="block text-xs font-medium text-foreground">Spoken Language</span>
+							<Select
+								value={voiceLanguage}
+								onValueChange={val => void updateVoiceLanguage(val)}
+							>
+								<SelectTrigger className="h-8 text-xs">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{VOICE_LANGUAGES.map(lang => (
+										<SelectItem key={lang.code} value={lang.code} className="text-xs">
+											{lang.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+
+						<div className="space-y-2 border-t pt-3">
+							<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+								<div>
+									<p className="font-medium text-foreground">Play Start &amp; Stop Beep</p>
+									<p className="text-[11px] text-muted-foreground">
+										Audible chime when microphone recording turns on or off
+									</p>
+								</div>
+								<Checkbox
+									checked={voiceBeepEnabled}
+									onCheckedChange={checked => void updateVoiceBeepEnabled(Boolean(checked))}
+								/>
+							</label>
+							<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+								<div>
+									<p className="font-medium text-foreground">Prefix with Meeting Timestamp</p>
+									<p className="text-[11px] text-muted-foreground">
+										Prepend [HH:MM] before each dictated note segment
+									</p>
+								</div>
+								<Checkbox
+									checked={voiceIncludeTimestamp}
+									onCheckedChange={checked => void updateVoiceIncludeTimestamp(Boolean(checked))}
+								/>
+							</label>
+						</div>
 					</div>
 				)}
 

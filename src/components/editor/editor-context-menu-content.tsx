@@ -26,6 +26,8 @@ import {
 	ListOrdered,
 	ListTodo,
 	Lock,
+	Mic,
+	MicOff,
 	Minimize2,
 	PanelTop,
 	Pilcrow,
@@ -80,6 +82,7 @@ import { formatShortcut } from "@/lib/tauri";
 import { useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
 import { useTodoStore } from "@/store/todo.store";
+import { useVoiceStore } from "@/store/voice.store";
 
 import { useFileContext } from "../providers/file-provider";
 
@@ -104,9 +107,11 @@ export default function EditorContextMenuContent({
 		openFindBar,
 		editorDetailOpen,
 		editorDetailToggle,
+		toggleVoiceDictation,
 		requestCloseTab,
 		notify,
 	} = useFileContext();
+	const voiceStatus = useVoiceStore(state => state.status);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
@@ -571,6 +576,18 @@ export default function EditorContextMenuContent({
 				<Replace className="mr-2 size-3.5" />
 				Find &amp; Replace
 				<ContextMenuShortcut>{formatShortcut("Mod+H")}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem
+				disabled={voiceStatus === "loading" || voiceStatus === "transcribing"}
+				onClick={() => void toggleVoiceDictation()}
+			>
+				{voiceStatus === "recording"
+					? <MicOff className="mr-2 size-3.5 text-destructive" />
+					: <Mic className="mr-2 size-3.5" />}
+				{voiceStatus === "recording"
+					? "Stop Voice Dictation"
+					: "Voice Dictation"}
+				<ContextMenuShortcut>{formatShortcut("Ctrl+Shift+M")}</ContextMenuShortcut>
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />

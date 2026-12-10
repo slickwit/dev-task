@@ -4,6 +4,7 @@ import { z } from "zod";
 import { create } from "zustand";
 
 import type { TCustomTheme } from "@/lib/custom-theme";
+import type { TVoiceEngine, TVoiceLocalModel } from "@/lib/voice-transcription";
 
 import {
 	applyCustomThemeVarsToDom,
@@ -94,6 +95,12 @@ export const confirmCloseUnsavedSchema = z.boolean();
 export const closeToTraySchema = z.boolean();
 export const spellCheckSchema = z.boolean();
 export const showWordCountSchema = z.boolean();
+export const voiceEngineSchema = z.enum(["local", "groq", "openai"]);
+export const voiceLocalModelSchema = z.enum(["tiny.en", "base.en", "tiny"]);
+export const voiceApiKeySchema = z.string().max(512);
+export const voiceLanguageSchema = z.string().min(2).max(12);
+export const voiceBeepEnabledSchema = z.boolean();
+export const voiceIncludeTimestampSchema = z.boolean();
 export const customThemesListSchema = z.array(customThemeSchema);
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
@@ -114,6 +121,12 @@ interface ISettingState {
 	showWordCount: boolean;
 	confirmCloseUnsaved: boolean;
 	closeToTray: boolean;
+	voiceEngine: TVoiceEngine;
+	voiceLocalModel: TVoiceLocalModel;
+	voiceApiKey: string;
+	voiceLanguage: string;
+	voiceBeepEnabled: boolean;
+	voiceIncludeTimestamp: boolean;
 	_hasHydrated: boolean;
 }
 
@@ -131,6 +144,12 @@ const defaultState: ISettingState = {
 	showWordCount: true,
 	confirmCloseUnsaved: true,
 	closeToTray: true,
+	voiceEngine: "local",
+	voiceLocalModel: "tiny.en",
+	voiceApiKey: "",
+	voiceLanguage: "en",
+	voiceBeepEnabled: true,
+	voiceIncludeTimestamp: false,
 	_hasHydrated: false,
 };
 
@@ -150,6 +169,12 @@ interface ISettingAction {
 	updateShowWordCount: (show: boolean) => Promise<void>;
 	updateConfirmCloseUnsaved: (confirm: boolean) => Promise<void>;
 	updateCloseToTray: (enabled: boolean) => Promise<void>;
+	updateVoiceEngine: (engine: TVoiceEngine) => Promise<void>;
+	updateVoiceLocalModel: (model: TVoiceLocalModel) => Promise<void>;
+	updateVoiceApiKey: (apiKey: string) => Promise<void>;
+	updateVoiceLanguage: (language: string) => Promise<void>;
+	updateVoiceBeepEnabled: (enabled: boolean) => Promise<void>;
+	updateVoiceIncludeTimestamp: (enabled: boolean) => Promise<void>;
 	resetSettings: () => Promise<void>;
 }
 
@@ -436,11 +461,62 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		}
 	},
 
+	updateVoiceEngine: async (voiceEngine) => {
+		set({ voiceEngine });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceEngine", voiceEngine);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateVoiceLocalModel: async (voiceLocalModel) => {
+		set({ voiceLocalModel });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceLocalModel", voiceLocalModel);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateVoiceApiKey: async (voiceApiKey) => {
+		const trimmed = voiceApiKey.trim();
+		set({ voiceApiKey: trimmed });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceApiKey", trimmed);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateVoiceLanguage: async (voiceLanguage) => {
+		set({ voiceLanguage });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceLanguage", voiceLanguage);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateVoiceBeepEnabled: async (voiceBeepEnabled) => {
+		set({ voiceBeepEnabled });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceBeepEnabled", voiceBeepEnabled);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateVoiceIncludeTimestamp: async (voiceIncludeTimestamp) => {
+		set({ voiceIncludeTimestamp });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceIncludeTimestamp", voiceIncludeTimestamp);
+			await tauriSettingStore.save();
+		}
+	},
+
 	resetSettings: async () => {
 		const preservedCustomThemes = get().customThemes;
+		const preservedVoiceApiKey = get().voiceApiKey;
 		set({
 			...defaultState,
 			customThemes: preservedCustomThemes,
+			voiceApiKey: preservedVoiceApiKey,
 			_hasHydrated: true,
 		});
 		applyResolvedThemeToDom(get());
@@ -459,6 +535,11 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 				tauriSettingStore.set("showWordCount", defaultState.showWordCount),
 				tauriSettingStore.set("confirmCloseUnsaved", defaultState.confirmCloseUnsaved),
 				tauriSettingStore.set("closeToTray", defaultState.closeToTray),
+				tauriSettingStore.set("voiceEngine", defaultState.voiceEngine),
+				tauriSettingStore.set("voiceLocalModel", defaultState.voiceLocalModel),
+				tauriSettingStore.set("voiceLanguage", defaultState.voiceLanguage),
+				tauriSettingStore.set("voiceBeepEnabled", defaultState.voiceBeepEnabled),
+				tauriSettingStore.set("voiceIncludeTimestamp", defaultState.voiceIncludeTimestamp),
 			]);
 			await tauriSettingStore.save();
 		}
@@ -493,6 +574,12 @@ async function hydrateSettingStore() {
 			rawDefaultCodeLang,
 			rawSpellCheck,
 			rawShowWordCount,
+			rawVoiceEngine,
+			rawVoiceLocalModel,
+			rawVoiceApiKey,
+			rawVoiceLanguage,
+			rawVoiceBeepEnabled,
+			rawVoiceIncludeTimestamp,
 		] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
 			tauriSettingStore.get("themeMode"),
@@ -507,6 +594,12 @@ async function hydrateSettingStore() {
 			tauriSettingStore.get("defaultCodeLanguage"),
 			tauriSettingStore.get("spellCheck"),
 			tauriSettingStore.get("showWordCount"),
+			tauriSettingStore.get("voiceEngine"),
+			tauriSettingStore.get("voiceLocalModel"),
+			tauriSettingStore.get("voiceApiKey"),
+			tauriSettingStore.get("voiceLanguage"),
+			tauriSettingStore.get("voiceBeepEnabled"),
+			tauriSettingStore.get("voiceIncludeTimestamp"),
 		]);
 
 		let preset: TThemeColorPreset = "default";
@@ -584,6 +677,36 @@ async function hydrateSettingStore() {
 			? parsedShowWordCount.data
 			: true;
 
+		const parsedVoiceEngine = voiceEngineSchema.safeParse(rawVoiceEngine);
+		const voiceEngine = parsedVoiceEngine.success
+			? parsedVoiceEngine.data
+			: "local";
+
+		const parsedVoiceLocalModel = voiceLocalModelSchema.safeParse(rawVoiceLocalModel);
+		const voiceLocalModel = parsedVoiceLocalModel.success
+			? parsedVoiceLocalModel.data
+			: "tiny.en";
+
+		const parsedVoiceApiKey = voiceApiKeySchema.safeParse(rawVoiceApiKey);
+		const voiceApiKey = parsedVoiceApiKey.success
+			? parsedVoiceApiKey.data
+			: "";
+
+		const parsedVoiceLanguage = voiceLanguageSchema.safeParse(rawVoiceLanguage);
+		const voiceLanguage = parsedVoiceLanguage.success
+			? parsedVoiceLanguage.data
+			: "en";
+
+		const parsedVoiceBeep = voiceBeepEnabledSchema.safeParse(rawVoiceBeepEnabled);
+		const voiceBeepEnabled = parsedVoiceBeep.success
+			? parsedVoiceBeep.data
+			: true;
+
+		const parsedVoiceTimestamp = voiceIncludeTimestampSchema.safeParse(rawVoiceIncludeTimestamp);
+		const voiceIncludeTimestamp = parsedVoiceTimestamp.success
+			? parsedVoiceTimestamp.data
+			: false;
+
 		useSettingStore.setState({
 			themeColorPreset: preset,
 			themeMode: mode,
@@ -598,6 +721,12 @@ async function hydrateSettingStore() {
 			showWordCount,
 			confirmCloseUnsaved,
 			closeToTray,
+			voiceEngine,
+			voiceLocalModel,
+			voiceApiKey,
+			voiceLanguage,
+			voiceBeepEnabled,
+			voiceIncludeTimestamp,
 		});
 		applyResolvedThemeToDom(useSettingStore.getState());
 		applyEditorTypographyToDom(useSettingStore.getState());

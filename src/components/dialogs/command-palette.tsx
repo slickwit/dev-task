@@ -10,6 +10,8 @@ import {
 	FolderOutput,
 	Lock,
 	LockOpen,
+	Mic,
+	MicOff,
 	Moon,
 	PanelTop,
 	Pin,
@@ -63,6 +65,7 @@ import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
+import { useVoiceStore } from "@/store/voice.store";
 
 // ----------------------------------------------------------------------
 
@@ -115,7 +118,8 @@ export default function CommandPalette({
 	const isActivePinned = Boolean(activeFile?.pinned);
 	const isActiveEncrypted = Boolean(activeFile?.encrypted);
 	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
-	const { openFindBar, openTagsDialog, openTrashDialog, openSettingsDialog } = useFileContext();
+	const { openFindBar, openTagsDialog, openTrashDialog, openSettingsDialog, toggleVoiceDictation } = useFileContext();
+	const voiceStatus = useVoiceStore(state => state.status);
 	const trashedCount = useFileStore(state => state.trashedFiles.length);
 	const editor = useEditorStore(state => state.editor);
 	const themeMode = useSettingStore(state => state.themeMode);
@@ -179,6 +183,21 @@ export default function CommandPalette({
 				shortcut: formatShortcut("Mod+Shift+T"),
 				icon: <CheckSquare className="size-4 text-primary" />,
 				onSelect: () => onOpenQuickAddTodo(),
+			},
+			{
+				id: "cmd:voice-dictation",
+				kind: "command",
+				title: voiceStatus === "recording"
+					? "Stop Voice Dictation"
+					: "Start Voice Dictation",
+				subtitle: voiceStatus === "recording"
+					? "Stop recording and transcribe into your note"
+					: "Record voice and transcribe into active or new note",
+				shortcut: formatShortcut("Ctrl+Shift+M"),
+				icon: voiceStatus === "recording"
+					? <MicOff className="size-4 text-destructive" />
+					: <Mic className="size-4 text-primary" />,
+				onSelect: () => toggleVoiceDictation(),
 			},
 			{
 				id: "cmd:open-todo",
@@ -521,6 +540,8 @@ export default function CommandPalette({
 		isActiveEncrypted,
 		isActiveUnlocked,
 		unlockedFileIds,
+		voiceStatus,
+		toggleVoiceDictation,
 		setTabById,
 		onOpenQuickAddTodo,
 		onToggleToolbar,
