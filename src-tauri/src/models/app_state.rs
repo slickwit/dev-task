@@ -1,9 +1,14 @@
-use std::sync::{atomic::AtomicBool, Mutex};
+use serde::Serialize;
+use std::{
+    collections::VecDeque,
+    sync::{atomic::AtomicBool, Mutex},
+};
 use tauri_plugin_global_shortcut::Shortcut;
 
 pub struct GlobalShortcutsInner {
     pub toggle_shortcut: Option<Shortcut>,
     pub voice_shortcut: Option<Shortcut>,
+    pub clipboard_shortcut: Option<Shortcut>,
 }
 
 pub struct GlobalShortcutsState(pub Mutex<GlobalShortcutsInner>);
@@ -13,6 +18,7 @@ impl Default for GlobalShortcutsState {
         Self(Mutex::new(GlobalShortcutsInner {
             toggle_shortcut: None,
             voice_shortcut: None,
+            clipboard_shortcut: None,
         }))
     }
 }
@@ -27,6 +33,37 @@ impl Default for AppTrayState {
         Self {
             close_to_tray: AtomicBool::new(true),
             is_quitting: AtomicBool::new(false),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipboardEntry {
+    pub id: String,
+    pub text: String,
+    pub kind: String,
+    pub preview: String,
+    pub char_count: usize,
+    pub copied_at: u64,
+}
+
+pub const MAX_CLIPBOARD_HISTORY: usize = 50;
+
+pub struct ClipboardHistoryState {
+    pub entries: Mutex<VecDeque<ClipboardEntry>>,
+    pub paused: AtomicBool,
+    pub last_seen_text: Mutex<String>,
+    pub next_seq: std::sync::atomic::AtomicU64,
+}
+
+impl Default for ClipboardHistoryState {
+    fn default() -> Self {
+        Self {
+            entries: Mutex::new(VecDeque::with_capacity(MAX_CLIPBOARD_HISTORY)),
+            paused: AtomicBool::new(false),
+            last_seen_text: Mutex::new(String::new()),
+            next_seq: std::sync::atomic::AtomicU64::new(1),
         }
     }
 }

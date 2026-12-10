@@ -5,6 +5,12 @@ import * as React from "react";
 import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
 import type { TFile } from "@/features/notes/store/file.store";
 
+import {
+	onClipboardHistoryUpdated,
+	onClipboardOpenRing,
+} from "@/features/clipboard/api/clipboard.api";
+import ClipboardRingDialog from "@/features/clipboard/components/clipboard-ring-dialog";
+import { useClipboardStore } from "@/features/clipboard/store/clipboard.store";
 import DiffDialog from "@/features/diff/components/diff-dialog";
 import { useDiffStore } from "@/features/diff/store/diff.store";
 import { useEditorStore } from "@/features/editor/store/editor.store";
@@ -538,6 +544,49 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		};
 	}, [toggleVoiceDictation]);
 
+	// Sync live clipboard history updates & Rust global shortcut Ctrl+Shift+V
+	React.useEffect(() => {
+		if (!isTauri()) {
+			return;
+		}
+		void useClipboardStore.getState().refresh();
+		let active = true;
+		let unlistenUpdated: (() => void) | null = null;
+		let unlistenOpen: (() => void) | null = null;
+
+		void onClipboardHistoryUpdated((entries) => {
+			if (active) {
+				useClipboardStore.getState().setItems(entries);
+			}
+		}).then((fn) => {
+			if (active) {
+				unlistenUpdated = fn;
+			}
+			else {
+				fn();
+			}
+		});
+
+		void onClipboardOpenRing(() => {
+			if (active) {
+				useClipboardStore.getState().openRing();
+			}
+		}).then((fn) => {
+			if (active) {
+				unlistenOpen = fn;
+			}
+			else {
+				fn();
+			}
+		});
+
+		return () => {
+			active = false;
+			unlistenUpdated?.();
+			unlistenOpen?.();
+		};
+	}, []);
+
 	const hydrated = useFileStore(state => state._hasHydrated);
 	const activeTabId = useFileStore(state => state.activeTabId);
 	const addFile = useFileStore(state => state.addFile);
@@ -830,6 +879,11 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			void toggleVoiceDictation();
 			return;
 		}
+		if (!isTauri() && matchesShortcut(e, shortcuts.globalClipboardRing)) {
+			e.preventDefault();
+			useClipboardStore.getState().toggleRing();
+			return;
+		}
 
 		// Quick tab jump Mod+1..9
 		if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) {
@@ -914,6 +968,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			/>
 			<SnippetsDialog onNotify={notify} />
 			<DiffDialog />
+			<ClipboardRingDialog onNotify={notify} />
 			<EncryptNoteDialog
 				file={pendingEncryptFile}
 				onClose={() => setPendingEncryptFile(null)}

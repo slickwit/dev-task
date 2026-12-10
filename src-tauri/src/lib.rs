@@ -1,14 +1,19 @@
 use std::sync::atomic::Ordering;
 
 use commands::{
+    clipboard::{
+        clear_clipboard_history, copy_clipboard_item, get_clipboard_history,
+        remove_clipboard_item, set_clipboard_paused,
+    },
     notes::{decrypt_note, encrypt_note},
     settings::{set_close_to_tray, settings_create_window, update_global_shortcuts},
     shell::{close_splashscreen, hide_main_window, quit_app},
     todos::todo_create_window,
 };
-use models::app_state::{AppTrayState, GlobalShortcutsState};
+use models::app_state::{AppTrayState, ClipboardHistoryState, GlobalShortcutsState};
 use services::{
-    tray_service::{emit_voice_toggle, setup_tray_and_default_shortcuts},
+    clipboard_service::spawn_clipboard_watcher,
+    tray_service::{emit_clipboard_open, emit_voice_toggle, setup_tray_and_default_shortcuts},
     window_service::toggle_main_window,
 };
 use tauri::{Manager, WindowEvent};
@@ -23,6 +28,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppTrayState::default())
         .manage(GlobalShortcutsState::default())
+        .manage(ClipboardHistoryState::default())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -31,7 +37,7 @@ pub fn run() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        let (is_toggle, is_voice) = app
+                        let (is_toggle, is_voice, is_clipboard) = app
                             .try_state::<GlobalShortcutsState>()
                             .map(|s| {
                                 s.0.lock()
@@ -39,16 +45,19 @@ pub fn run() {
                                         (
                                             guard.toggle_shortcut.as_ref() == Some(shortcut),
                                             guard.voice_shortcut.as_ref() == Some(shortcut),
+                                            guard.clipboard_shortcut.as_ref() == Some(shortcut),
                                         )
                                     })
-                                    .unwrap_or((false, false))
+                                    .unwrap_or((false, false, false))
                             })
-                            .unwrap_or((false, false));
+                            .unwrap_or((false, false, false));
 
                         if is_toggle {
                             toggle_main_window(app);
                         } else if is_voice {
                             emit_voice_toggle(app);
+                        } else if is_clipboard {
+                            emit_clipboard_open(app);
                         }
                     }
                 })
@@ -56,6 +65,7 @@ pub fn run() {
         )
         .setup(|app| {
             setup_tray_and_default_shortcuts(app)?;
+            spawn_clipboard_watcher(app.handle().clone());
 
             // Safety fallback: ensure main window always appears even if frontend fails to signal ready
             let fallback_handle = app.handle().clone();
@@ -97,7 +107,12 @@ pub fn run() {
             quit_app,
             close_splashscreen,
             encrypt_note,
-            decrypt_note
+            decrypt_note,
+            get_clipboard_history,
+            clear_clipboard_history,
+            remove_clipboard_item,
+            set_clipboard_paused,
+            copy_clipboard_item
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

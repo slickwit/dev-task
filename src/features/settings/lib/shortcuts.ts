@@ -9,6 +9,7 @@ export type ShortcutCategory = "global" | "files" | "editor" | "workspace";
 export type ShortcutActionId
 	= | "globalToggleApp"
 		| "globalVoiceDictation"
+		| "globalClipboardRing"
 		| "newTab"
 		| "closeTab"
 		| "save"
@@ -56,6 +57,14 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
 		description: "Start or stop live voice dictation even while unfocused",
 		category: "global",
 		defaultCombo: "Ctrl+Shift+M",
+		isGlobal: true,
+	},
+	{
+		id: "globalClipboardRing",
+		label: "Open Clipboard History Ring",
+		description: "Summon DevTask~ and open your Developer Clipboard History Ring",
+		category: "global",
+		defaultCombo: "Ctrl+Shift+V",
 		isGlobal: true,
 	},
 

@@ -2,6 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { Code, ExternalLink, Search } from "lucide-react";
 import { useCallback } from "react";
 
+import { useClipboardStore } from "@/features/clipboard/store/clipboard.store";
 import { useDiffStore } from "@/features/diff/store/diff.store";
 import {
 	applySelectionTransform,
@@ -603,6 +604,13 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								>
 									Snippets Vault
 									<MenubarShortcut>{displayShortcut(shortcuts.openSnippets)}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									onClick={() => useClipboardStore.getState().openRing()}
+								>
+									Clipboard History Ring
+									<MenubarShortcut>{displayShortcut(shortcuts.globalClipboardRing)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem className="text-xs" onClick={() => void handleOpenTodo()}>
 									Open Todo Window

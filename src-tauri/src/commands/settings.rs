@@ -16,35 +16,41 @@ pub fn set_close_to_tray(state: tauri::State<'_, AppTrayState>, enabled: bool) {
     state.close_to_tray.store(enabled, Ordering::Relaxed);
 }
 
+fn parse_optional_shortcut(raw: &str, label: &str) -> Result<Option<Shortcut>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    Shortcut::from_str(trimmed)
+        .map(Some)
+        .map_err(|e| format!("Invalid {label} shortcut \"{trimmed}\": {e}"))
+}
+
 #[tauri::command]
 pub fn update_global_shortcuts(
     app: tauri::AppHandle,
     state: tauri::State<'_, GlobalShortcutsState>,
     toggle_app: String,
     voice_dictation: String,
+    clipboard_ring: Option<String>,
 ) -> Result<(), String> {
-    let next_toggle = if toggle_app.trim().is_empty() {
-        None
-    } else {
-        Some(
-            Shortcut::from_str(toggle_app.trim())
-                .map_err(|e| format!("Invalid Show/Hide shortcut \"{toggle_app}\": {e}"))?,
-        )
+    let next_toggle = parse_optional_shortcut(&toggle_app, "Show/Hide")?;
+    let next_voice = parse_optional_shortcut(&voice_dictation, "Voice Dictation")?;
+    let next_clipboard = match clipboard_ring.as_deref() {
+        Some(raw) => parse_optional_shortcut(raw, "Clipboard Ring")?,
+        None => None,
     };
 
-    let next_voice = if voice_dictation.trim().is_empty() {
-        None
-    } else {
-        Some(
-            Shortcut::from_str(voice_dictation.trim()).map_err(|e| {
-                format!("Invalid Voice Dictation shortcut \"{voice_dictation}\": {e}")
-            })?,
-        )
-    };
-
-    if let (Some(t), Some(v)) = (next_toggle, next_voice) {
-        if t == v {
-            return Err("Global shortcuts cannot use the same key combination.".to_string());
+    // Ensure non-empty global shortcuts are distinct
+    let active: Vec<Shortcut> = [next_toggle, next_voice, next_clipboard]
+        .into_iter()
+        .flatten()
+        .collect();
+    for i in 0..active.len() {
+        for j in (i + 1)..active.len() {
+            if active[i] == active[j] {
+                return Err("Global shortcuts cannot use the same key combination.".to_string());
+            }
         }
     }
 
@@ -55,47 +61,53 @@ pub fn update_global_shortcuts(
 
     let prev_toggle = guard.toggle_shortcut;
     let prev_voice = guard.voice_shortcut;
+    let prev_clipboard = if clipboard_ring.is_some() {
+        guard.clipboard_shortcut
+    } else {
+        None
+    };
 
     let gs = app.global_shortcut();
-    if let Some(old) = prev_toggle {
-        let _ = gs.unregister(old);
-    }
-    if let Some(old) = prev_voice {
+    for old in [prev_toggle, prev_voice, prev_clipboard].into_iter().flatten() {
         let _ = gs.unregister(old);
     }
 
-    if let Some(s) = next_toggle {
-        if let Err(err) = gs.register(s) {
-            if let Some(old) = prev_toggle {
-                let _ = gs.register(old);
-            }
-            if let Some(old) = prev_voice {
-                let _ = gs.register(old);
-            }
-            return Err(format!(
-                "Could not register \"{toggle_app}\" globally (it may already be in use by another app): {err}"
-            ));
-        }
-    }
+    let mut newly_registered: Vec<Shortcut> = Vec::new();
+    let targets = [
+        (next_toggle, toggle_app.as_str()),
+        (next_voice, voice_dictation.as_str()),
+        (
+            if clipboard_ring.is_some() {
+                next_clipboard
+            } else {
+                None
+            },
+            clipboard_ring.as_deref().unwrap_or(""),
+        ),
+    ];
 
-    if let Some(s) = next_voice {
-        if let Err(err) = gs.register(s) {
-            if let Some(t) = next_toggle {
-                let _ = gs.unregister(t);
+    for (maybe_shortcut, raw_label) in targets {
+        let Some(shortcut) = maybe_shortcut else {
+            continue;
+        };
+        if let Err(err) = gs.register(shortcut) {
+            for s in newly_registered {
+                let _ = gs.unregister(s);
             }
-            if let Some(old) = prev_toggle {
-                let _ = gs.register(old);
-            }
-            if let Some(old) = prev_voice {
+            for old in [prev_toggle, prev_voice, prev_clipboard].into_iter().flatten() {
                 let _ = gs.register(old);
             }
             return Err(format!(
-                "Could not register \"{voice_dictation}\" globally (it may already be in use by another app): {err}"
+                "Could not register \"{raw_label}\" globally (it may already be in use by another app): {err}"
             ));
         }
+        newly_registered.push(shortcut);
     }
 
     guard.toggle_shortcut = next_toggle;
     guard.voice_shortcut = next_voice;
+    if clipboard_ring.is_some() {
+        guard.clipboard_shortcut = next_clipboard;
+    }
     Ok(())
 }

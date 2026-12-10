@@ -17,6 +17,7 @@ export async function syncCloseToTray(enabled: boolean): Promise<void> {
 export async function syncGlobalShortcuts(params: {
 	toggleApp: string;
 	voiceDictation: string;
+	clipboardRing: string;
 }): Promise<void> {
 	if (!isTauri()) {
 		return;

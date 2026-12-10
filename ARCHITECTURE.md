@@ -68,6 +68,12 @@ src/
     │   ├── lib/            # diff-engine.ts
     │   └── store/          # diff.store.ts
     │
+    ├── clipboard/          # Developer Clipboard History Ring (Ctrl+Shift+V, 50-item watcher, JSON/JWT auto-detect)
+    │   ├── api/            # clipboard.api.ts
+    │   ├── components/     # clipboard-ring-dialog.tsx
+    │   ├── lib/            # clipboard-detect.ts
+    │   └── store/          # clipboard.store.ts
+    │
     ├── settings/           # Dedicated Settings window, themes (built-in & custom), customizable keyboard shortcuts
     │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts)
     │   ├── components/     # settings-app, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog
@@ -89,10 +95,12 @@ src-tauri/src/
 ├── models/
 │   └── app_state.rs        # Managed state structs (AppTrayState, GlobalShortcutsState)
 ├── services/
+│   ├── clipboard_service.rs # Background arboard clipboard watcher & classifier
 │   ├── crypto_service.rs   # Pure Argon2id + AES-256-GCM encryption/decryption + unit tests
 │   ├── tray_service.rs     # System tray menu, tray click handlers, global voice event emitter
 │   └── window_service.rs   # Window creation/focus/toggle/quit helpers (main, todo, settings)
 └── commands/
+    ├── clipboard.rs        # get_clipboard_history, clear_clipboard_history, remove_clipboard_item, set_clipboard_paused, copy_clipboard_item
     ├── notes.rs            # encrypt_note, decrypt_note
     ├── settings.rs         # settings_create_window, set_close_to_tray, update_global_shortcuts
     ├── shell.rs            # hide_main_window, quit_app, close_splashscreen
@@ -112,6 +120,7 @@ UI components and Zustand stores **never** call raw `invoke(...)` or `listen(...
 | `features/settings/api/settings.api.ts` | `openSettingsWindow()`, `syncCloseToTray()`, `syncGlobalShortcuts()` | `commands/settings.rs` → `settings_create_window`, `set_close_to_tray`, `update_global_shortcuts` |
 | `features/shell/api/shell.api.ts` | `hideMainWindow()`, `quitApplication()`, `closeSplashscreen()` | `commands/shell.rs` → `hide_main_window`, `quit_app`, `close_splashscreen` |
 | `features/voice/api/voice.api.ts` | `onVoiceToggleShortcut()` | `services/tray_service.rs` → `"voice-toggle-recording"` event |
+| `features/clipboard/api/clipboard.api.ts` | `getClipboardHistory()`, `copyClipboardItem()`, `onClipboardOpenRing()` | `commands/clipboard.rs` & `"clipboard-history-updated"` / `"clipboard-open-ring"` events |
 
 ---
 

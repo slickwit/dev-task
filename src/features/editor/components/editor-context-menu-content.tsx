@@ -10,6 +10,7 @@ import {
 	CheckSquare,
 	Clipboard,
 	ClipboardCopy,
+	ClipboardList,
 	ClipboardType,
 	Clock,
 	Code,
@@ -54,6 +55,7 @@ import {
 	X,
 } from "lucide-react";
 
+import { useClipboardStore } from "@/features/clipboard/store/clipboard.store";
 import { useDiffStore } from "@/features/diff/store/diff.store";
 import {
 	applySelectionTransform,
@@ -118,6 +120,7 @@ export default function EditorContextMenuContent({
 	} = useFileContext();
 	const voiceStatus = useVoiceStore(state => state.status);
 	const openSnippetsShortcut = useSettingStore(state => state.shortcuts.openSnippets);
+	const clipboardShortcut = useSettingStore(state => state.shortcuts.globalClipboardRing);
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
@@ -565,6 +568,11 @@ export default function EditorContextMenuContent({
 			>
 				<FileDiff className="mr-2 size-3.5" />
 				{state.selectedText ? "Compare Selection in Diff Tool" : "Open Offline Diff Tool"}
+			</ContextMenuItem>
+			<ContextMenuItem onClick={() => useClipboardStore.getState().openRing()}>
+				<ClipboardList className="mr-2 size-3.5" />
+				Clipboard History Ring
+				<ContextMenuShortcut>{displayShortcut(clipboardShortcut)}</ContextMenuShortcut>
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />

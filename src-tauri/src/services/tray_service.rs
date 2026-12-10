@@ -18,9 +18,22 @@ pub fn default_voice_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyM)
 }
 
+pub fn default_clipboard_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyV)
+}
+
 pub fn emit_voice_toggle(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.emit("voice-toggle-recording", ());
+    }
+}
+
+pub fn emit_clipboard_open(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("clipboard-open-ring", ());
     }
 }
 
@@ -81,8 +94,10 @@ pub fn setup_tray_and_default_shortcuts(app: &mut tauri::App) -> tauri::Result<(
 
     let default_toggle = default_toggle_shortcut();
     let default_voice = default_voice_shortcut();
+    let default_clipboard = default_clipboard_shortcut();
     let mut registered_toggle = None;
     let mut registered_voice = None;
+    let mut registered_clipboard = None;
 
     if let Err(err) = app.global_shortcut().register(default_toggle) {
         eprintln!("Warning: could not register global shortcut Ctrl+Shift+Space: {err}");
@@ -94,11 +109,17 @@ pub fn setup_tray_and_default_shortcuts(app: &mut tauri::App) -> tauri::Result<(
     } else {
         registered_voice = Some(default_voice);
     }
+    if let Err(err) = app.global_shortcut().register(default_clipboard) {
+        eprintln!("Warning: could not register global shortcut Ctrl+Shift+V: {err}");
+    } else {
+        registered_clipboard = Some(default_clipboard);
+    }
 
     if let Some(gs_state) = app.try_state::<GlobalShortcutsState>() {
         if let Ok(mut guard) = gs_state.0.lock() {
             guard.toggle_shortcut = registered_toggle;
             guard.voice_shortcut = registered_voice;
+            guard.clipboard_shortcut = registered_clipboard;
         }
     }
 

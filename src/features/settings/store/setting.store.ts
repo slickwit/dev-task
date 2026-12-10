@@ -558,6 +558,7 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 				await syncGlobalShortcuts({
 					toggleApp: toTauriGlobalAccelerator(resolved.globalToggleApp),
 					voiceDictation: toTauriGlobalAccelerator(resolved.globalVoiceDictation),
+					clipboardRing: toTauriGlobalAccelerator(resolved.globalClipboardRing),
 				});
 			}
 			catch (err) {
@@ -600,6 +601,7 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 			await syncGlobalShortcuts({
 				toggleApp: toTauriGlobalAccelerator(defaultShortcuts.globalToggleApp),
 				voiceDictation: toTauriGlobalAccelerator(defaultShortcuts.globalVoiceDictation),
+				clipboardRing: toTauriGlobalAccelerator(defaultShortcuts.globalClipboardRing),
 			}).catch(() => { });
 			await Promise.all([
 				tauriSettingStore.set("themeColorPreset", defaultState.themeColorPreset),
@@ -859,10 +861,12 @@ async function hydrateSettingStore() {
 		if (
 			shortcuts.globalToggleApp !== DEFAULT_SHORTCUTS.globalToggleApp
 			|| shortcuts.globalVoiceDictation !== DEFAULT_SHORTCUTS.globalVoiceDictation
+			|| shortcuts.globalClipboardRing !== DEFAULT_SHORTCUTS.globalClipboardRing
 		) {
 			void syncGlobalShortcuts({
 				toggleApp: toTauriGlobalAccelerator(shortcuts.globalToggleApp),
 				voiceDictation: toTauriGlobalAccelerator(shortcuts.globalVoiceDictation),
+				clipboardRing: toTauriGlobalAccelerator(shortcuts.globalClipboardRing),
 			}).catch((error) => {
 				console.error("Failed to sync initial global shortcuts:", error);
 			});

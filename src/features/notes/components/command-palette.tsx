@@ -1,5 +1,6 @@
 import {
 	CheckSquare,
+	ClipboardList,
 	Code2,
 	Columns2,
 	Download,
@@ -34,6 +35,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
 
+import { useClipboardStore } from "@/features/clipboard/store/clipboard.store";
 import { useDiffStore } from "@/features/diff/store/diff.store";
 import {
 	applySelectionTransform,
@@ -133,6 +135,7 @@ export default function CommandPalette({
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
 	const openSnippetsShortcut = useSettingStore(state => state.shortcuts.openSnippets);
 	const openDiffShortcut = useSettingStore(state => state.shortcuts.openDiffTool);
+	const clipboardShortcut = useSettingStore(state => state.shortcuts.globalClipboardRing);
 	const toggleSplitShortcut = useSettingStore(state => state.shortcuts.toggleSplitView);
 	const snippets = useSnippetStore(state => state.snippets);
 	const splitTabId = useEditorStore(state => state.splitTabId);
@@ -206,6 +209,15 @@ export default function CommandPalette({
 				shortcut: displayShortcut(openSnippetsShortcut),
 				icon: <Code2 className="size-4 text-primary" />,
 				onSelect: () => useSnippetStore.getState().openSnippetsDialog(),
+			},
+			{
+				id: "cmd:clipboard-ring",
+				kind: "command",
+				title: "Open Clipboard History Ring",
+				subtitle: "Browse, decode JSON/JWT, and insert recently copied items",
+				shortcut: displayShortcut(clipboardShortcut),
+				icon: <ClipboardList className="size-4 text-primary" />,
+				onSelect: () => useClipboardStore.getState().openRing(),
 			},
 			{
 				id: "cmd:diff-tool",
