@@ -10,6 +10,7 @@ import EncryptNoteDialog from "@/components/dialogs/encrypt-note-dialog";
 import ManageTagsDialog from "@/components/dialogs/manage-tags-dialog";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import SelectiveExportDialog from "@/components/dialogs/selective-export-dialog";
+import SettingsDialog from "@/components/dialogs/settings-dialog";
 import TrashDialog from "@/components/dialogs/trash-dialog";
 import { useBoolean } from "@/hooks/use-boolean";
 import { useEventListener } from "@/hooks/use-event-listener";
@@ -39,6 +40,7 @@ interface IFileContext {
 	openTagsDialog: (id?: string) => void;
 	openSelectiveExport: () => void;
 	openTrashDialog: () => void;
+	openSettingsDialog: () => void;
 	requestCloseTab: (id?: string) => void;
 	requestCloseAllTabs: () => void;
 	notify: (feedback: ExportImportFeedback) => void;
@@ -89,6 +91,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const commandPaletteDialog = useBoolean(false);
 	const selectiveExportDialog = useBoolean(false);
 	const trashDialog = useBoolean(false);
+	const settingsDialog = useBoolean(false);
 	const [pendingClose, setPendingClose] = React.useState<{
 		mode: "single" | "all";
 		files: TFile[];
@@ -280,6 +283,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
+		// Allow Ctrl+, to open Global Settings
+		if (!e.shiftKey && !e.altKey && e.key === ",") {
+			e.preventDefault();
+			settingsDialog.onToggle();
+			return;
+		}
+
 		// Allow Ctrl+F (Find) and Ctrl+H (Find & Replace) inside the editor (skip when a modal dialog is open)
 		if (!e.shiftKey && !e.altKey && (key === "f" || key === "h")) {
 			const inDialog = e.target instanceof HTMLElement && Boolean(e.target.closest("[role='dialog']"));
@@ -395,6 +405,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openTagsDialog,
 		openSelectiveExport: selectiveExportDialog.onTrue,
 		openTrashDialog: trashDialog.onTrue,
+		openSettingsDialog: settingsDialog.onTrue,
 		requestCloseTab,
 		requestCloseAllTabs,
 		notify,
@@ -412,6 +423,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openTagsDialog,
 		selectiveExportDialog.onTrue,
 		trashDialog.onTrue,
+		settingsDialog.onTrue,
 		requestCloseTab,
 		requestCloseAllTabs,
 		notify,
@@ -442,6 +454,11 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			<TrashDialog
 				open={trashDialog.value}
 				onClose={trashDialog.onFalse}
+				onNotify={notify}
+			/>
+			<SettingsDialog
+				open={settingsDialog.value}
+				onClose={settingsDialog.onFalse}
 				onNotify={notify}
 			/>
 			<EncryptNoteDialog

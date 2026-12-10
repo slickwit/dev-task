@@ -27,6 +27,7 @@ const SHORTCUT_GROUPS = [
 		items: [
 			["Summon / Hide App (Global)", "Ctrl+Shift+Space"],
 			["Quick Search & Commands", "Mod+K"],
+			["Settings", "Mod+,"],
 			["Find in Note", "Mod+F"],
 			["Find & Replace", "Mod+H"],
 			["Slash Commands (in editor)", "/"],

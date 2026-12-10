@@ -78,6 +78,7 @@ import {
 import { NOTE_TEMPLATES } from "@/lib/slash-commands";
 import { formatShortcut } from "@/lib/tauri";
 import { useFileStore } from "@/store/file.store";
+import { useSettingStore } from "@/store/setting.store";
 import { useTodoStore } from "@/store/todo.store";
 
 import { useFileContext } from "../providers/file-provider";
@@ -345,7 +346,7 @@ export default function EditorContextMenuContent({
 						Heading 3
 					</ContextMenuItem>
 					<ContextMenuSeparator />
-					<ContextMenuItem onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
+					<ContextMenuItem onClick={() => editor.chain().focus().toggleCodeBlock({ language: useSettingStore.getState().defaultCodeLanguage }).run()}>
 						<CodeSquare className="mr-2 size-3.5" />
 						Code Block
 						<ContextMenuShortcut>{formatShortcut("Mod+Alt+C")}</ContextMenuShortcut>
@@ -516,7 +517,7 @@ export default function EditorContextMenuContent({
 				</ContextMenuSubContent>
 			</ContextMenuSub>
 
-			<ContextMenuItem onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
+			<ContextMenuItem onClick={() => editor.chain().focus().toggleCodeBlock({ language: useSettingStore.getState().defaultCodeLanguage }).run()}>
 				<Code className="mr-2 size-3.5" />
 				Toggle Code Block
 				<ContextMenuShortcut>{formatShortcut("Mod+Alt+C")}</ContextMenuShortcut>

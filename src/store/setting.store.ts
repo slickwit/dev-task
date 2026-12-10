@@ -30,6 +30,48 @@ export const SIDEBAR_MIN_WIDTH = 160;
 export const SIDEBAR_MAX_WIDTH = 400;
 export const SIDEBAR_DEFAULT_WIDTH = 192;
 
+export const EDITOR_FONT_MIN = 12;
+export const EDITOR_FONT_MAX = 20;
+export const EDITOR_FONT_DEFAULT = 14;
+
+export const CODE_FONT_MIN = 11;
+export const CODE_FONT_MAX = 16;
+export const CODE_FONT_DEFAULT = 13;
+
+export const LINE_HEIGHT_OPTIONS = ["compact", "comfortable", "relaxed"] as const;
+export const LINE_HEIGHT_VALUES: Record<(typeof LINE_HEIGHT_OPTIONS)[number], string> = {
+	compact: "1.45",
+	comfortable: "1.65",
+	relaxed: "1.85",
+};
+
+export const CODE_LANGUAGE_OPTIONS = [
+	"ts",
+	"js",
+	"json",
+	"bash",
+	"python",
+	"rs",
+	"sql",
+	"postgres",
+	"go",
+	"html",
+	"css",
+	"yaml",
+	"toml",
+	"markdown",
+	"php",
+	"java",
+	"csharp",
+	"cpp",
+	"ruby",
+	"dockerfile",
+	"powershell",
+	"shell",
+	"diff",
+	"ini",
+] as const;
+
 const tauriSettingStore = new LazyStore(".settings.dat", { autoSave: 600 });
 
 export const themePresetSchema = z.enum([
@@ -44,12 +86,19 @@ export const themePresetSchema = z.enum([
 ]);
 export const themeModeSchema = z.enum(THEME_MODES);
 export const sidebarWidthSchema = z.number().min(SIDEBAR_MIN_WIDTH).max(SIDEBAR_MAX_WIDTH);
+export const editorFontSizeSchema = z.number().min(EDITOR_FONT_MIN).max(EDITOR_FONT_MAX);
+export const codeFontSizeSchema = z.number().min(CODE_FONT_MIN).max(CODE_FONT_MAX);
+export const editorLineHeightSchema = z.enum(LINE_HEIGHT_OPTIONS);
+export const defaultCodeLanguageSchema = z.string().min(1).max(24);
 export const confirmCloseUnsavedSchema = z.boolean();
 export const closeToTraySchema = z.boolean();
+export const spellCheckSchema = z.boolean();
+export const showWordCountSchema = z.boolean();
 export const customThemesListSchema = z.array(customThemeSchema);
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
 export type TThemeMode = z.infer<typeof themeModeSchema>;
+export type TEditorLineHeight = z.infer<typeof editorLineHeightSchema>;
 
 interface ISettingState {
 	themeColorPreset: TThemeColorPreset;
@@ -57,6 +106,12 @@ interface ISettingState {
 	customThemes: TCustomTheme[];
 	activeCustomThemeId: string | null;
 	sidebarWidth: number;
+	editorFontSize: number;
+	codeFontSize: number;
+	editorLineHeight: TEditorLineHeight;
+	defaultCodeLanguage: string;
+	spellCheck: boolean;
+	showWordCount: boolean;
 	confirmCloseUnsaved: boolean;
 	closeToTray: boolean;
 	_hasHydrated: boolean;
@@ -68,6 +123,12 @@ const defaultState: ISettingState = {
 	customThemes: [],
 	activeCustomThemeId: null,
 	sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
+	editorFontSize: EDITOR_FONT_DEFAULT,
+	codeFontSize: CODE_FONT_DEFAULT,
+	editorLineHeight: "comfortable",
+	defaultCodeLanguage: "ts",
+	spellCheck: false,
+	showWordCount: true,
 	confirmCloseUnsaved: true,
 	closeToTray: true,
 	_hasHydrated: false,
@@ -81,8 +142,28 @@ interface ISettingAction {
 	deleteCustomTheme: (id: string) => Promise<void>;
 	importCustomThemes: (incoming: TCustomTheme[], activateFirst?: boolean) => Promise<TCustomTheme[]>;
 	updateSidebarWidth: (width: number) => Promise<void>;
+	updateEditorFontSize: (size: number) => Promise<void>;
+	updateCodeFontSize: (size: number) => Promise<void>;
+	updateEditorLineHeight: (lineHeight: TEditorLineHeight) => Promise<void>;
+	updateDefaultCodeLanguage: (lang: string) => Promise<void>;
+	updateSpellCheck: (enabled: boolean) => Promise<void>;
+	updateShowWordCount: (show: boolean) => Promise<void>;
 	updateConfirmCloseUnsaved: (confirm: boolean) => Promise<void>;
 	updateCloseToTray: (enabled: boolean) => Promise<void>;
+	resetSettings: () => Promise<void>;
+}
+
+export function applyEditorTypographyToDom(state: Pick<
+	ISettingState,
+	"editorFontSize" | "codeFontSize" | "editorLineHeight"
+>) {
+	if (typeof document === "undefined") {
+		return;
+	}
+	const root = document.documentElement;
+	root.style.setProperty("--editor-font-size", `${state.editorFontSize}px`);
+	root.style.setProperty("--editor-code-font-size", `${state.codeFontSize}px`);
+	root.style.setProperty("--editor-line-height", LINE_HEIGHT_VALUES[state.editorLineHeight]);
 }
 
 export function resolveIsDarkMode(mode: TThemeMode): boolean {
@@ -282,6 +363,60 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		}
 	},
 
+	updateEditorFontSize: async (size) => {
+		const clamped = Math.round(Math.min(EDITOR_FONT_MAX, Math.max(EDITOR_FONT_MIN, size)));
+		set({ editorFontSize: clamped });
+		applyEditorTypographyToDom(get());
+		if (isTauri()) {
+			await tauriSettingStore.set("editorFontSize", clamped);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateCodeFontSize: async (size) => {
+		const clamped = Math.round(Math.min(CODE_FONT_MAX, Math.max(CODE_FONT_MIN, size)));
+		set({ codeFontSize: clamped });
+		applyEditorTypographyToDom(get());
+		if (isTauri()) {
+			await tauriSettingStore.set("codeFontSize", clamped);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateEditorLineHeight: async (lineHeight) => {
+		set({ editorLineHeight: lineHeight });
+		applyEditorTypographyToDom(get());
+		if (isTauri()) {
+			await tauriSettingStore.set("editorLineHeight", lineHeight);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateDefaultCodeLanguage: async (lang) => {
+		const normalized = lang.trim() || "ts";
+		set({ defaultCodeLanguage: normalized });
+		if (isTauri()) {
+			await tauriSettingStore.set("defaultCodeLanguage", normalized);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateSpellCheck: async (enabled) => {
+		set({ spellCheck: enabled });
+		if (isTauri()) {
+			await tauriSettingStore.set("spellCheck", enabled);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateShowWordCount: async (show) => {
+		set({ showWordCount: show });
+		if (isTauri()) {
+			await tauriSettingStore.set("showWordCount", show);
+			await tauriSettingStore.save();
+		}
+	},
+
 	updateConfirmCloseUnsaved: async (confirm) => {
 		set({ confirmCloseUnsaved: confirm });
 		if (isTauri()) {
@@ -300,6 +435,34 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 			await tauriSettingStore.save();
 		}
 	},
+
+	resetSettings: async () => {
+		const preservedCustomThemes = get().customThemes;
+		set({
+			...defaultState,
+			customThemes: preservedCustomThemes,
+			_hasHydrated: true,
+		});
+		applyResolvedThemeToDom(get());
+		applyEditorTypographyToDom(get());
+		if (isTauri()) {
+			await invoke("set_close_to_tray", { enabled: defaultState.closeToTray }).catch(() => {});
+			await Promise.all([
+				tauriSettingStore.set("themeColorPreset", defaultState.themeColorPreset),
+				tauriSettingStore.set("themeMode", defaultState.themeMode),
+				tauriSettingStore.set("activeCustomThemeId", null),
+				tauriSettingStore.set("editorFontSize", defaultState.editorFontSize),
+				tauriSettingStore.set("codeFontSize", defaultState.codeFontSize),
+				tauriSettingStore.set("editorLineHeight", defaultState.editorLineHeight),
+				tauriSettingStore.set("defaultCodeLanguage", defaultState.defaultCodeLanguage),
+				tauriSettingStore.set("spellCheck", defaultState.spellCheck),
+				tauriSettingStore.set("showWordCount", defaultState.showWordCount),
+				tauriSettingStore.set("confirmCloseUnsaved", defaultState.confirmCloseUnsaved),
+				tauriSettingStore.set("closeToTray", defaultState.closeToTray),
+			]);
+			await tauriSettingStore.save();
+		}
+	},
 }));
 
 async function hydrateSettingStore() {
@@ -312,6 +475,7 @@ async function hydrateSettingStore() {
 			const mode = parsedLocalMode.success ? parsedLocalMode.data : "system";
 			useSettingStore.setState({ themeMode: mode });
 			applyResolvedThemeToDom(useSettingStore.getState());
+			applyEditorTypographyToDom(useSettingStore.getState());
 			return;
 		}
 
@@ -323,6 +487,12 @@ async function hydrateSettingStore() {
 			rawCloseToTray,
 			rawCustomThemes,
 			rawActiveCustomId,
+			rawEditorFontSize,
+			rawCodeFontSize,
+			rawLineHeight,
+			rawDefaultCodeLang,
+			rawSpellCheck,
+			rawShowWordCount,
 		] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
 			tauriSettingStore.get("themeMode"),
@@ -331,6 +501,12 @@ async function hydrateSettingStore() {
 			tauriSettingStore.get("closeToTray"),
 			tauriSettingStore.get("customThemes"),
 			tauriSettingStore.get("activeCustomThemeId"),
+			tauriSettingStore.get("editorFontSize"),
+			tauriSettingStore.get("codeFontSize"),
+			tauriSettingStore.get("editorLineHeight"),
+			tauriSettingStore.get("defaultCodeLanguage"),
+			tauriSettingStore.get("spellCheck"),
+			tauriSettingStore.get("showWordCount"),
 		]);
 
 		let preset: TThemeColorPreset = "default";
@@ -378,16 +554,53 @@ async function hydrateSettingStore() {
 			? rawActiveCustomId
 			: null;
 
+		const parsedEditorFontSize = editorFontSizeSchema.safeParse(rawEditorFontSize);
+		const editorFontSize = parsedEditorFontSize.success
+			? parsedEditorFontSize.data
+			: EDITOR_FONT_DEFAULT;
+
+		const parsedCodeFontSize = codeFontSizeSchema.safeParse(rawCodeFontSize);
+		const codeFontSize = parsedCodeFontSize.success
+			? parsedCodeFontSize.data
+			: CODE_FONT_DEFAULT;
+
+		const parsedLineHeight = editorLineHeightSchema.safeParse(rawLineHeight);
+		const editorLineHeight = parsedLineHeight.success
+			? parsedLineHeight.data
+			: "comfortable";
+
+		const parsedDefaultCodeLang = defaultCodeLanguageSchema.safeParse(rawDefaultCodeLang);
+		const defaultCodeLanguage = parsedDefaultCodeLang.success
+			? parsedDefaultCodeLang.data
+			: "ts";
+
+		const parsedSpellCheck = spellCheckSchema.safeParse(rawSpellCheck);
+		const spellCheck = parsedSpellCheck.success
+			? parsedSpellCheck.data
+			: false;
+
+		const parsedShowWordCount = showWordCountSchema.safeParse(rawShowWordCount);
+		const showWordCount = parsedShowWordCount.success
+			? parsedShowWordCount.data
+			: true;
+
 		useSettingStore.setState({
 			themeColorPreset: preset,
 			themeMode: mode,
 			customThemes,
 			activeCustomThemeId,
 			sidebarWidth,
+			editorFontSize,
+			codeFontSize,
+			editorLineHeight,
+			defaultCodeLanguage,
+			spellCheck,
+			showWordCount,
 			confirmCloseUnsaved,
 			closeToTray,
 		});
 		applyResolvedThemeToDom(useSettingStore.getState());
+		applyEditorTypographyToDom(useSettingStore.getState());
 
 		void invoke("set_close_to_tray", { enabled: closeToTray }).catch((error) => {
 			console.error("Failed to sync initial closeToTray setting:", error);

@@ -17,6 +17,7 @@ import {
 	Replace,
 	Save,
 	Search,
+	Settings,
 	Sparkles,
 	Sun,
 	Tag,
@@ -114,7 +115,7 @@ export default function CommandPalette({
 	const isActivePinned = Boolean(activeFile?.pinned);
 	const isActiveEncrypted = Boolean(activeFile?.encrypted);
 	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
-	const { openFindBar, openTagsDialog, openTrashDialog } = useFileContext();
+	const { openFindBar, openTagsDialog, openTrashDialog, openSettingsDialog } = useFileContext();
 	const trashedCount = useFileStore(state => state.trashedFiles.length);
 	const editor = useEditorStore(state => state.editor);
 	const themeMode = useSettingStore(state => state.themeMode);
@@ -412,6 +413,15 @@ export default function CommandPalette({
 					]
 				: []),
 			{
+				id: "cmd:open-settings",
+				kind: "command",
+				title: "Open Settings",
+				subtitle: "Adjust editor font size, line height, theme, and behavior",
+				shortcut: formatShortcut("Mod+,"),
+				icon: <Settings className="size-4 text-primary" />,
+				onSelect: () => openSettingsDialog(),
+			},
+			{
 				id: "cmd:open-trash",
 				kind: "command",
 				title: trashedCount > 0
@@ -519,6 +529,7 @@ export default function CommandPalette({
 		openFindBar,
 		openTagsDialog,
 		openTrashDialog,
+		openSettingsDialog,
 		trashedCount,
 		editor,
 		onNotify,

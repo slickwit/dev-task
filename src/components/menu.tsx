@@ -69,6 +69,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 		openTagsDialog,
 		openSelectiveExport,
 		openTrashDialog,
+		openSettingsDialog,
 		notify,
 	} = useFileContext();
 	const aboutDialog = useBoolean(false);
@@ -195,6 +196,10 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 							<MenubarContent sideOffset={0} className="w-64 rounded-sm">
 								<MenubarItem className="text-xs" onClick={aboutDialog.onTrue}>
 									About DevTask~
+								</MenubarItem>
+								<MenubarItem className="text-xs" onClick={openSettingsDialog}>
+									Settings…
+									<MenubarShortcut>{formatShortcut("Mod+,")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarSeparator />
 								<MenubarCheckboxItem

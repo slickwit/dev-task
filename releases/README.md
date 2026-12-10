@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.13.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.13.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.13.0/dev-task_1.13.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.13.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.13.0/dev-task_1.13.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.13.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.13.0/dev-task_1.13.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.13.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.13.0/dev-task_1.13.0_x64.dmg) |
+
+### Highlights
+
+- **Global Settings (`Ctrl+,`):** Added a 3-tab **Settings** modal (**Editor**, **Appearance**, **Behavior**) accessible via `Ctrl+,`, **DevTask~ → Settings…**, and `Ctrl+K` — featuring live **Editor Font Size (`12px–20px`)**, **Code Block Font Size (`11px–16px`)**, **Line Height**, **Default Code Block Language**, **Spell Check**, **Show Word & Character Count**, theme mode/presets, **Close to System Tray**, **Confirm Closing Unsaved Tabs**, and **Reset Defaults**.
+
 ## v1.12.1
 
 ### Downloads

@@ -60,4 +60,31 @@ describe("setting store tray preference", () => {
 		expect(useSettingStore.getState().activeCustomThemeId).toBeNull();
 		expect(useSettingStore.getState().customThemes).toHaveLength(1);
 	});
+
+	it("clamps editor/code font sizes and resets settings while preserving custom themes", async () => {
+		await useSettingStore.getState().updateEditorFontSize(28);
+		expect(useSettingStore.getState().editorFontSize).toBe(20);
+		await useSettingStore.getState().updateEditorFontSize(8);
+		expect(useSettingStore.getState().editorFontSize).toBe(12);
+
+		await useSettingStore.getState().updateCodeFontSize(15);
+		await useSettingStore.getState().updateEditorLineHeight("compact");
+		await useSettingStore.getState().updateSpellCheck(true);
+		await useSettingStore.getState().updateShowWordCount(false);
+		await useSettingStore.getState().updateDefaultCodeLanguage("python");
+
+		expect(useSettingStore.getState().codeFontSize).toBe(15);
+		expect(useSettingStore.getState().editorLineHeight).toBe("compact");
+		expect(useSettingStore.getState().spellCheck).toBe(true);
+		expect(useSettingStore.getState().showWordCount).toBe(false);
+		expect(useSettingStore.getState().defaultCodeLanguage).toBe("python");
+
+		await useSettingStore.getState().resetSettings();
+		expect(useSettingStore.getState().editorFontSize).toBe(14);
+		expect(useSettingStore.getState().codeFontSize).toBe(13);
+		expect(useSettingStore.getState().editorLineHeight).toBe("comfortable");
+		expect(useSettingStore.getState().spellCheck).toBe(false);
+		expect(useSettingStore.getState().showWordCount).toBe(true);
+		expect(useSettingStore.getState().defaultCodeLanguage).toBe("ts");
+	});
 });

@@ -41,6 +41,7 @@ import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
+import { useSettingStore } from "@/store/setting.store";
 
 import { useFileContext } from "../providers/file-provider";
 import EditorContextMenuContent from "./editor-context-menu-content";
@@ -164,6 +165,8 @@ export default function Editor() {
 	const unlockFile = useFileStore(state => state.unlockFile);
 	const lockFile = useFileStore(state => state.lockFile);
 	const decryptFilePermanently = useFileStore(state => state.decryptFilePermanently);
+	const spellCheck = useSettingStore(state => state.spellCheck);
+	const showWordCount = useSettingStore(state => state.showWordCount);
 	const setEditor = useEditorStore(state => state.setEditor);
 	const {
 		editorDetailOpen,
@@ -502,7 +505,7 @@ export default function Editor() {
 														}
 													}}
 													className="min-h-0 flex-1 overflow-y-auto"
-													spellCheck={false}
+													spellCheck={spellCheck}
 												>
 													<EditorContent editor={editor} className="h-full" />
 												</div>
@@ -510,7 +513,7 @@ export default function Editor() {
 											<EditorContextMenuContent editor={editor} targetBlock={contextTargetBlock} />
 										</ContextMenu>
 									</div>
-									<EditorFooter editor={editor} />
+									{showWordCount && <EditorFooter editor={editor} />}
 								</div>
 							)
 					: (
@@ -800,7 +803,7 @@ function EditorHeader({ editor, open }: { editor: TipTapEditor; open: boolean })
 			</Button>
 			<Button
 				type="button"
-				onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+				onClick={() => editor.chain().focus().toggleCodeBlock({ language: useSettingStore.getState().defaultCodeLanguage }).run()}
 				className={cn("size-7 flex-shrink-0 rounded-none", state.isCodeBlock && "border-0 bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
 				variant="ghost"
 				size="icon"

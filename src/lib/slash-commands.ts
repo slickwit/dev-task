@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 
 import { generateUuid } from "@/lib/dev-utils";
+import { useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
 
@@ -138,7 +139,12 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
 		icon: "code",
 		keywords: ["code", "snippet", "pre", "fence"],
 		run: (editor, range) => {
-			editor.chain().focus().deleteRange(range).setCodeBlock().run();
+			editor
+				.chain()
+				.focus()
+				.deleteRange(range)
+				.setCodeBlock({ language: useSettingStore.getState().defaultCodeLanguage })
+				.run();
 		},
 	},
 	{
