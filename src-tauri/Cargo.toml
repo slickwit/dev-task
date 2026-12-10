@@ -1,6 +1,6 @@
 [package]
 name = "dev-task"
-version = "3.1.0"
+version = "3.2.0"
 description = "A desktop application built with the Tauri framework, leveraging React, Shadcn, and Rust. It was created to help developers keep track of their notes and code snippets efficiently."
 authors = ["Kenneth Ryan Dy"]
 edition = "2021"
@@ -33,5 +33,6 @@ serde_json = "1"
 aes-gcm = "0.10"
 arboard = "3"
 argon2 = "0.5"
+cpal = "0.15"
 base64 = "0.22"
 rand = "0.8"

@@ -1,4 +1,5 @@
-import { Loader2, Mic } from "lucide-react";
+import { isTauri } from "@tauri-apps/api/core";
+import { Headphones, Loader2, Mic } from "lucide-react";
 
 import { useFileContext } from "@/features/notes/providers/file-provider";
 import { displayShortcut } from "@/features/settings/lib/shortcuts";
@@ -16,10 +17,12 @@ function formatElapsed(totalSeconds: number): string {
 
 export default function VoiceMicButton({ className }: { className?: string }) {
 	const status = useVoiceStore(state => state.status);
+	const mode = useVoiceStore(state => state.mode);
 	const elapsedSeconds = useVoiceStore(state => state.elapsedSeconds);
 	const audioLevel = useVoiceStore(state => state.audioLevel);
 	const progressLabel = useVoiceStore(state => state.progressLabel);
 	const voiceShortcut = useSettingStore(state => state.shortcuts.globalVoiceDictation);
+	const showMeetingBtn = useSettingStore(state => state.voiceMeetingButtonEnabled);
 	const { toggleVoiceDictation } = useFileContext();
 
 	const shortcutHint = displayShortcut(voiceShortcut);
@@ -40,9 +43,11 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 					className,
 				)}
 				title={shortcutHint
-					? `Stop voice dictation (${shortcutHint})`
-					: "Stop voice dictation"}
-				aria-label="Stop voice dictation"
+					? `Stop ${mode === "meeting"
+						? "meeting audio"
+						: "voice dictation"} (${shortcutHint})`
+					: "Stop recording"}
+				aria-label="Stop recording"
 			>
 				<span className="relative flex size-4 items-center justify-center">
 					<span
@@ -53,8 +58,13 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 							boxShadow: `0 0 ${glowBlur}px ${glowSpread}px color-mix(in srgb, var(--primary) ${Math.round(30 + level * 55)}%, transparent)`,
 						}}
 					/>
-					<Mic className="relative size-3.5 text-primary" />
+					{mode === "meeting"
+						? <Headphones className="relative size-3.5 text-primary" />
+						: <Mic className="relative size-3.5 text-primary" />}
 				</span>
+				{mode === "meeting" && (
+					<span className="text-[10px] font-medium">Meeting</span>
+				)}
 				<span className="font-mono text-[11px] font-medium tabular-nums">
 					{formatElapsed(elapsedSeconds)}
 				</span>
@@ -83,20 +93,35 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 	}
 
 	return (
-		<button
-			type="button"
-			onClick={() => void toggleVoiceDictation()}
-			className={cn(
-				"inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-border/60 hover:bg-muted/60 hover:text-foreground",
-				className,
+		<div className="inline-flex items-center gap-1">
+			<button
+				type="button"
+				onClick={() => void toggleVoiceDictation("mic")}
+				className={cn(
+					"inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-border/60 hover:bg-muted/60 hover:text-foreground",
+					className,
+				)}
+				title={shortcutHint
+					? `Voice Dictation (${shortcutHint})`
+					: "Voice Dictation"}
+				aria-label="Start voice dictation"
+			>
+				<Mic className="size-3.5" />
+				<span className="text-[11px]">Dictate</span>
+			</button>
+
+			{showMeetingBtn && isTauri() && (
+				<button
+					type="button"
+					onClick={() => void toggleVoiceDictation("meeting")}
+					className="inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-border/60 hover:bg-muted/60 hover:text-foreground"
+					title="Optional: Capture Mic + System Meeting Audio (Zoom/Teams/Meet)"
+					aria-label="Start meeting audio capture"
+				>
+					<Headphones className="size-3.5" />
+					<span className="text-[11px]">Meeting</span>
+				</button>
 			)}
-			title={shortcutHint
-				? `Voice Dictation (${shortcutHint})`
-				: "Voice Dictation"}
-			aria-label="Start voice dictation"
-		>
-			<Mic className="size-3.5" />
-			<span className="text-[11px]">Dictate</span>
-		</button>
+		</div>
 	);
 }

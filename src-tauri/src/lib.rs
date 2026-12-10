@@ -9,10 +9,12 @@ use commands::{
     settings::{set_close_to_tray, settings_create_window, update_global_shortcuts},
     shell::{close_splashscreen, hide_main_window, quit_app},
     todos::todo_create_window,
+    voice::{drain_meeting_audio_16k, start_meeting_audio, stop_meeting_audio},
 };
 use models::app_state::{AppTrayState, ClipboardHistoryState, GlobalShortcutsState};
 use services::{
     clipboard_service::spawn_clipboard_watcher,
+    meeting_audio_service::MeetingAudioState,
     tray_service::{emit_clipboard_open, emit_voice_toggle, setup_tray_and_default_shortcuts},
     window_service::toggle_main_window,
 };
@@ -29,6 +31,7 @@ pub fn run() {
         .manage(AppTrayState::default())
         .manage(GlobalShortcutsState::default())
         .manage(ClipboardHistoryState::default())
+        .manage(MeetingAudioState::default())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -112,7 +115,10 @@ pub fn run() {
             clear_clipboard_history,
             remove_clipboard_item,
             set_clipboard_paused,
-            copy_clipboard_item
+            copy_clipboard_item,
+            start_meeting_audio,
+            drain_meeting_audio_16k,
+            stop_meeting_audio
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -4,6 +4,7 @@ import * as React from "react";
 
 import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
 import type { TFile } from "@/features/notes/store/file.store";
+import type { TVoiceMode } from "@/features/voice/store/voice.store";
 
 import {
 	onClipboardHistoryUpdated,
@@ -34,7 +35,12 @@ import { useSettingStore } from "@/features/settings/store/setting.store";
 import SnippetsDialog from "@/features/snippets/components/snippets-dialog";
 import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import QuickAddTodo from "@/features/todos/components/quick-add-todo";
-import { onVoiceToggleShortcut } from "@/features/voice/api/voice.api";
+import {
+	drainMeetingAudio16k,
+	onVoiceToggleShortcut,
+	startMeetingAudio,
+	stopMeetingAudio,
+} from "@/features/voice/api/voice.api";
 import { MicrophoneRecorder } from "@/features/voice/lib/audio-recorder";
 import { playMicErrorBeep, playMicStartBeep, playMicStopBeep } from "@/features/voice/lib/sound";
 import {
@@ -64,7 +70,7 @@ interface IFileContext {
 	openSelectiveExport: () => void;
 	openTrashDialog: () => void;
 	openSettingsDialog: () => void;
-	toggleVoiceDictation: () => Promise<void>;
+	toggleVoiceDictation: (mode?: TVoiceMode) => Promise<void>;
 	cancelVoiceDictation: () => Promise<void>;
 	requestCloseTab: (id?: string) => void;
 	requestCloseAllTabs: () => void;
@@ -129,7 +135,9 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const voiceTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 	const liveLoopRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 	const voiceStartedAtRef = React.useRef<number>(0);
+	const meetingChunksRef = React.useRef<Float32Array[]>([]);
 	const liveSessionRef = React.useRef<{
+		mode: TVoiceMode;
 		targetFileId: string | null;
 		createdNewNote: boolean;
 		segmentFrom: number | null;
@@ -170,6 +178,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				liveSessionRef.current.aborted = true;
 			}
 			void recorderRef.current?.cancel();
+			void stopMeetingAudio().catch(() => {});
 		};
 	}, []);
 
@@ -278,22 +287,59 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 
 	const runLiveTranscriptionTick = React.useCallback(async () => {
 		const session = liveSessionRef.current;
-		const recorder = recorderRef.current;
-		if (!session || session.aborted || session.inFlight || !recorder) {
+		if (!session || session.aborted || session.inFlight) {
 			return;
 		}
 
-		const stats = recorder.getSegmentStats();
-		if (!stats.hasSpeech || stats.durationSec < 0.7) {
-			return;
+		let samples: Float32Array;
+		let shouldCommit = false;
+
+		if (session.mode === "meeting") {
+			const fresh = await drainMeetingAudio16k();
+			if (fresh.length > 0) {
+				meetingChunksRef.current.push(fresh);
+				let sumSq = 0;
+				for (let i = 0; i < fresh.length; i++) {
+					sumSq += fresh[i] * fresh[i];
+				}
+				const rms = Math.sqrt(sumSq / fresh.length);
+				useVoiceStore.getState().setAudioLevel(Math.min(1, rms * 5.5));
+			}
+
+			const totalSamples = meetingChunksRef.current.reduce((acc, c) => acc + c.length, 0);
+			// Transcribe rolling ~2s+ chunks and commit every ~12s in meeting mode
+			if (totalSamples < 16000 * 1.6) {
+				return;
+			}
+			const merged = new Float32Array(totalSamples);
+			let offset = 0;
+			for (const chunk of meetingChunksRef.current) {
+				merged.set(chunk, offset);
+				offset += chunk.length;
+			}
+			samples = merged;
+			shouldCommit = totalSamples >= 16000 * 12;
+			if (shouldCommit) {
+				meetingChunksRef.current = [];
+			}
+		}
+		else {
+			const recorder = recorderRef.current;
+			if (!recorder) {
+				return;
+			}
+			const stats = recorder.getSegmentStats();
+			if (!stats.hasSpeech || stats.durationSec < 0.7) {
+				return;
+			}
+			// Auto-commit the sentence on a natural ~1.2s pause or after 15s of continuous speech
+			shouldCommit = (stats.silenceDurationSec >= 1.2 && stats.durationSec >= 1.2)
+				|| stats.durationSec >= 15;
+			samples = shouldCommit
+				? recorder.commitSegment()
+				: recorder.getSegmentAudio16k();
 		}
 
-		// Auto-commit the sentence on a natural ~1.2s pause or after 15s of continuous speech
-		const shouldCommit = (stats.silenceDurationSec >= 1.2 && stats.durationSec >= 1.2)
-			|| stats.durationSec >= 15;
-		const samples = shouldCommit
-			? recorder.commitSegment()
-			: recorder.getSegmentAudio16k();
 		const settings = useSettingStore.getState();
 
 		session.inFlight = true;
@@ -358,7 +404,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	}, [applyLiveSegmentText, notify]);
 
 	const cancelVoiceDictation = React.useCallback(async () => {
-		const { status } = useVoiceStore.getState();
+		const { status, mode } = useVoiceStore.getState();
 		if (status !== "recording") {
 			return;
 		}
@@ -367,7 +413,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			liveSessionRef.current = null;
 		}
 		stopVoiceTimers();
-		await recorderRef.current?.cancel();
+		meetingChunksRef.current = [];
+		if (mode === "meeting") {
+			await stopMeetingAudio().catch(() => {});
+		}
+		else {
+			await recorderRef.current?.cancel();
+		}
 		if (useSettingStore.getState().voiceBeepEnabled) {
 			playMicStopBeep();
 		}
@@ -375,7 +427,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		notify({ ok: true, message: "Voice recording cancelled." });
 	}, [notify, stopVoiceTimers]);
 
-	const toggleVoiceDictation = React.useCallback(async () => {
+	const toggleVoiceDictation = React.useCallback(async (requestedMode: TVoiceMode = "mic") => {
 		const voiceStore = useVoiceStore.getState();
 		const settings = useSettingStore.getState();
 
@@ -384,19 +436,29 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		}
 
 		if (voiceStore.status === "idle") {
-			if (!recorderRef.current) {
-				recorderRef.current = new MicrophoneRecorder();
-			}
 			try {
-				await recorderRef.current.start({
-					onLevel: level => useVoiceStore.getState().setAudioLevel(level),
-				});
+				let loopbackActive = false;
+				if (requestedMode === "meeting") {
+					meetingChunksRef.current = [];
+					const statusInfo = await startMeetingAudio({ includeMic: true, includeSystem: true });
+					loopbackActive = statusInfo.loopbackActive;
+					notify({ ok: true, message: statusInfo.message });
+				}
+				else {
+					if (!recorderRef.current) {
+						recorderRef.current = new MicrophoneRecorder();
+					}
+					await recorderRef.current.start({
+						onLevel: level => useVoiceStore.getState().setAudioLevel(level),
+					});
+				}
 				if (settings.voiceBeepEnabled) {
 					playMicStartBeep();
 				}
 
 				const editor = useEditorStore.getState().editor;
 				liveSessionRef.current = {
+					mode: requestedMode,
 					targetFileId: null,
 					createdNewNote: false,
 					segmentFrom: null,
@@ -410,17 +472,17 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				};
 
 				voiceStartedAtRef.current = Date.now();
-				voiceStore.setRecording();
+				voiceStore.setRecording(requestedMode, loopbackActive);
 				stopVoiceTimers();
 				voiceTimerRef.current = setInterval(() => {
 					const secs = Math.floor((Date.now() - voiceStartedAtRef.current) / 1000);
 					useVoiceStore.getState().setElapsedSeconds(secs);
 				}, 250);
 
-				if (settings.voiceLiveStreaming) {
+				if (settings.voiceLiveStreaming || requestedMode === "meeting") {
 					const pollMs = settings.voiceEngine === "local"
-						? 1500
-						: 1000;
+						? 1800
+						: 1100;
 					liveLoopRef.current = setInterval(() => {
 						void runLiveTranscriptionTick();
 					}, pollMs);
@@ -430,11 +492,12 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				if (settings.voiceBeepEnabled) {
 					playMicErrorBeep();
 				}
+				meetingChunksRef.current = [];
 				liveSessionRef.current = null;
 				voiceStore.reset();
 				const message = err instanceof Error
 					? err.message
-					: "Could not access microphone. Check OS microphone permissions.";
+					: "Could not start audio capture. Check OS audio permissions.";
 				notify({ ok: false, message });
 			}
 			return;
@@ -447,10 +510,31 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		}
 
 		const session = liveSessionRef.current;
-		const remainingStats = recorderRef.current?.getSegmentStats();
+		const activeMode = session?.mode ?? voiceStore.mode;
+		const remainingStats = activeMode === "mic"
+			? recorderRef.current?.getSegmentStats()
+			: undefined;
 
 		try {
-			const samples = await (recorderRef.current?.stop() ?? Promise.resolve(new Float32Array(0)));
+			let samples: Float32Array;
+			if (activeMode === "meeting") {
+				const tail = await stopMeetingAudio();
+				if (tail.length > 0) {
+					meetingChunksRef.current.push(tail);
+				}
+				const totalLen = meetingChunksRef.current.reduce((acc, c) => acc + c.length, 0);
+				samples = new Float32Array(totalLen);
+				let off = 0;
+				for (const chunk of meetingChunksRef.current) {
+					samples.set(chunk, off);
+					off += chunk.length;
+				}
+				meetingChunksRef.current = [];
+			}
+			else {
+				samples = await (recorderRef.current?.stop() ?? Promise.resolve(new Float32Array(0)));
+			}
+
 			const hasRemainingSpeech = remainingStats
 				? remainingStats.hasSpeech
 				: true;

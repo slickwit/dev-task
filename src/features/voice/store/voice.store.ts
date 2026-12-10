@@ -3,16 +3,19 @@ import { create } from "zustand";
 // ----------------------------------------------------------------------
 
 export type TVoiceStatus = "idle" | "recording" | "loading" | "transcribing";
+export type TVoiceMode = "mic" | "meeting";
 
 interface IVoiceState {
 	status: TVoiceStatus;
+	mode: TVoiceMode;
+	loopbackActive: boolean;
 	elapsedSeconds: number;
 	audioLevel: number;
 	progressLabel: string | null;
 }
 
 interface IVoiceActions {
-	setRecording: () => void;
+	setRecording: (mode?: TVoiceMode, loopbackActive?: boolean) => void;
 	setElapsedSeconds: (seconds: number) => void;
 	setAudioLevel: (level: number) => void;
 	setProgressLabel: (progressLabel: string | null) => void;
@@ -22,6 +25,8 @@ interface IVoiceActions {
 
 const initialState: IVoiceState = {
 	status: "idle",
+	mode: "mic",
+	loopbackActive: false,
 	elapsedSeconds: 0,
 	audioLevel: 0,
 	progressLabel: null,
@@ -30,8 +35,10 @@ const initialState: IVoiceState = {
 export const useVoiceStore = create<IVoiceState & IVoiceActions>()(set => ({
 	...initialState,
 
-	setRecording: () => set({
+	setRecording: (mode = "mic", loopbackActive = false) => set({
 		status: "recording",
+		mode,
+		loopbackActive,
 		elapsedSeconds: 0,
 		audioLevel: 0,
 		progressLabel: null,

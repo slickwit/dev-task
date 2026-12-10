@@ -97,6 +97,7 @@ src-tauri/src/
 ├── services/
 │   ├── clipboard_service.rs # Background arboard clipboard watcher & classifier
 │   ├── crypto_service.rs   # Pure Argon2id + AES-256-GCM encryption/decryption + unit tests
+│   ├── meeting_audio_service.rs # Optional cpal mic + system loopback 16 kHz PCM capture
 │   ├── tray_service.rs     # System tray menu, tray click handlers, global voice event emitter
 │   └── window_service.rs   # Window creation/focus/toggle/quit helpers (main, todo, settings)
 └── commands/
@@ -104,7 +105,8 @@ src-tauri/src/
     ├── notes.rs            # encrypt_note, decrypt_note
     ├── settings.rs         # settings_create_window, set_close_to_tray, update_global_shortcuts
     ├── shell.rs            # hide_main_window, quit_app, close_splashscreen
-    └── todos.rs            # todo_create_window
+    ├── todos.rs            # todo_create_window
+    └── voice.rs            # start_meeting_audio, drain_meeting_audio_16k, stop_meeting_audio
 ```
 
 ---
@@ -119,7 +121,7 @@ UI components and Zustand stores **never** call raw `invoke(...)` or `listen(...
 | `features/todos/api/todos.api.ts` | `openTodoWindow()` | `commands/todos.rs` → `todo_create_window` |
 | `features/settings/api/settings.api.ts` | `openSettingsWindow()`, `syncCloseToTray()`, `syncGlobalShortcuts()` | `commands/settings.rs` → `settings_create_window`, `set_close_to_tray`, `update_global_shortcuts` |
 | `features/shell/api/shell.api.ts` | `hideMainWindow()`, `quitApplication()`, `closeSplashscreen()` | `commands/shell.rs` → `hide_main_window`, `quit_app`, `close_splashscreen` |
-| `features/voice/api/voice.api.ts` | `onVoiceToggleShortcut()` | `services/tray_service.rs` → `"voice-toggle-recording"` event |
+| `features/voice/api/voice.api.ts` | `onVoiceToggleShortcut()`, `startMeetingAudio()`, `drainMeetingAudio16k()`, `stopMeetingAudio()` | `services/tray_service.rs` & `commands/voice.rs` |
 | `features/clipboard/api/clipboard.api.ts` | `getClipboardHistory()`, `copyClipboardItem()`, `onClipboardOpenRing()` | `commands/clipboard.rs` & `"clipboard-history-updated"` / `"clipboard-open-ring"` events |
 
 ---

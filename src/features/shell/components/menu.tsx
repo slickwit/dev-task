@@ -428,6 +428,17 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 										: "Voice Dictation"}
 									<MenubarShortcut>{displayShortcut(shortcuts.globalVoiceDictation)}</MenubarShortcut>
 								</MenubarItem>
+								{isTauri() && (
+									<MenubarItem
+										className="text-xs"
+										disabled={voiceStatus === "loading" || voiceStatus === "transcribing"}
+										onClick={() => void toggleVoiceDictation("meeting")}
+									>
+										{voiceStatus === "recording"
+											? "Stop Meeting Audio Capture"
+											: "Meeting Audio Capture (Mic + System)"}
+									</MenubarItem>
+								)}
 								<MenubarSeparator />
 								<MenubarSub>
 									<MenubarSubTrigger className="text-xs" disabled={!editor}>

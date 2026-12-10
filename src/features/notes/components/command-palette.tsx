@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import {
 	CheckSquare,
 	ClipboardList,
@@ -11,6 +12,7 @@ import {
 	FilePlus,
 	FolderInput,
 	FolderOutput,
+	Headphones,
 	Lock,
 	LockOpen,
 	Mic,
@@ -252,6 +254,20 @@ export default function CommandPalette({
 					: <Mic className="size-4 text-primary" />,
 				onSelect: () => toggleVoiceDictation(),
 			},
+			...(isTauri()
+				? [
+						{
+							id: "cmd:meeting-audio",
+							kind: "command" as const,
+							title: voiceStatus === "recording"
+								? "Stop Meeting Audio Capture"
+								: "Start Meeting Audio (Mic + System)",
+							subtitle: "Transcribe both your mic and system call audio (Zoom/Teams/Meet)",
+							icon: <Headphones className="size-4 text-primary" />,
+							onSelect: () => toggleVoiceDictation("meeting"),
+						},
+					]
+				: []),
 			{
 				id: "cmd:open-todo",
 				kind: "command",

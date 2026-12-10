@@ -23,6 +23,7 @@ import {
 	Heading1,
 	Heading2,
 	Heading3,
+	Headphones,
 	KeyRound,
 	Link2,
 	List,
@@ -631,6 +632,15 @@ export default function EditorContextMenuContent({
 					? "Stop Voice Dictation"
 					: "Voice Dictation"}
 				<ContextMenuShortcut>{formatShortcut("Ctrl+Shift+M")}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem
+				disabled={voiceStatus === "loading" || voiceStatus === "transcribing"}
+				onClick={() => void toggleVoiceDictation("meeting")}
+			>
+				<Headphones className="mr-2 size-3.5" />
+				{voiceStatus === "recording"
+					? "Stop Meeting Audio Capture"
+					: "Meeting Audio (Mic + System)"}
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />

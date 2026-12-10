@@ -110,6 +110,7 @@ export const voiceLanguageSchema = z.string().min(2).max(12);
 export const voiceBeepEnabledSchema = z.boolean();
 export const voiceIncludeTimestampSchema = z.boolean();
 export const voiceLiveStreamingSchema = z.boolean();
+export const voiceMeetingButtonEnabledSchema = z.boolean();
 export const customThemesListSchema = z.array(customThemeSchema);
 
 export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
@@ -138,6 +139,7 @@ interface ISettingState {
 	voiceBeepEnabled: boolean;
 	voiceIncludeTimestamp: boolean;
 	voiceLiveStreaming: boolean;
+	voiceMeetingButtonEnabled: boolean;
 	shortcuts: TShortcutMap;
 	_hasHydrated: boolean;
 }
@@ -164,6 +166,7 @@ const defaultState: ISettingState = {
 	voiceBeepEnabled: true,
 	voiceIncludeTimestamp: false,
 	voiceLiveStreaming: true,
+	voiceMeetingButtonEnabled: true,
 	shortcuts: { ...DEFAULT_SHORTCUTS },
 	_hasHydrated: false,
 };
@@ -192,6 +195,7 @@ interface ISettingAction {
 	updateVoiceBeepEnabled: (enabled: boolean) => Promise<void>;
 	updateVoiceIncludeTimestamp: (enabled: boolean) => Promise<void>;
 	updateVoiceLiveStreaming: (enabled: boolean) => Promise<void>;
+	updateVoiceMeetingButtonEnabled: (enabled: boolean) => Promise<void>;
 	updateShortcuts: (next: TShortcutMap) => Promise<{ ok: boolean; error?: string }>;
 	resetSettings: () => Promise<void>;
 }
@@ -551,6 +555,14 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		}
 	},
 
+	updateVoiceMeetingButtonEnabled: async (voiceMeetingButtonEnabled) => {
+		set({ voiceMeetingButtonEnabled });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceMeetingButtonEnabled", voiceMeetingButtonEnabled);
+			await tauriSettingStore.save();
+		}
+	},
+
 	updateShortcuts: async (next) => {
 		const resolved = resolveShortcuts(next);
 		if (isTauri()) {
@@ -621,6 +633,7 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 				tauriSettingStore.set("voiceBeepEnabled", defaultState.voiceBeepEnabled),
 				tauriSettingStore.set("voiceIncludeTimestamp", defaultState.voiceIncludeTimestamp),
 				tauriSettingStore.set("voiceLiveStreaming", defaultState.voiceLiveStreaming),
+				tauriSettingStore.set("voiceMeetingButtonEnabled", defaultState.voiceMeetingButtonEnabled),
 				tauriSettingStore.set("shortcuts", defaultShortcuts),
 			]);
 			await tauriSettingStore.save();
@@ -665,6 +678,7 @@ async function hydrateSettingStore() {
 			rawVoiceBeepEnabled,
 			rawVoiceIncludeTimestamp,
 			rawVoiceLiveStreaming,
+			rawVoiceMeetingButtonEnabled,
 			rawShortcuts,
 		] = await Promise.all([
 			tauriSettingStore.get("themeColorPreset"),
@@ -689,6 +703,7 @@ async function hydrateSettingStore() {
 			tauriSettingStore.get("voiceBeepEnabled"),
 			tauriSettingStore.get("voiceIncludeTimestamp"),
 			tauriSettingStore.get("voiceLiveStreaming"),
+			tauriSettingStore.get("voiceMeetingButtonEnabled"),
 			tauriSettingStore.get("shortcuts"),
 		]);
 
@@ -824,6 +839,11 @@ async function hydrateSettingStore() {
 			? parsedVoiceLiveStreaming.data
 			: true;
 
+		const parsedVoiceMeetingButton = voiceMeetingButtonEnabledSchema.safeParse(rawVoiceMeetingButtonEnabled);
+		const voiceMeetingButtonEnabled = parsedVoiceMeetingButton.success
+			? parsedVoiceMeetingButton.data
+			: true;
+
 		const parsedShortcuts = shortcutMapSchema.safeParse(rawShortcuts);
 		const shortcuts = resolveShortcuts(parsedShortcuts.success ? parsedShortcuts.data : undefined);
 
@@ -849,6 +869,7 @@ async function hydrateSettingStore() {
 			voiceBeepEnabled,
 			voiceIncludeTimestamp,
 			voiceLiveStreaming,
+			voiceMeetingButtonEnabled,
 			shortcuts,
 		});
 		applyResolvedThemeToDom(useSettingStore.getState());
@@ -1004,6 +1025,12 @@ async function hydrateSettingStore() {
 			const parsed = voiceLiveStreamingSchema.safeParse(value);
 			if (parsed.success) {
 				useSettingStore.setState({ voiceLiveStreaming: parsed.data });
+			}
+		});
+		void tauriSettingStore.onKeyChange<unknown>("voiceMeetingButtonEnabled", (value) => {
+			const parsed = voiceMeetingButtonEnabledSchema.safeParse(value);
+			if (parsed.success) {
+				useSettingStore.setState({ voiceMeetingButtonEnabled: parsed.data });
 			}
 		});
 		void tauriSettingStore.onKeyChange<unknown>("shortcuts", (value) => {

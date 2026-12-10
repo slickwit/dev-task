@@ -100,6 +100,7 @@ export default function SettingsApp() {
 	const voiceBeepEnabled = useSettingStore(state => state.voiceBeepEnabled);
 	const voiceIncludeTimestamp = useSettingStore(state => state.voiceIncludeTimestamp);
 	const voiceLiveStreaming = useSettingStore(state => state.voiceLiveStreaming);
+	const voiceMeetingButtonEnabled = useSettingStore(state => state.voiceMeetingButtonEnabled);
 	const shortcuts = useSettingStore(state => state.shortcuts);
 
 	const updateEditorFontSize = useSettingStore(state => state.updateEditorFontSize);
@@ -121,6 +122,7 @@ export default function SettingsApp() {
 	const updateVoiceBeepEnabled = useSettingStore(state => state.updateVoiceBeepEnabled);
 	const updateVoiceIncludeTimestamp = useSettingStore(state => state.updateVoiceIncludeTimestamp);
 	const updateVoiceLiveStreaming = useSettingStore(state => state.updateVoiceLiveStreaming);
+	const updateVoiceMeetingButtonEnabled = useSettingStore(state => state.updateVoiceMeetingButtonEnabled);
 	const resetSettings = useSettingStore(state => state.resetSettings);
 
 	const notify = useCallback((feedback: ExportImportFeedback) => {
@@ -710,6 +712,18 @@ export default function SettingsApp() {
 									<Checkbox
 										checked={voiceIncludeTimestamp}
 										onCheckedChange={checked => void updateVoiceIncludeTimestamp(Boolean(checked))}
+									/>
+								</label>
+								<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+									<div>
+										<p className="font-medium text-foreground">Show Meeting Audio Button (Mic + System)</p>
+										<p className="text-[11px] text-muted-foreground">
+											Show optional Meeting capture button beside Dictate to record call audio on headphones
+										</p>
+									</div>
+									<Checkbox
+										checked={voiceMeetingButtonEnabled}
+										onCheckedChange={checked => void updateVoiceMeetingButtonEnabled(Boolean(checked))}
 									/>
 								</label>
 							</div>
