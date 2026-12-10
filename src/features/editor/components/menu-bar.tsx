@@ -3,6 +3,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	ChevronUp,
+	Columns2,
 	FilePlus,
 	Lock,
 	LockOpen,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useEditorStore } from "@/features/editor/store/editor.store";
 import NewUpdateFile from "@/features/notes/components/new-update-file";
 import { getFileDisplayName } from "@/features/notes/lib/file-display";
 import { useFileContext } from "@/features/notes/providers/file-provider";
@@ -53,6 +55,9 @@ export default function EditorMenuBar() {
 	const setTabById = useFileStore(state => state.setTabById);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
 	const deleteFile = useFileStore(state => state.deleteFile);
+	const splitTabId = useEditorStore(state => state.splitTabId);
+	const openSplit = useEditorStore(state => state.openSplit);
+	const toggleSplit = useEditorStore(state => state.toggleSplit);
 	const tabStripRef = useRef<HTMLDivElement | null>(null);
 	const tabRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 	const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -281,6 +286,10 @@ export default function EditorMenuBar() {
 													</>
 												)}
 									</ContextMenuItem>
+									<ContextMenuItem onClick={() => openSplit(file.id)}>
+										<Columns2 className="mr-2 size-3.5" />
+										Open to the Right (Split)
+									</ContextMenuItem>
 									<ContextMenuItem onClick={newFileDialog.onTrue}>
 										<FilePlus className="mr-2 size-3.5" />
 										New File
@@ -335,6 +344,20 @@ export default function EditorMenuBar() {
 						<ChevronRight />
 					</Button>
 				)}
+				<Button
+					type="button"
+					className={cn(
+						"size-8 flex-shrink-0 rounded-none hover:bg-accent/50 hover:text-foreground",
+						splitTabId ? "text-primary" : "text-muted-foreground",
+					)}
+					variant="ghost"
+					size="icon"
+					onClick={() => toggleSplit(activeTabId, openedTabIds, files.map(f => f.id))}
+					title={splitTabId ? "Close Split View" : "Split Editor Side-by-Side"}
+					aria-label="Toggle Split Editor"
+				>
+					<Columns2 className="size-3.5" />
+				</Button>
 				<Button
 					type="button"
 					className="size-8 flex-shrink-0 rounded-none text-muted-foreground hover:bg-accent/50 hover:text-foreground"

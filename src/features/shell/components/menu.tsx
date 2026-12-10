@@ -2,6 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { Code, ExternalLink, Search } from "lucide-react";
 import { useCallback } from "react";
 
+import { useDiffStore } from "@/features/diff/store/diff.store";
 import {
 	applySelectionTransform,
 	convertTimestamp,
@@ -95,6 +96,9 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 	const updateCloseToTray = useSettingStore(state => state.updateCloseToTray);
 	const shortcuts = useSettingStore(state => state.shortcuts);
 	const editor = useEditorStore(state => state.editor);
+	const splitTabId = useEditorStore(state => state.splitTabId);
+	const toggleSplit = useEditorStore(state => state.toggleSplit);
+	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const activeFile = activeTabId
 		? files.find(f => f.id === activeTabId)
 		: undefined;
@@ -573,10 +577,25 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								>
 									Formatting Toolbar
 								</MenubarCheckboxItem>
+								<MenubarCheckboxItem
+									className="text-xs"
+									checked={Boolean(splitTabId)}
+									onCheckedChange={() => toggleSplit(activeTabId, openedTabIds, files.map(f => f.id))}
+								>
+									Split Editor View
+									<MenubarShortcut>{displayShortcut(shortcuts.toggleSplitView)}</MenubarShortcut>
+								</MenubarCheckboxItem>
 								<MenubarSeparator />
 								<MenubarItem className="text-xs" onClick={openCommandPalette}>
 									Quick Search
 									<MenubarShortcut>{displayShortcut(shortcuts.commandPalette)}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									onClick={() => useDiffStore.getState().openDiff()}
+								>
+									Text / JSON Diff Tool
+									<MenubarShortcut>{displayShortcut(shortcuts.openDiffTool)}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"

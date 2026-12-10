@@ -16,6 +16,7 @@ import {
 	Code2,
 	CodeSquare,
 	FileCode2,
+	FileDiff,
 	FilePlus,
 	Fingerprint,
 	Heading1,
@@ -53,6 +54,7 @@ import {
 	X,
 } from "lucide-react";
 
+import { useDiffStore } from "@/features/diff/store/diff.store";
 import {
 	applySelectionTransform,
 	convertTimestamp,
@@ -552,6 +554,17 @@ export default function EditorContextMenuContent({
 			>
 				<BookmarkPlus className="mr-2 size-3.5" />
 				Save Selection as Snippet
+			</ContextMenuItem>
+			<ContextMenuItem
+				onClick={() =>
+					useDiffStore.getState().openDiff(
+						state.selectedText
+							? { leftText: state.selectedText, leftLabel: "Selected Text" }
+							: undefined,
+					)}
+			>
+				<FileDiff className="mr-2 size-3.5" />
+				{state.selectedText ? "Compare Selection in Diff Tool" : "Open Offline Diff Tool"}
 			</ContextMenuItem>
 
 			<ContextMenuSeparator />

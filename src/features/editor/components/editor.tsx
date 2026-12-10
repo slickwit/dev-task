@@ -50,6 +50,7 @@ import EditorContextMenuContent from "./editor-context-menu-content";
 import FindReplaceBar from "./find-replace-bar";
 import EditorMenuBar from "./menu-bar";
 import SlashCommandMenu from "./slash-command-menu";
+import SplitEditorPane from "./split-editor-pane";
 import "./tiptap.css";
 
 // ----------------------------------------------------------------------
@@ -169,6 +170,7 @@ export default function Editor() {
 	const spellCheck = useSettingStore(state => state.spellCheck);
 	const showWordCount = useSettingStore(state => state.showWordCount);
 	const setEditor = useEditorStore(state => state.setEditor);
+	const splitTabId = useEditorStore(state => state.splitTabId);
 	const {
 		editorDetailOpen,
 		findBarOpen,
@@ -479,40 +481,43 @@ export default function Editor() {
 										</div>
 									)}
 									<EditorHeader editor={editor} open={editorDetailOpen} />
-									<div className="relative flex min-h-0 flex-1 flex-col">
-										<FindReplaceBar
-											editor={editor}
-											open={findBarOpen}
-											showReplace={findShowReplace}
-											activeTabId={activeTabId}
-											onToggleReplace={toggleFindReplace}
-											onClose={closeFindBar}
-										/>
-										<SlashCommandMenu editor={editor} />
-										<ContextMenu>
-											<ContextMenuTrigger asChild>
-												<div
-													ref={scrollContainerRef}
-													onContextMenu={(e) => {
-														const coords = editor.view.posAtCoords({
-															left: e.clientX,
-															top: e.clientY,
-														});
-														setContextTargetBlock(resolveTargetBlock(editor, coords?.pos ?? null));
-													}}
-													onScroll={(e) => {
-														if (!isSwitchingRef.current && activeIdRef.current) {
-															persistScroll(activeIdRef.current, e.currentTarget.scrollTop);
-														}
-													}}
-													className="min-h-0 flex-1 overflow-y-auto"
-													spellCheck={spellCheck}
-												>
-													<EditorContent editor={editor} className="h-full" />
-												</div>
-											</ContextMenuTrigger>
-											<EditorContextMenuContent editor={editor} targetBlock={contextTargetBlock} />
-										</ContextMenu>
+									<div className="flex min-h-0 flex-1 overflow-hidden">
+										<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+											<FindReplaceBar
+												editor={editor}
+												open={findBarOpen}
+												showReplace={findShowReplace}
+												activeTabId={activeTabId}
+												onToggleReplace={toggleFindReplace}
+												onClose={closeFindBar}
+											/>
+											<SlashCommandMenu editor={editor} />
+											<ContextMenu>
+												<ContextMenuTrigger asChild>
+													<div
+														ref={scrollContainerRef}
+														onContextMenu={(e) => {
+															const coords = editor.view.posAtCoords({
+																left: e.clientX,
+																top: e.clientY,
+															});
+															setContextTargetBlock(resolveTargetBlock(editor, coords?.pos ?? null));
+														}}
+														onScroll={(e) => {
+															if (!isSwitchingRef.current && activeIdRef.current) {
+																persistScroll(activeIdRef.current, e.currentTarget.scrollTop);
+															}
+														}}
+														className="min-h-0 flex-1 overflow-y-auto"
+														spellCheck={spellCheck}
+													>
+														<EditorContent editor={editor} className="h-full" />
+													</div>
+												</ContextMenuTrigger>
+												<EditorContextMenuContent editor={editor} targetBlock={contextTargetBlock} />
+											</ContextMenu>
+										</div>
+										{splitTabId && <SplitEditorPane />}
 									</div>
 									<EditorFooter editor={editor} showWordCount={showWordCount} />
 								</div>

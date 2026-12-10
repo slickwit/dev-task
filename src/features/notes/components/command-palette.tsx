@@ -1,10 +1,12 @@
 import {
 	CheckSquare,
 	Code2,
+	Columns2,
 	Download,
 	ExternalLink,
 	EyeOff,
 	File,
+	FileDiff,
 	FilePlus,
 	FolderInput,
 	FolderOutput,
@@ -32,6 +34,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
 
+import { useDiffStore } from "@/features/diff/store/diff.store";
 import {
 	applySelectionTransform,
 	convertTimestamp,
@@ -129,7 +132,12 @@ export default function CommandPalette({
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
 	const openSnippetsShortcut = useSettingStore(state => state.shortcuts.openSnippets);
+	const openDiffShortcut = useSettingStore(state => state.shortcuts.openDiffTool);
+	const toggleSplitShortcut = useSettingStore(state => state.shortcuts.toggleSplitView);
 	const snippets = useSnippetStore(state => state.snippets);
+	const splitTabId = useEditorStore(state => state.splitTabId);
+	const toggleSplit = useEditorStore(state => state.toggleSplit);
+	const openedTabIds = useFileStore(state => state.openedTabIds);
 
 	useEffect(() => {
 		if (open) {
@@ -198,6 +206,24 @@ export default function CommandPalette({
 				shortcut: displayShortcut(openSnippetsShortcut),
 				icon: <Code2 className="size-4 text-primary" />,
 				onSelect: () => useSnippetStore.getState().openSnippetsDialog(),
+			},
+			{
+				id: "cmd:diff-tool",
+				kind: "command",
+				title: "Open Offline Text / JSON Diff Tool",
+				subtitle: "Compare two JSON payloads, configs, or notes side-by-side",
+				shortcut: displayShortcut(openDiffShortcut),
+				icon: <FileDiff className="size-4 text-primary" />,
+				onSelect: () => useDiffStore.getState().openDiff(),
+			},
+			{
+				id: "cmd:toggle-split",
+				kind: "command",
+				title: splitTabId ? "Close Split Editor View" : "Toggle Split Editor View",
+				subtitle: "View and edit two notes side-by-side",
+				shortcut: displayShortcut(toggleSplitShortcut),
+				icon: <Columns2 className="size-4 text-primary" />,
+				onSelect: () => toggleSplit(activeTabId, openedTabIds, files.map(f => f.id)),
 			},
 			{
 				id: "cmd:voice-dictation",
@@ -564,6 +590,11 @@ export default function CommandPalette({
 		files,
 		snippets,
 		openSnippetsShortcut,
+		openDiffShortcut,
+		toggleSplitShortcut,
+		splitTabId,
+		toggleSplit,
+		openedTabIds,
 		activeTabId,
 		addFile,
 		saveFile,

@@ -26,6 +26,8 @@ export type ShortcutActionId
 		| "editTags"
 		| "toggleEncrypt"
 		| "toggleSidebar"
+		| "toggleSplitView"
+		| "openDiffTool"
 		| "openSnippets"
 		| "openSettings";
 
@@ -180,6 +182,20 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
 		description: "Show or hide the Explorer sidebar",
 		category: "workspace",
 		defaultCombo: "Mod+\\",
+	},
+	{
+		id: "toggleSplitView",
+		label: "Toggle Split Editor",
+		description: "Open or close a side-by-side second note pane",
+		category: "workspace",
+		defaultCombo: "Mod+Alt+\\",
+	},
+	{
+		id: "openDiffTool",
+		label: "Open Text / JSON Diff Tool",
+		description: "Compare two payloads, configs, or notes offline",
+		category: "workspace",
+		defaultCombo: "Mod+Shift+D",
 	},
 	{
 		id: "openSnippets",

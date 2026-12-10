@@ -5,6 +5,8 @@ import * as React from "react";
 import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
 import type { TFile } from "@/features/notes/store/file.store";
 
+import DiffDialog from "@/features/diff/components/diff-dialog";
+import { useDiffStore } from "@/features/diff/store/diff.store";
 import { useEditorStore } from "@/features/editor/store/editor.store";
 import CloseUnsavedTabDialog from "@/features/notes/components/close-unsaved-tab-dialog";
 import CommandPalette from "@/features/notes/components/command-palette";
@@ -725,6 +727,25 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
+		if (matchesShortcut(e, shortcuts.openDiffTool)) {
+			e.preventDefault();
+			const diffState = useDiffStore.getState();
+			if (diffState.open) {
+				diffState.closeDiff();
+			}
+			else {
+				diffState.openDiff();
+			}
+			return;
+		}
+
+		if (matchesShortcut(e, shortcuts.toggleSplitView)) {
+			e.preventDefault();
+			const { activeTabId: curActive, openedTabIds, files } = useFileStore.getState();
+			useEditorStore.getState().toggleSplit(curActive, openedTabIds, files.map(f => f.id));
+			return;
+		}
+
 		// Find & Find/Replace work inside the editor (skip when a modal dialog is open)
 		if (matchesShortcut(e, shortcuts.find) || matchesShortcut(e, shortcuts.findReplace)) {
 			const inDialog = e.target instanceof HTMLElement && Boolean(e.target.closest("[role='dialog']"));
@@ -892,6 +913,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onNotify={notify}
 			/>
 			<SnippetsDialog onNotify={notify} />
+			<DiffDialog />
 			<EncryptNoteDialog
 				file={pendingEncryptFile}
 				onClose={() => setPendingEncryptFile(null)}

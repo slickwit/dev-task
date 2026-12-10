@@ -40,8 +40,8 @@ src/
     │   ├── providers/      # file-provider.tsx (workspace shortcuts, dialogs, dictation target routing)
     │   └── store/          # file.store.ts (.files.dat persistence)
     │
-    ├── editor/             # TipTap rich-text editor, formatting toolbar, slash commands, find/replace, dev text tools
-    │   ├── components/     # editor, editor-context-menu-content, find-replace-bar, menu-bar, slash-command-menu
+    ├── editor/             # TipTap rich-text editor, split pane, formatting toolbar, slash commands, find/replace, dev text tools
+    │   ├── components/     # editor, split-editor-pane, editor-context-menu-content, find-replace-bar, menu-bar, slash-command-menu
     │   ├── extensions/     # TipTap extensions, lowlight code blocks, ProseMirror SearchReplace plugin
     │   ├── lib/            # dev-utils (JWT, Base64, JSON, UUID, timestamps), slash-commands & templates
     │   └── store/          # editor.store.ts (active TipTap instance ref)
@@ -62,6 +62,11 @@ src/
     │   ├── components/     # snippets-dialog.tsx
     │   ├── lib/            # snippet-variables.ts ({{var:default}} parser & starter seeds)
     │   └── store/          # snippet.store.ts
+    │
+    ├── diff/               # Offline Text & JSON Diff Tool (split/unified view, key sorting, inline token diff)
+    │   ├── components/     # diff-dialog.tsx
+    │   ├── lib/            # diff-engine.ts
+    │   └── store/          # diff.store.ts
     │
     ├── settings/           # Dedicated Settings window, themes (built-in & custom), customizable keyboard shortcuts
     │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts)
