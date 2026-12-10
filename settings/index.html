@@ -6,20 +6,57 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Settings - DevTask~</title>
     <style>
-      html, body {
+      html, body, #root {
+        height: 100%;
+        width: 100%;
         margin: 0;
+        overflow: hidden;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         background: #fcfcfd;
+        color: #181a24;
       }
       @media (prefers-color-scheme: dark) {
-        html, body {
+        html, body, #root {
           background: #14161f;
+          color: #e6e9f2;
         }
+      }
+      .boot-loader {
+        display: flex;
+        height: 100%;
+        width: 100%;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        user-select: none;
+      }
+      .boot-spinner {
+        width: 24px;
+        height: 24px;
+        border: 2.5px solid rgba(128, 138, 160, 0.25);
+        border-top-color: #3b82f6;
+        border-radius: 9999px;
+        animation: boot-spin 0.7s linear infinite;
+      }
+      .boot-label {
+        font-size: 12px;
+        opacity: 0.7;
+        letter-spacing: 0.01em;
+      }
+      @keyframes boot-spin {
+        to { transform: rotate(360deg); }
       }
     </style>
   </head>
 
   <body class="antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-loader" data-tauri-drag-region>
+        <div class="boot-spinner"></div>
+        <div class="boot-label">Loading Settings…</div>
+      </div>
+    </div>
     <script type="module" src="/src/windows/settings/main.tsx"></script>
   </body>
 </html>

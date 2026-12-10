@@ -122,14 +122,11 @@ pub fn open_settings_window(app: &tauri::AppHandle) -> Result<(), String> {
         .min_inner_size(620.0, 440.0)
         .decorations(false)
         .center()
-        .visible(false)
         .build()
         .map_err(|e| e.to_string())?
     };
 
-    // Newly created settings window stays hidden until React finishes hydrating & painting its theme
-    // (SettingsApp calls show() + setFocus() once ready, eliminating the white flash).
-    let _ = webview;
+    webview.set_focus().map_err(|e| e.to_string())?;
     Ok(())
 }
 

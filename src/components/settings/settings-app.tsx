@@ -6,6 +6,7 @@ import {
 	Eye,
 	EyeOff,
 	Keyboard,
+	Loader2,
 	Mic,
 	Minus,
 	Palette,
@@ -141,20 +142,6 @@ export default function SettingsApp() {
 		};
 	}, []);
 
-	// Reveal the Settings window only after hydration & first themed paint (prevents white flash)
-	useEffect(() => {
-		if (!hydrated) {
-			return;
-		}
-		const rafId = requestAnimationFrame(() => {
-			const win = getAppWindow();
-			if (win) {
-				void win.show().then(() => win.setFocus()).catch(() => {});
-			}
-		});
-		return () => cancelAnimationFrame(rafId);
-	}, [hydrated]);
-
 	const requestCloseWindow = useCallback(() => {
 		if (hasUnsavedShortcuts) {
 			setShowUnsavedDialog(true);
@@ -192,7 +179,12 @@ export default function SettingsApp() {
 	];
 
 	if (!hydrated) {
-		return null;
+		return (
+			<div className="flex h-screen w-screen flex-col items-center justify-center gap-3 bg-background text-foreground select-none" data-tauri-drag-region>
+				<Loader2 className="size-6 animate-spin text-primary" />
+				<span className="text-xs text-muted-foreground">Loading Settings…</span>
+			</div>
+		);
 	}
 
 	return (
