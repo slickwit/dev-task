@@ -161,8 +161,8 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 				className="titlebar z-50 grid h-9 w-full flex-shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b bg-sidebar pl-1.5"
 				data-tauri-drag-region
 			>
-				<div className="flex min-w-0 items-center">
-					<Menubar className="h-auto gap-0.5 space-x-0 rounded-none border-0 bg-transparent p-0 shadow-none">
+				<div className="flex h-full min-w-0 items-center" data-tauri-drag-region>
+					<Menubar className="h-auto gap-0.5 space-x-0 rounded-none border-0 bg-transparent p-0 shadow-none" data-tauri-drag-region>
 						<MenubarMenu>
 							<MenubarTrigger className="h-6 gap-1.5 rounded-md px-2 text-xs font-semibold text-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent">
 								<Code className="size-3.5 text-primary" />
@@ -394,7 +394,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 					</Button>
 				</div>
 
-				<div className="flex h-full items-center justify-end gap-2">
+				<div className="flex h-full items-center justify-end gap-2" data-tauri-drag-region>
 					<Button
 						type="button"
 						variant="ghost"

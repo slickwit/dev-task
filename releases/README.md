@@ -2,6 +2,22 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v1.7.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_1.7.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v1.7.0/dev-task_1.7.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_1.7.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v1.7.0/dev-task_1.7.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_1.7.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.7.0/dev-task_1.7.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_1.7.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v1.7.0/dev-task_1.7.0_x64.dmg) |
+
+### Highlights
+
+- **Native Startup Splashscreen:** Added a frameless, centered splashscreen window displaying the DevTask~ logo, brand wordmark, and loading bar (adapting to OS Light/Dark mode) while the workspace hydrates, with an automatic Rust fallback timer.
+- **Full-Width Titlebar Dragging:** Added `data-tauri-drag-region` across all empty zones of the 3-column titlebar so dragging anywhere in the open menu header space moves the window smoothly.
+
 ## v1.6.1
 
 ### Downloads

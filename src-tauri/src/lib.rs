@@ -2,8 +2,8 @@ use std::sync::atomic::Ordering;
 
 use crypto::{decrypt_note, encrypt_note};
 use handler::{
-    hide_main_window, open_todo_window, quit_app, quit_application, set_close_to_tray,
-    todo_create_window, toggle_main_window, AppTrayState,
+    close_splashscreen, hide_main_window, open_todo_window, quit_app, quit_application,
+    set_close_to_tray, todo_create_window, toggle_main_window, AppTrayState,
 };
 use tauri::{
     menu::{MenuBuilder, MenuItem, PredefinedMenuItem},
@@ -91,6 +91,15 @@ pub fn run() {
                 eprintln!("Warning: could not register global shortcut Ctrl+Shift+Space: {err}");
             }
 
+            // Safety fallback: ensure main window always appears even if frontend fails to signal ready
+            let fallback_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(5));
+                if fallback_handle.get_webview_window("splashscreen").is_some() {
+                    close_splashscreen(fallback_handle);
+                }
+            });
+
             Ok(())
         })
         .on_window_event(|window, event| match event {
@@ -115,6 +124,7 @@ pub fn run() {
             set_close_to_tray,
             hide_main_window,
             quit_app,
+            close_splashscreen,
             encrypt_note,
             decrypt_note
         ])
