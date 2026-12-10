@@ -72,7 +72,8 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 	const confirmCloseUnsaved = useSettingStore(state => state.confirmCloseUnsaved);
 	const voiceEngine = useSettingStore(state => state.voiceEngine);
 	const voiceLocalModel = useSettingStore(state => state.voiceLocalModel);
-	const voiceApiKey = useSettingStore(state => state.voiceApiKey);
+	const voiceGroqApiKey = useSettingStore(state => state.voiceGroqApiKey);
+	const voiceOpenAiApiKey = useSettingStore(state => state.voiceOpenAiApiKey);
 	const voiceLanguage = useSettingStore(state => state.voiceLanguage);
 	const voiceBeepEnabled = useSettingStore(state => state.voiceBeepEnabled);
 	const voiceIncludeTimestamp = useSettingStore(state => state.voiceIncludeTimestamp);
@@ -91,7 +92,8 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 	const updateConfirmCloseUnsaved = useSettingStore(state => state.updateConfirmCloseUnsaved);
 	const updateVoiceEngine = useSettingStore(state => state.updateVoiceEngine);
 	const updateVoiceLocalModel = useSettingStore(state => state.updateVoiceLocalModel);
-	const updateVoiceApiKey = useSettingStore(state => state.updateVoiceApiKey);
+	const updateVoiceGroqApiKey = useSettingStore(state => state.updateVoiceGroqApiKey);
+	const updateVoiceOpenAiApiKey = useSettingStore(state => state.updateVoiceOpenAiApiKey);
 	const updateVoiceLanguage = useSettingStore(state => state.updateVoiceLanguage);
 	const updateVoiceBeepEnabled = useSettingStore(state => state.updateVoiceBeepEnabled);
 	const updateVoiceIncludeTimestamp = useSettingStore(state => state.updateVoiceIncludeTimestamp);
@@ -495,9 +497,15 @@ export default function SettingsDialog({ open, onClose, onNotify }: SettingsDial
 								</span>
 								<div className="relative flex items-center">
 									<Input
+										key={voiceEngine}
 										type={showApiKey ? "text" : "password"}
-										value={voiceApiKey}
-										onChange={e => void updateVoiceApiKey(e.target.value)}
+										value={voiceEngine === "groq"
+											? voiceGroqApiKey
+											: voiceOpenAiApiKey}
+										onChange={e =>
+											void (voiceEngine === "groq"
+												? updateVoiceGroqApiKey(e.target.value)
+												: updateVoiceOpenAiApiKey(e.target.value))}
 										placeholder={voiceEngine === "groq"
 											? "gsk_..."
 											: "sk-..."}

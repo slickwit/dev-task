@@ -124,7 +124,8 @@ interface ISettingState {
 	closeToTray: boolean;
 	voiceEngine: TVoiceEngine;
 	voiceLocalModel: TVoiceLocalModel;
-	voiceApiKey: string;
+	voiceGroqApiKey: string;
+	voiceOpenAiApiKey: string;
 	voiceLanguage: string;
 	voiceBeepEnabled: boolean;
 	voiceIncludeTimestamp: boolean;
@@ -148,7 +149,8 @@ const defaultState: ISettingState = {
 	closeToTray: true,
 	voiceEngine: "local",
 	voiceLocalModel: "tiny.en",
-	voiceApiKey: "",
+	voiceGroqApiKey: "",
+	voiceOpenAiApiKey: "",
 	voiceLanguage: "en",
 	voiceBeepEnabled: true,
 	voiceIncludeTimestamp: false,
@@ -174,7 +176,8 @@ interface ISettingAction {
 	updateCloseToTray: (enabled: boolean) => Promise<void>;
 	updateVoiceEngine: (engine: TVoiceEngine) => Promise<void>;
 	updateVoiceLocalModel: (model: TVoiceLocalModel) => Promise<void>;
-	updateVoiceApiKey: (apiKey: string) => Promise<void>;
+	updateVoiceGroqApiKey: (apiKey: string) => Promise<void>;
+	updateVoiceOpenAiApiKey: (apiKey: string) => Promise<void>;
 	updateVoiceLanguage: (language: string) => Promise<void>;
 	updateVoiceBeepEnabled: (enabled: boolean) => Promise<void>;
 	updateVoiceIncludeTimestamp: (enabled: boolean) => Promise<void>;
@@ -481,11 +484,20 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		}
 	},
 
-	updateVoiceApiKey: async (voiceApiKey) => {
-		const trimmed = voiceApiKey.trim();
-		set({ voiceApiKey: trimmed });
+	updateVoiceGroqApiKey: async (voiceGroqApiKey) => {
+		const trimmed = voiceGroqApiKey.trim();
+		set({ voiceGroqApiKey: trimmed });
 		if (isTauri()) {
-			await tauriSettingStore.set("voiceApiKey", trimmed);
+			await tauriSettingStore.set("voiceGroqApiKey", trimmed);
+			await tauriSettingStore.save();
+		}
+	},
+
+	updateVoiceOpenAiApiKey: async (voiceOpenAiApiKey) => {
+		const trimmed = voiceOpenAiApiKey.trim();
+		set({ voiceOpenAiApiKey: trimmed });
+		if (isTauri()) {
+			await tauriSettingStore.set("voiceOpenAiApiKey", trimmed);
 			await tauriSettingStore.save();
 		}
 	},
@@ -524,11 +536,13 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 
 	resetSettings: async () => {
 		const preservedCustomThemes = get().customThemes;
-		const preservedVoiceApiKey = get().voiceApiKey;
+		const preservedGroqKey = get().voiceGroqApiKey;
+		const preservedOpenAiKey = get().voiceOpenAiApiKey;
 		set({
 			...defaultState,
 			customThemes: preservedCustomThemes,
-			voiceApiKey: preservedVoiceApiKey,
+			voiceGroqApiKey: preservedGroqKey,
+			voiceOpenAiApiKey: preservedOpenAiKey,
 			_hasHydrated: true,
 		});
 		applyResolvedThemeToDom(get());
@@ -590,6 +604,8 @@ async function hydrateSettingStore() {
 			rawVoiceEngine,
 			rawVoiceLocalModel,
 			rawVoiceApiKey,
+			rawVoiceGroqApiKey,
+			rawVoiceOpenAiApiKey,
 			rawVoiceLanguage,
 			rawVoiceBeepEnabled,
 			rawVoiceIncludeTimestamp,
@@ -611,6 +627,8 @@ async function hydrateSettingStore() {
 			tauriSettingStore.get("voiceEngine"),
 			tauriSettingStore.get("voiceLocalModel"),
 			tauriSettingStore.get("voiceApiKey"),
+			tauriSettingStore.get("voiceGroqApiKey"),
+			tauriSettingStore.get("voiceOpenAiApiKey"),
 			tauriSettingStore.get("voiceLanguage"),
 			tauriSettingStore.get("voiceBeepEnabled"),
 			tauriSettingStore.get("voiceIncludeTimestamp"),
@@ -702,10 +720,32 @@ async function hydrateSettingStore() {
 			? parsedVoiceLocalModel.data
 			: "tiny.en";
 
-		const parsedVoiceApiKey = voiceApiKeySchema.safeParse(rawVoiceApiKey);
-		const voiceApiKey = parsedVoiceApiKey.success
-			? parsedVoiceApiKey.data
+		const parsedLegacyVoiceKey = voiceApiKeySchema.safeParse(rawVoiceApiKey);
+		const legacyKey = parsedLegacyVoiceKey.success
+			? parsedLegacyVoiceKey.data.trim()
 			: "";
+
+		const parsedGroqKey = voiceApiKeySchema.safeParse(rawVoiceGroqApiKey);
+		let voiceGroqApiKey = parsedGroqKey.success ? parsedGroqKey.data : "";
+
+		const parsedOpenAiKey = voiceApiKeySchema.safeParse(rawVoiceOpenAiApiKey);
+		let voiceOpenAiApiKey = parsedOpenAiKey.success ? parsedOpenAiKey.data : "";
+
+		// Migrate legacy single voiceApiKey once by prefix if provider-specific keys are empty
+		if (legacyKey && !voiceGroqApiKey && !voiceOpenAiApiKey) {
+			if (legacyKey.startsWith("gsk_")) {
+				voiceGroqApiKey = legacyKey;
+			}
+			else if (legacyKey.startsWith("sk-")) {
+				voiceOpenAiApiKey = legacyKey;
+			}
+			else if (voiceEngine === "groq") {
+				voiceGroqApiKey = legacyKey;
+			}
+			else if (voiceEngine === "openai") {
+				voiceOpenAiApiKey = legacyKey;
+			}
+		}
 
 		const parsedVoiceLanguage = voiceLanguageSchema.safeParse(rawVoiceLanguage);
 		const voiceLanguage = parsedVoiceLanguage.success
@@ -743,7 +783,8 @@ async function hydrateSettingStore() {
 			closeToTray,
 			voiceEngine,
 			voiceLocalModel,
-			voiceApiKey,
+			voiceGroqApiKey,
+			voiceOpenAiApiKey,
 			voiceLanguage,
 			voiceBeepEnabled,
 			voiceIncludeTimestamp,

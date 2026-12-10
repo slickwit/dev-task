@@ -289,7 +289,9 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			const rawText = await transcribeAudio(samples, {
 				engine: settings.voiceEngine,
 				localModel: settings.voiceLocalModel,
-				apiKey: settings.voiceApiKey,
+				apiKey: settings.voiceEngine === "groq"
+					? settings.voiceGroqApiKey
+					: settings.voiceOpenAiApiKey,
 				language: settings.voiceLanguage,
 				onProgress: (status, percent) => {
 					if (useVoiceStore.getState().status !== "recording") {
@@ -446,7 +448,9 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				const rawText = await transcribeAudio(samples, {
 					engine: settings.voiceEngine,
 					localModel: settings.voiceLocalModel,
-					apiKey: settings.voiceApiKey,
+					apiKey: settings.voiceEngine === "groq"
+						? settings.voiceGroqApiKey
+						: settings.voiceOpenAiApiKey,
 					language: settings.voiceLanguage,
 					onProgress: (status, percent) => {
 						if (status === "transcribing") {

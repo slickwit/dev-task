@@ -1,4 +1,4 @@
-import { Loader2, Mic, Square, X } from "lucide-react";
+import { Loader2, Mic } from "lucide-react";
 
 import { useFileContext } from "@/components/providers/file-provider";
 import { formatShortcut } from "@/lib/tauri";
@@ -18,53 +18,48 @@ export default function VoiceMicButton({ className }: { className?: string }) {
 	const elapsedSeconds = useVoiceStore(state => state.elapsedSeconds);
 	const audioLevel = useVoiceStore(state => state.audioLevel);
 	const progressLabel = useVoiceStore(state => state.progressLabel);
-	const { toggleVoiceDictation, cancelVoiceDictation } = useFileContext();
+	const { toggleVoiceDictation } = useFileContext();
 
 	const shortcutHint = formatShortcut("Ctrl+Shift+M");
 
 	if (status === "recording") {
-		const ringScale = 1 + Math.min(0.85, audioLevel * 0.9);
+		const level = Math.max(0, Math.min(1, audioLevel));
+		const glowBlur = Math.round(6 + level * 18);
+		const glowSpread = Math.round(1 + level * 6);
+		const haloScale = 1 + level * 0.55;
+		const haloOpacity = 0.22 + level * 0.55;
+
 		return (
-			<div
+			<button
+				type="button"
+				onClick={() => void toggleVoiceDictation()}
 				className={cn(
-					"inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/15 px-2 py-0.5 text-xs text-destructive shadow-xs backdrop-blur-xs",
+					"inline-flex items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-0.5 text-xs text-primary transition-colors hover:bg-primary/15",
 					className,
 				)}
+				title={`Stop voice dictation (${shortcutHint})`}
+				aria-label="Stop voice dictation"
 			>
-				<button
-					type="button"
-					onClick={() => void toggleVoiceDictation()}
-					className="inline-flex items-center gap-1.5 font-medium hover:opacity-85"
-					title={`Stop & transcribe (${shortcutHint})`}
-					aria-label="Stop voice dictation and transcribe"
-				>
-					<span className="relative flex size-2.5 items-center justify-center">
-						<span
-							className="absolute inset-0 rounded-full bg-destructive/40 transition-transform duration-75"
-							style={{ transform: `scale(${ringScale})` }}
-						/>
-						<span className="relative size-2 rounded-full bg-destructive" />
+				<span className="relative flex size-4 items-center justify-center">
+					<span
+						className="pointer-events-none absolute inset-0 rounded-full bg-primary/35 transition-transform duration-75"
+						style={{
+							transform: `scale(${haloScale})`,
+							opacity: haloOpacity,
+							boxShadow: `0 0 ${glowBlur}px ${glowSpread}px color-mix(in srgb, var(--primary) ${Math.round(30 + level * 55)}%, transparent)`,
+						}}
+					/>
+					<Mic className="relative size-3.5 text-primary" />
+				</span>
+				<span className="font-mono text-[11px] font-medium tabular-nums">
+					{formatElapsed(elapsedSeconds)}
+				</span>
+				{progressLabel && (
+					<span className="text-[10px] opacity-80">
+						· {progressLabel}
 					</span>
-					<span className="font-mono text-[11px] tabular-nums">
-						{formatElapsed(elapsedSeconds)}
-					</span>
-					{progressLabel && (
-						<span className="text-[10px] opacity-80">
-							· {progressLabel}
-						</span>
-					)}
-					<Square className="size-2.5 fill-current" />
-				</button>
-				<button
-					type="button"
-					onClick={() => void cancelVoiceDictation()}
-					className="ml-0.5 rounded-full p-0.5 text-destructive/80 transition-colors hover:bg-destructive/20 hover:text-destructive"
-					title="Cancel recording"
-					aria-label="Cancel voice recording"
-				>
-					<X className="size-3" />
-				</button>
-			</div>
+				)}
+			</button>
 		);
 	}
 
