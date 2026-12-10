@@ -3,21 +3,30 @@ import type { MarkdownStorage } from "tiptap-markdown";
 
 import { useEditorState } from "@tiptap/react";
 import {
+	ArrowDownAZ,
+	Binary,
+	Braces,
 	CheckSquare,
 	Clipboard,
 	ClipboardCopy,
 	ClipboardType,
+	Clock,
 	Code,
 	CodeSquare,
 	FileCode2,
 	FilePlus,
+	Fingerprint,
 	Heading1,
 	Heading2,
 	Heading3,
+	KeyRound,
+	Link2,
 	List,
+	ListFilter,
 	ListOrdered,
 	ListTodo,
 	Lock,
+	Minimize2,
 	PanelTop,
 	Pilcrow,
 	Pin,
@@ -35,6 +44,7 @@ import {
 	Trash2,
 	Type,
 	Undo,
+	Wrench,
 	X,
 } from "lucide-react";
 
@@ -48,6 +58,22 @@ import {
 	ContextMenuSubContent,
 	ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
+import {
+	applySelectionTransform,
+	convertTimestamp,
+	decodeBase64,
+	decodeJwt,
+	decodeUrl,
+	dedupeLines,
+	encodeBase64,
+	encodeUrl,
+	formatJsonText,
+	generateUuid,
+	getCurrentIsoTimestamp,
+	insertTextAtCursor,
+	minifyJsonText,
+	sortLines,
+} from "@/lib/dev-utils";
 import { formatShortcut } from "@/lib/tauri";
 import { useFileStore } from "@/store/file.store";
 import { useTodoStore } from "@/store/todo.store";
@@ -76,6 +102,7 @@ export default function EditorContextMenuContent({
 		editorDetailOpen,
 		editorDetailToggle,
 		requestCloseTab,
+		notify,
 	} = useFileContext();
 	const addFile = useFileStore(state => state.addFile);
 	const saveFile = useFileStore(state => state.saveFile);
@@ -340,6 +367,132 @@ export default function EditorContextMenuContent({
 					<ContextMenuItem onClick={() => editor.chain().focus().setHorizontalRule().run()}>
 						<SeparatorHorizontal className="mr-2 size-3.5" />
 						Horizontal Rule
+					</ContextMenuItem>
+				</ContextMenuSubContent>
+			</ContextMenuSub>
+
+			<ContextMenuSub>
+				<ContextMenuSubTrigger>
+					<Wrench className="mr-2 size-3.5" />
+					Dev Tools
+				</ContextMenuSubTrigger>
+				<ContextMenuSubContent className="w-56">
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, decodeJwt, {
+								asCodeBlockLanguage: "json",
+								successMessage: "Decoded JWT into JSON block.",
+							}))}
+					>
+						<KeyRound className="mr-2 size-3.5" />
+						Decode JWT
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, encodeBase64, {
+								successMessage: "Encoded selection to Base64.",
+							}))}
+					>
+						<Binary className="mr-2 size-3.5" />
+						Base64 Encode
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, decodeBase64, {
+								successMessage: "Decoded Base64 selection.",
+							}))}
+					>
+						<Binary className="mr-2 size-3.5" />
+						Base64 Decode
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, encodeUrl, {
+								successMessage: "URL-encoded selection.",
+							}))}
+					>
+						<Link2 className="mr-2 size-3.5" />
+						URL Encode
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, decodeUrl, {
+								successMessage: "URL-decoded selection.",
+							}))}
+					>
+						<Link2 className="mr-2 size-3.5" />
+						URL Decode
+					</ContextMenuItem>
+					<ContextMenuSeparator />
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, formatJsonText, {
+								successMessage: "Formatted JSON selection.",
+							}))}
+					>
+						<Braces className="mr-2 size-3.5" />
+						Format JSON
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, minifyJsonText, {
+								successMessage: "Minified JSON selection.",
+							}))}
+					>
+						<Minimize2 className="mr-2 size-3.5" />
+						Minify JSON
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, sortLines, {
+								successMessage: "Sorted selected lines.",
+							}))}
+					>
+						<ArrowDownAZ className="mr-2 size-3.5" />
+						Sort Lines
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, dedupeLines, {
+								successMessage: "Removed duplicate lines.",
+							}))}
+					>
+						<ListFilter className="mr-2 size-3.5" />
+						Deduplicate Lines
+					</ContextMenuItem>
+					<ContextMenuItem
+						disabled={!state.hasSelection}
+						onClick={() =>
+							notify(applySelectionTransform(editor, convertTimestamp, {
+								successMessage: "Converted timestamp.",
+							}))}
+					>
+						<Clock className="mr-2 size-3.5" />
+						Unix ↔ ISO Timestamp
+					</ContextMenuItem>
+					<ContextMenuSeparator />
+					<ContextMenuItem
+						onClick={() =>
+							notify(insertTextAtCursor(editor, generateUuid(), "Inserted UUID v4."))}
+					>
+						<Fingerprint className="mr-2 size-3.5" />
+						Insert UUID v4
+					</ContextMenuItem>
+					<ContextMenuItem
+						onClick={() =>
+							notify(insertTextAtCursor(editor, getCurrentIsoTimestamp(), "Inserted ISO timestamp."))}
+					>
+						<Clock className="mr-2 size-3.5" />
+						Insert ISO Timestamp
 					</ContextMenuItem>
 				</ContextMenuSubContent>
 			</ContextMenuSub>

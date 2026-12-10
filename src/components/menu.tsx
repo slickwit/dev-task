@@ -12,9 +12,28 @@ import {
 	MenubarMenu,
 	MenubarSeparator,
 	MenubarShortcut,
+	MenubarSub,
+	MenubarSubContent,
+	MenubarSubTrigger,
 	MenubarTrigger,
 } from "@/components/ui/menubar";
 import { useBoolean } from "@/hooks/use-boolean";
+import {
+	applySelectionTransform,
+	convertTimestamp,
+	decodeBase64,
+	decodeJwt,
+	decodeUrl,
+	dedupeLines,
+	encodeBase64,
+	encodeUrl,
+	formatJsonText,
+	generateUuid,
+	getCurrentIsoTimestamp,
+	insertTextAtCursor,
+	minifyJsonText,
+	sortLines,
+} from "@/lib/dev-utils";
 import {
 	exportActiveNoteAsMarkdown,
 	exportWorkspaceBackup,
@@ -352,6 +371,133 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								>
 									Find &amp; Replace… <MenubarShortcut>{formatShortcut("Mod+H")}</MenubarShortcut>
 								</MenubarItem>
+								<MenubarSeparator />
+								<MenubarSub>
+									<MenubarSubTrigger className="text-xs" disabled={!editor}>
+										Dev Tools
+									</MenubarSubTrigger>
+									<MenubarSubContent className="w-52">
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, decodeJwt, {
+													asCodeBlockLanguage: "json",
+													successMessage: "Decoded JWT into JSON block.",
+												}))}
+										>
+											Decode JWT
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, encodeBase64, {
+													successMessage: "Encoded selection to Base64.",
+												}))}
+										>
+											Base64 Encode
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, decodeBase64, {
+													successMessage: "Decoded Base64 selection.",
+												}))}
+										>
+											Base64 Decode
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, encodeUrl, {
+													successMessage: "URL-encoded selection.",
+												}))}
+										>
+											URL Encode
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, decodeUrl, {
+													successMessage: "URL-decoded selection.",
+												}))}
+										>
+											URL Decode
+										</MenubarItem>
+										<MenubarSeparator />
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, formatJsonText, {
+													successMessage: "Formatted JSON selection.",
+												}))}
+										>
+											Format JSON
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, minifyJsonText, {
+													successMessage: "Minified JSON selection.",
+												}))}
+										>
+											Minify JSON
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, sortLines, {
+													successMessage: "Sorted selected lines.",
+												}))}
+										>
+											Sort Lines
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, dedupeLines, {
+													successMessage: "Removed duplicate lines.",
+												}))}
+										>
+											Deduplicate Lines
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(applySelectionTransform(editor, convertTimestamp, {
+													successMessage: "Converted timestamp.",
+												}))}
+										>
+											Unix ↔ ISO Timestamp
+										</MenubarItem>
+										<MenubarSeparator />
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(insertTextAtCursor(editor, generateUuid(), "Inserted UUID v4."))}
+										>
+											Insert UUID v4
+										</MenubarItem>
+										<MenubarItem
+											className="text-xs"
+											disabled={!editor}
+											onClick={() =>
+												editor && notify(insertTextAtCursor(editor, getCurrentIsoTimestamp(), "Inserted ISO timestamp."))}
+										>
+											Insert ISO Timestamp
+										</MenubarItem>
+									</MenubarSubContent>
+								</MenubarSub>
 							</MenubarContent>
 						</MenubarMenu>
 

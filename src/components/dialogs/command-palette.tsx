@@ -20,6 +20,7 @@ import {
 	Sun,
 	Terminal,
 	Upload,
+	Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -33,6 +34,19 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import {
+	applySelectionTransform,
+	convertTimestamp,
+	decodeBase64,
+	decodeJwt,
+	dedupeLines,
+	encodeBase64,
+	formatJsonText,
+	generateUuid,
+	getCurrentIsoTimestamp,
+	insertTextAtCursor,
+	sortLines,
+} from "@/lib/dev-utils";
+import {
 	exportActiveNoteAsMarkdown,
 	exportWorkspaceBackup,
 	importMarkdownNotes,
@@ -41,6 +55,7 @@ import {
 import { searchFiles } from "@/lib/search";
 import { formatShortcut } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
+import { useEditorStore } from "@/store/editor.store";
 import { useFileStore } from "@/store/file.store";
 import { useSettingStore } from "@/store/setting.store";
 
@@ -96,6 +111,7 @@ export default function CommandPalette({
 	const isActiveEncrypted = Boolean(activeFile?.encrypted);
 	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
 	const { openFindBar } = useFileContext();
+	const editor = useEditorStore(state => state.editor);
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
 
@@ -278,6 +294,97 @@ export default function CommandPalette({
 					onNotify(await importWorkspaceBackup());
 				},
 			},
+			...(editor
+				? [
+						{
+							id: "cmd:dev-uuid",
+							kind: "command" as const,
+							title: "Dev Tool: Insert UUID v4",
+							subtitle: "Insert a random UUID v4 at the editor cursor",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(insertTextAtCursor(editor, generateUuid(), "Inserted UUID v4.")),
+						},
+						{
+							id: "cmd:dev-timestamp",
+							kind: "command" as const,
+							title: "Dev Tool: Insert ISO Timestamp",
+							subtitle: "Insert the current UTC ISO 8601 timestamp",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(insertTextAtCursor(editor, getCurrentIsoTimestamp(), "Inserted ISO timestamp.")),
+						},
+						{
+							id: "cmd:dev-jwt",
+							kind: "command" as const,
+							title: "Dev Tool: Decode Selected JWT",
+							subtitle: "Decode selected JWT into a formatted JSON code block",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(applySelectionTransform(editor, decodeJwt, {
+								asCodeBlockLanguage: "json",
+								successMessage: "Decoded JWT into JSON block.",
+							})),
+						},
+						{
+							id: "cmd:dev-b64-enc",
+							kind: "command" as const,
+							title: "Dev Tool: Base64 Encode Selection",
+							subtitle: "Encode the selected text as UTF-8 Base64",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(applySelectionTransform(editor, encodeBase64, {
+								successMessage: "Encoded selection to Base64.",
+							})),
+						},
+						{
+							id: "cmd:dev-b64-dec",
+							kind: "command" as const,
+							title: "Dev Tool: Base64 Decode Selection",
+							subtitle: "Decode the selected Base64 / Base64URL text",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(applySelectionTransform(editor, decodeBase64, {
+								successMessage: "Decoded Base64 selection.",
+							})),
+						},
+						{
+							id: "cmd:dev-json-fmt",
+							kind: "command" as const,
+							title: "Dev Tool: Format Selected JSON",
+							subtitle: "Pretty-print the selected JSON text",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(applySelectionTransform(editor, formatJsonText, {
+								successMessage: "Formatted JSON selection.",
+							})),
+						},
+						{
+							id: "cmd:dev-ts-convert",
+							kind: "command" as const,
+							title: "Dev Tool: Convert Unix ↔ ISO Timestamp",
+							subtitle: "Convert selected Unix epoch seconds/ms or ISO date",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(applySelectionTransform(editor, convertTimestamp, {
+								successMessage: "Converted timestamp.",
+							})),
+						},
+						{
+							id: "cmd:dev-sort-lines",
+							kind: "command" as const,
+							title: "Dev Tool: Sort Selected Lines",
+							subtitle: "Sort selected lines alphabetically",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(applySelectionTransform(editor, sortLines, {
+								successMessage: "Sorted selected lines.",
+							})),
+						},
+						{
+							id: "cmd:dev-dedupe-lines",
+							kind: "command" as const,
+							title: "Dev Tool: Deduplicate Selected Lines",
+							subtitle: "Remove duplicate lines from selection",
+							icon: <Wrench className="size-4 text-primary" />,
+							onSelect: () => onNotify(applySelectionTransform(editor, dedupeLines, {
+								successMessage: "Removed duplicate lines.",
+							})),
+						},
+					]
+				: []),
 			{
 				id: "cmd:toggle-toolbar",
 				kind: "command",
@@ -372,6 +479,7 @@ export default function CommandPalette({
 		onOpenEncryptDialog,
 		onOpenSelectiveExport,
 		openFindBar,
+		editor,
 		onNotify,
 		themeMode,
 		updateThemeMode,
