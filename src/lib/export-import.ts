@@ -715,6 +715,7 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 				fileName: f.fileName,
 				content: f.content,
 				pinned: f.pinned,
+				tags: f.tags,
 				encrypted: f.encrypted,
 				encryptedContent: f.encryptedContent,
 				createdAt: f.createdAt,

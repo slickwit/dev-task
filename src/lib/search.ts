@@ -66,6 +66,8 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 
 		const titleLower = displayName.toLowerCase();
 		const textLower = plainText.toLowerCase();
+		const tagQuery = query.replace(/^#/, "");
+		const tags = file.tags ?? [];
 
 		let score = 0;
 		if (titleLower === query) {
@@ -76,6 +78,13 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 		}
 		else if (titleLower.includes(query)) {
 			score = 500;
+		}
+
+		if (tagQuery && tags.includes(tagQuery)) {
+			score += 600;
+		}
+		else if (tagQuery && tags.some(t => t.includes(tagQuery))) {
+			score += 350;
 		}
 
 		if (!isEncrypted && textLower.includes(query)) {

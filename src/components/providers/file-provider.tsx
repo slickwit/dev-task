@@ -7,6 +7,7 @@ import type { TFile } from "@/store/file.store";
 import CloseUnsavedTabDialog from "@/components/dialogs/close-unsaved-tab-dialog";
 import CommandPalette from "@/components/dialogs/command-palette";
 import EncryptNoteDialog from "@/components/dialogs/encrypt-note-dialog";
+import ManageTagsDialog from "@/components/dialogs/manage-tags-dialog";
 import QuickAddTodo from "@/components/dialogs/quick-add-todo";
 import SelectiveExportDialog from "@/components/dialogs/selective-export-dialog";
 import { useBoolean } from "@/hooks/use-boolean";
@@ -34,6 +35,7 @@ interface IFileContext {
 	openQuickAddTodo: () => void;
 	openCommandPalette: () => void;
 	openEncryptDialog: (id?: string) => void;
+	openTagsDialog: (id?: string) => void;
 	openSelectiveExport: () => void;
 	requestCloseTab: (id?: string) => void;
 	requestCloseAllTabs: () => void;
@@ -89,6 +91,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		files: TFile[];
 	} | null>(null);
 	const [pendingEncryptFile, setPendingEncryptFile] = React.useState<TFile | null>(null);
+	const [pendingTagsFile, setPendingTagsFile] = React.useState<TFile | null>(null);
 	const [toast, setToast] = React.useState<{ ok: boolean; message: string } | null>(null);
 	const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -146,6 +149,18 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		}
 		setPendingEncryptFile(targetFile);
 	}, [lockFile, notify]);
+
+	const openTagsDialog = React.useCallback((id?: string) => {
+		const { files, activeTabId: currentActiveId } = useFileStore.getState();
+		const targetId = id ?? currentActiveId;
+		if (!targetId) {
+			return;
+		}
+		const targetFile = files.find(f => f.id === targetId);
+		if (targetFile) {
+			setPendingTagsFile(targetFile);
+		}
+	}, []);
 
 	const requestCloseTab = React.useCallback((id?: string) => {
 		const { files, activeTabId: currentActiveId } = useFileStore.getState();
@@ -353,6 +368,10 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 					e.preventDefault();
 					selectiveExportDialog.onTrue();
 					break;
+				case "g":
+					e.preventDefault();
+					openTagsDialog();
+					break;
 				default:
 					break;
 			}
@@ -370,6 +389,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		openQuickAddTodo: quickAddTodoDialog.onTrue,
 		openCommandPalette: commandPaletteDialog.onTrue,
 		openEncryptDialog,
+		openTagsDialog,
 		openSelectiveExport: selectiveExportDialog.onTrue,
 		requestCloseTab,
 		requestCloseAllTabs,
@@ -385,6 +405,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		quickAddTodoDialog.onTrue,
 		commandPaletteDialog.onTrue,
 		openEncryptDialog,
+		openTagsDialog,
 		selectiveExportDialog.onTrue,
 		requestCloseTab,
 		requestCloseAllTabs,
@@ -417,6 +438,10 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				file={pendingEncryptFile}
 				onClose={() => setPendingEncryptFile(null)}
 				onSuccess={message => notify({ ok: true, message })}
+			/>
+			<ManageTagsDialog
+				file={pendingTagsFile}
+				onClose={() => setPendingTagsFile(null)}
 			/>
 			<CloseUnsavedTabDialog
 				files={pendingClose?.files ?? []}

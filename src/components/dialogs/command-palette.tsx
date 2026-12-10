@@ -19,6 +19,7 @@ import {
 	Search,
 	Sparkles,
 	Sun,
+	Tag,
 	Terminal,
 	Upload,
 	Wrench,
@@ -112,7 +113,7 @@ export default function CommandPalette({
 	const isActivePinned = Boolean(activeFile?.pinned);
 	const isActiveEncrypted = Boolean(activeFile?.encrypted);
 	const isActiveUnlocked = Boolean(activeTabId && unlockedFileIds.includes(activeTabId));
-	const { openFindBar } = useFileContext();
+	const { openFindBar, openTagsDialog } = useFileContext();
 	const editor = useEditorStore(state => state.editor);
 	const themeMode = useSettingStore(state => state.themeMode);
 	const updateThemeMode = useSettingStore(state => state.updateThemeMode);
@@ -203,6 +204,19 @@ export default function CommandPalette({
 					: <Pin className="size-4 text-primary" />,
 				onSelect: () => togglePinFile(),
 			},
+			...(activeTabId
+				? [
+						{
+							id: "cmd:edit-tags",
+							kind: "command" as const,
+							title: "Edit Tags for Current Note",
+							subtitle: "Add or remove #tags on the active note",
+							shortcut: formatShortcut("Mod+Shift+G"),
+							icon: <Tag className="size-4 text-primary" />,
+							onSelect: () => openTagsDialog(),
+						},
+					]
+				: []),
 			...(!isActiveEncrypted || isActiveUnlocked
 				? [
 						{
@@ -445,7 +459,9 @@ export default function CommandPalette({
 			id: `file:${result.file.id}`,
 			kind: "file",
 			title: result.displayName,
-			subtitle: result.snippet || "Empty note",
+			subtitle: result.file.tags?.length
+				? `${result.file.tags.map(t => `#${t}`).join(" ")} · ${result.snippet || "Empty note"}`
+				: result.snippet || "Empty note",
 			shortcut: result.file.id === activeTabId
 				? "Active"
 				: result.file.encrypted
@@ -489,6 +505,7 @@ export default function CommandPalette({
 		onOpenEncryptDialog,
 		onOpenSelectiveExport,
 		openFindBar,
+		openTagsDialog,
 		editor,
 		onNotify,
 		themeMode,

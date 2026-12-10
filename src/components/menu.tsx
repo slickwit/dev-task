@@ -66,6 +66,7 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 		openQuickAddTodo,
 		openCommandPalette,
 		openEncryptDialog,
+		openTagsDialog,
 		openSelectiveExport,
 		notify,
 	} = useFileContext();
@@ -245,6 +246,14 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								>
 									{isActivePinned ? "Unpin Note" : "Pin Note"}
 									<MenubarShortcut>{formatShortcut("Mod+Shift+P")}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									disabled={!activeTabId}
+									onClick={() => openTagsDialog()}
+								>
+									Edit Note Tags…
+									<MenubarShortcut>{formatShortcut("Mod+Shift+G")}</MenubarShortcut>
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"

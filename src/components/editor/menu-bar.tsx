@@ -9,6 +9,7 @@ import {
 	Pencil,
 	Pin,
 	PinOff,
+	Tag,
 	Trash2,
 	X,
 	XCircle,
@@ -37,7 +38,14 @@ import { useFileContext } from "../providers/file-provider";
 // ----------------------------------------------------------------------
 
 export default function EditorMenuBar() {
-	const { editorDetailOpen, editorDetailToggle, openEncryptDialog, requestCloseTab, requestCloseAllTabs } = useFileContext();
+	const {
+		editorDetailOpen,
+		editorDetailToggle,
+		openEncryptDialog,
+		openTagsDialog,
+		requestCloseTab,
+		requestCloseAllTabs,
+	} = useFileContext();
 	const files = useFileStore(state => state.files);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const activeTabId = useFileStore(state => state.activeTabId);
@@ -237,6 +245,10 @@ export default function EditorMenuBar() {
 														Pin Note
 													</>
 												)}
+									</ContextMenuItem>
+									<ContextMenuItem onClick={() => openTagsDialog(file.id)}>
+										<Tag className="mr-2 size-3.5" />
+										Edit Tags…
 									</ContextMenuItem>
 									<ContextMenuItem
 										onClick={() => {

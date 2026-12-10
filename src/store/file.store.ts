@@ -8,6 +8,7 @@ import { create } from "zustand";
 
 import { decryptNoteContent, encryptNoteContent } from "@/lib/crypto";
 import { debounceAsync } from "@/lib/debounce";
+import { normalizeTagList } from "@/lib/tags";
 import { useSettingStore } from "@/store/setting.store";
 
 // ----------------------------------------------------------------------
@@ -25,6 +26,7 @@ export const fileSchema = z.object({
 	content: z.string(),
 	saved: z.boolean(),
 	pinned: z.boolean().optional(),
+	tags: z.array(z.string()).optional(),
 	encrypted: z.boolean().optional(),
 	encryptedContent: z.string().optional(),
 	createdAt: z.number(),
@@ -59,6 +61,7 @@ interface IFileStoreActions {
 	saveAll: () => Promise<void>;
 	deleteFile: (id?: string) => Promise<void>;
 	togglePinFile: (id?: string) => Promise<void>;
+	updateFileTags: (id: string, tags: string[]) => Promise<void>;
 	encryptFile: (id: string, password: string) => Promise<{ ok: boolean; error?: string }>;
 	unlockFile: (id: string, password: string) => Promise<{ ok: boolean; error?: string }>;
 	lockFile: (id: string) => Promise<void>;
@@ -68,6 +71,7 @@ interface IFileStoreActions {
 		fileName: string | null;
 		content: string;
 		pinned?: boolean;
+		tags?: string[];
 		encrypted?: boolean;
 		encryptedContent?: string;
 		createdAt?: number;
@@ -611,6 +615,32 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 		});
 	},
 
+	updateFileTags: async (id: string, tags: string[]) => {
+		const { files, openedTabIds, activeTabId } = get();
+		const targetExists = files.some(f => f.id === id);
+		if (!targetExists) {
+			return;
+		}
+		const normalized = normalizeTagList(tags);
+		const updatedFiles = files.map(f =>
+			f.id === id
+				? {
+						...f,
+						tags: normalized.length > 0
+							? normalized
+							: undefined,
+						updatedAt: Date.now(),
+					}
+				: f,
+		);
+		set({ files: updatedFiles });
+		await saveFileStorage({
+			files: updatedFiles,
+			openedTabIds,
+			activeTabId,
+		});
+	},
+
 	encryptFile: async (id: string, password: string) => {
 		const { files, openedTabIds, activeTabId, unlockedFileIds } = get();
 		const target = files.find(f => f.id === id);
@@ -832,12 +862,18 @@ export const useFileStore = create<IFileStoreState & IFileStoreActions>()((set, 
 			}
 
 			const isEncrypted = Boolean(item.encrypted && item.encryptedContent);
+			const normalizedTags = item.tags
+				? normalizeTagList(item.tags)
+				: [];
 			return {
 				id: crypto.randomUUID(),
 				fileName: resolvedName,
 				content: isEncrypted ? "" : item.content,
 				saved: true,
 				pinned: Boolean(item.pinned),
+				tags: normalizedTags.length > 0
+					? normalizedTags
+					: undefined,
 				encrypted: isEncrypted ? true : undefined,
 				encryptedContent: isEncrypted ? item.encryptedContent : undefined,
 				createdAt: item.createdAt ?? Date.now(),

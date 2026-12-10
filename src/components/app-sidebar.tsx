@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Coffee, File, FilePlus, Lock, LockOpen, Pencil, Pin, PinOff, Plus, Trash2 } from "lucide-react";
+import { Coffee, File, FilePlus, Lock, LockOpen, Pencil, Pin, PinOff, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TFile } from "@/store/file.store";
@@ -9,6 +9,7 @@ import NewUpdateFile from "@/components/dialogs/new-update-file";
 import { useFileContext } from "@/components/providers/file-provider";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { Input } from "@/components/ui/input";
 import {
 	Sidebar,
 	SidebarContent,
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useBoolean } from "@/hooks/use-boolean";
 import { getFileDisplayName } from "@/lib/file-display";
+import { getTagBadgeClass, getTagDotClass } from "@/lib/tags";
 import { cn } from "@/lib/utils";
 import { useFileStore } from "@/store/file.store";
 
@@ -30,8 +32,10 @@ export default function AppSidebar() {
 	const setTabById = useFileStore(state => state.setTabById);
 	const deleteFile = useFileStore(state => state.deleteFile);
 	const togglePinFile = useFileStore(state => state.togglePinFile);
-	const { openEncryptDialog } = useFileContext();
+	const { openEncryptDialog, openTagsDialog } = useFileContext();
 
+	const [filterQuery, setFilterQuery] = useState("");
+	const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
 	const [selFileDetail, setSelFileDetail] = useState<{ name?: string | null; id?: string }>({
 		name: undefined,
 		id: undefined,
@@ -42,10 +46,42 @@ export default function AppSidebar() {
 	const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
 	const [lastPinnedId, setLastPinnedId] = useState<string | null>(null);
 
-	const { pinnedFiles, unpinnedFiles } = useMemo(() => {
+	const allTags = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const file of files) {
+			for (const tag of file.tags ?? []) {
+				counts.set(tag, (counts.get(tag) ?? 0) + 1);
+			}
+		}
+		return Array.from(counts.entries())
+			.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+			.map(([tag]) => tag);
+	}, [files]);
+
+	// Clear tag filter if that tag no longer exists on any note
+	useEffect(() => {
+		if (activeTagFilter && !allTags.includes(activeTagFilter)) {
+			setActiveTagFilter(null);
+		}
+	}, [activeTagFilter, allTags]);
+
+	const { pinnedFiles, unpinnedFiles, visibleCount } = useMemo(() => {
+		const q = filterQuery.trim().toLowerCase();
+		const tagQuery = q.replace(/^#/, "");
 		const pinned: TFile[] = [];
 		const unpinned: TFile[] = [];
+
 		for (const file of files) {
+			if (activeTagFilter && !(file.tags ?? []).includes(activeTagFilter)) {
+				continue;
+			}
+			if (q) {
+				const title = getFileDisplayName(file, 50).toLowerCase();
+				const matchesTag = (file.tags ?? []).some(t => t.includes(tagQuery));
+				if (!title.includes(q) && !matchesTag) {
+					continue;
+				}
+			}
 			if (file.pinned) {
 				pinned.push(file);
 			}
@@ -53,8 +89,12 @@ export default function AppSidebar() {
 				unpinned.push(file);
 			}
 		}
-		return { pinnedFiles: pinned, unpinnedFiles: unpinned };
-	}, [files]);
+		return {
+			pinnedFiles: pinned,
+			unpinnedFiles: unpinned,
+			visibleCount: pinned.length + unpinned.length,
+		};
+	}, [files, filterQuery, activeTagFilter]);
 
 	const activeFileMeta = useMemo(() => {
 		if (!activeTabId) {
@@ -126,6 +166,10 @@ export default function AppSidebar() {
 	const renderFileItem = (f: TFile) => {
 		const displayName = getFileDisplayName(f);
 		const isUnlocked = Boolean(f.encrypted && unlockedFileIds.includes(f.id));
+		const tags = f.tags ?? [];
+		const tooltip = tags.length > 0
+			? `${displayName} (${tags.map(t => `#${t}`).join(" ")})`
+			: displayName;
 		return (
 			<ContextMenu key={f.id}>
 				<SidebarMenuItem
@@ -141,7 +185,7 @@ export default function AppSidebar() {
 					<ContextMenuTrigger asChild>
 						<SidebarMenuButton
 							isActive={f.id === activeTabId}
-							title={displayName}
+							title={tooltip}
 							onClick={() => {
 								void setTabById(f.id);
 							}}
@@ -157,10 +201,21 @@ export default function AppSidebar() {
 							<span className={cn("min-w-0 flex-1 truncate", !f.fileName && "italic opacity-80")}>
 								{displayName}
 							</span>
+							{tags.length > 0 && (
+								<span className="ml-auto flex flex-shrink-0 items-center gap-0.5">
+									{tags.slice(0, 2).map(tag => (
+										<span
+											key={tag}
+											className={cn("size-1.5 rounded-full", getTagDotClass(tag))}
+											title={`#${tag}`}
+										/>
+									))}
+								</span>
+							)}
 							{f.pinned && f.encrypted && (
 								isUnlocked
-									? <LockOpen className="ml-auto size-3 flex-shrink-0 text-emerald-500" />
-									: <Lock className="ml-auto size-3 flex-shrink-0 text-amber-500" />
+									? <LockOpen className="size-3 flex-shrink-0 text-emerald-500" />
+									: <Lock className="size-3 flex-shrink-0 text-amber-500" />
 							)}
 						</SidebarMenuButton>
 					</ContextMenuTrigger>
@@ -188,6 +243,10 @@ export default function AppSidebar() {
 										Pin Note
 									</>
 								)}
+					</ContextMenuItem>
+					<ContextMenuItem onClick={() => openTagsDialog(f.id)}>
+						<Tag className="mr-2 size-3.5" />
+						Edit Tags…
 					</ContextMenuItem>
 					<ContextMenuItem
 						onClick={() => {
@@ -274,9 +333,81 @@ export default function AppSidebar() {
 						<Plus />
 					</Button>
 				</SidebarHeader>
+
+				{/* Sidebar quick filter & tag pills */}
+				<div className="space-y-1.5 border-b border-sidebar-border/70 px-2 py-1.5">
+					<div className="relative flex items-center">
+						<Search className="pointer-events-none absolute left-2 size-3 text-muted-foreground" />
+						<Input
+							value={filterQuery}
+							onChange={e => setFilterQuery(e.target.value)}
+							placeholder="Filter notes…"
+							className="h-6 bg-background/60 pr-6 pl-6 text-[11px]"
+						/>
+						{filterQuery && (
+							<button
+								type="button"
+								onClick={() => setFilterQuery("")}
+								className="absolute right-1.5 text-muted-foreground hover:text-foreground"
+								aria-label="Clear sidebar filter"
+							>
+								<X className="size-3" />
+							</button>
+						)}
+					</div>
+					{allTags.length > 0 && (
+						<div className="scrollbar-none flex items-center gap-1 overflow-x-auto pb-0.5">
+							<button
+								type="button"
+								onClick={() => setActiveTagFilter(null)}
+								className={cn(
+									"flex-shrink-0 rounded-full border px-1.5 py-0 text-[10px] font-medium transition-colors",
+									activeTagFilter === null
+										? "border-primary/40 bg-primary/15 text-primary"
+										: "border-transparent bg-sidebar-accent/60 text-muted-foreground hover:text-foreground",
+								)}
+							>
+								All
+							</button>
+							{allTags.map(tag => (
+								<button
+									key={tag}
+									type="button"
+									onClick={() => setActiveTagFilter(prev => (prev === tag
+										? null
+										: tag))}
+									className={cn(
+										"flex-shrink-0 rounded-full border px-1.5 py-0 text-[10px] font-medium transition-colors",
+										activeTagFilter === tag
+											? getTagBadgeClass(tag)
+											: "border-transparent bg-sidebar-accent/60 text-muted-foreground hover:text-foreground",
+									)}
+								>
+									#{tag}
+								</button>
+							))}
+						</div>
+					)}
+				</div>
+
 				<ContextMenu>
 					<ContextMenuTrigger asChild>
 						<SidebarContent ref={contentRef} className="px-1.5 py-1.5">
+							{visibleCount === 0 && (filterQuery || activeTagFilter) && (
+								<div className="px-2 py-6 text-center text-xs text-muted-foreground">
+									<p>No matching notes.</p>
+									<button
+										type="button"
+										onClick={() => {
+											setFilterQuery("");
+											setActiveTagFilter(null);
+										}}
+										className="mt-1 text-[11px] text-primary hover:underline"
+									>
+										Reset filter
+									</button>
+								</div>
+							)}
 							{pinnedFiles.length > 0 && (
 								<div className="mb-1.5 border-b border-sidebar-border/70 pb-1.5">
 									<div className="flex items-center gap-1 px-2 pt-0.5 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
