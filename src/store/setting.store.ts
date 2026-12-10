@@ -220,6 +220,9 @@ export function applyColorPresetToDom(preset: TThemeColorPreset) {
 	}
 	clearCustomThemeVarsFromDom();
 	document.documentElement.setAttribute("data-theme", preset);
+	if (typeof localStorage !== "undefined") {
+		localStorage.setItem("themeColorPreset", preset);
+	}
 }
 
 export function applyThemeModeToDom(mode: TThemeMode) {
@@ -229,6 +232,9 @@ export function applyThemeModeToDom(mode: TThemeMode) {
 	const isDark = resolveIsDarkMode(mode);
 	document.documentElement.classList.toggle("dark", isDark);
 	document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+	if (typeof localStorage !== "undefined") {
+		localStorage.setItem("theme", mode);
+	}
 }
 
 export function applyResolvedThemeToDom(state: Pick<
@@ -303,8 +309,8 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		const existingIndex = customThemes.findIndex(t => t.id === normalized.id);
 		const nextThemes = existingIndex >= 0
 			? customThemes.map(t => (t.id === normalized.id
-				? normalized
-				: t))
+					? normalized
+					: t))
 			: [...customThemes, normalized];
 		const nextActiveId = activate ? normalized.id : activeCustomThemeId;
 

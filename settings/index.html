@@ -5,6 +5,7 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Settings - DevTask~</title>
+    <script src="/theme-init.js"></script>
     <style>
       html, body, #root {
         height: 100%;
@@ -15,11 +16,9 @@
         background: #fcfcfd;
         color: #181a24;
       }
-      @media (prefers-color-scheme: dark) {
-        html, body, #root {
-          background: #14161f;
-          color: #e6e9f2;
-        }
+      html.dark, html.dark body, html.dark #root {
+        background: #14161f;
+        color: #e6e9f2;
       }
       .boot-loader {
         display: flex;
