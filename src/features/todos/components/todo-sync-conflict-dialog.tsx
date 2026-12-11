@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useTodoStore } from "@/features/todos/store/todo.store";
 import { Button } from "@/shared/ui/button";
@@ -17,6 +17,11 @@ export default function TodoSyncConflictDialog() {
 	const keepLocalTodos = useTodoStore(state => state.keepLocalTodos);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [dismissed, setDismissed] = useState(false);
+
+	useEffect(() => {
+		setDismissed(false);
+	}, [conflict]);
 
 	async function handleKeepLocal() {
 		setSaving(true);
@@ -34,8 +39,15 @@ export default function TodoSyncConflictDialog() {
 	}
 
 	return (
-		<Dialog open={conflict !== null}>
-			<DialogContent onEscapeKeyDown={event => event.preventDefault()} onPointerDownOutside={event => event.preventDefault()}>
+		<Dialog
+			open={conflict !== null && !dismissed}
+			onOpenChange={(open) => {
+				if (!open) {
+					setDismissed(true);
+				}
+			}}
+		>
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Todo list changed in another window</DialogTitle>
 					<DialogDescription>

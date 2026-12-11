@@ -66,13 +66,12 @@ function areTodosEqual(a: TTodoItem[], b: TTodoItem[]): boolean {
 	return true;
 }
 
-function extendsTodosWithoutReplacing(existing: TTodoItem[], incoming: TTodoItem[]): boolean {
-	if (incoming.length < existing.length) {
-		return false;
-	}
-	return existing.every((item, index) => (
-		item.todo === incoming[index].todo && item.completed === incoming[index].completed
-	));
+export function hasPendingTodoConflict(
+	currentTodos: TTodoItem[],
+	lastSynced: TTodoItem[],
+	conflictingTodos: TTodoItem[] | null,
+): boolean {
+	return conflictingTodos !== null || !areTodosEqual(currentTodos, lastSynced);
 }
 
 export function extractTextFromNode(node?: JSONContent): string {
@@ -317,8 +316,7 @@ async function hydrateTodoStore() {
 			if (areTodosEqual(current.todos, normalized.todos) || areTodosEqual(lastSyncedTodos, normalized.todos)) {
 				return;
 			}
-			const hasLocalEdits = !areTodosEqual(current.todos, lastSyncedTodos);
-			if (hasLocalEdits || current.syncConflict || !extendsTodosWithoutReplacing(lastSyncedTodos, normalized.todos)) {
+			if (hasPendingTodoConflict(current.todos, lastSyncedTodos, current.syncConflict)) {
 				useTodoStore.setState({ syncConflict: normalized.todos });
 			}
 			else {

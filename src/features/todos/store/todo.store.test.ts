@@ -1,8 +1,24 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { buildTodoDocument, extractTextFromNode, normalizeStoredTodos, useTodoStore } from "@/features/todos/store/todo.store";
+import { buildTodoDocument, extractTextFromNode, hasPendingTodoConflict, normalizeStoredTodos, useTodoStore } from "@/features/todos/store/todo.store";
 
 describe("todo store helpers", () => {
+	it("only treats incoming changes as conflicts when local edits are unsaved", () => {
+		const synced = [
+			{ todo: "Original", completed: false },
+		];
+		const locallyEdited = [
+			{ todo: "Local edit", completed: false },
+		];
+
+		expect(hasPendingTodoConflict(synced, synced, null)).toBe(false);
+		expect(hasPendingTodoConflict(
+			locallyEdited,
+			synced,
+			null,
+		)).toBe(true);
+	});
+
 	it("recovers legacy { completed, content } entries created by the old quickAdd bug", () => {
 		const result = normalizeStoredTodos([
 			{ todo: "Valid task", completed: false },
