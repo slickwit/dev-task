@@ -47,8 +47,8 @@ src/
     │   └── store/          # editor.store.ts (active TipTap instance ref)
     │
     ├── voice/              # Live streaming voice dictation, mic capture, beep cues, local Whisper & Groq/OpenAI APIs
-    │   ├── api/            # voice.api.ts (voice-toggle-recording event listener)
-    │   ├── components/     # voice-mic-button.tsx (voice-reactive glow + timer)
+    │   ├── api/            # voice.api.ts (voice-toggle-recording, meeting audio IPC)
+    │   ├── components/     # voice-mic-button.tsx, voice-init-dialog.tsx
     │   ├── lib/            # audio-recorder (16 kHz resampling + VAD), sound (Web Audio beeps), voice-transcription
     │   ├── store/          # voice.store.ts
     │   └── workers/        # whisper.worker.ts (@huggingface/transformers WASM worker)

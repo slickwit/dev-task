@@ -9,7 +9,10 @@ use commands::{
     settings::{set_close_to_tray, settings_create_window, update_global_shortcuts},
     shell::{close_splashscreen, hide_main_window, quit_app},
     todos::todo_create_window,
-    voice::{drain_meeting_audio_16k, start_meeting_audio, stop_meeting_audio},
+    voice::{
+        drain_meeting_audio_16k, list_audio_input_devices, start_meeting_audio,
+        stop_meeting_audio,
+    },
 };
 use models::app_state::{AppTrayState, ClipboardHistoryState, GlobalShortcutsState};
 use services::{
@@ -118,7 +121,8 @@ pub fn run() {
             copy_clipboard_item,
             start_meeting_audio,
             drain_meeting_audio_16k,
-            stop_meeting_audio
+            stop_meeting_audio,
+            list_audio_input_devices
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

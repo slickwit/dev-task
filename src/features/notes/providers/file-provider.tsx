@@ -41,11 +41,15 @@ import {
 	startMeetingAudio,
 	stopMeetingAudio,
 } from "@/features/voice/api/voice.api";
+import VoiceInitDialog from "@/features/voice/components/voice-init-dialog";
 import { MicrophoneRecorder } from "@/features/voice/lib/audio-recorder";
 import { playMicErrorBeep, playMicStartBeep, playMicStopBeep } from "@/features/voice/lib/sound";
 import {
 	escapeHtmlForParagraph,
 	formatTranscriptForNote,
+	isLocalModelReady,
+	LOCAL_WHISPER_MODELS,
+	preloadLocalModel,
 	transcribeAudio,
 } from "@/features/voice/lib/voice-transcription";
 import { useVoiceStore } from "@/features/voice/store/voice.store";
@@ -135,6 +139,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const voiceTimerRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 	const liveLoopRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
 	const voiceStartedAtRef = React.useRef<number>(0);
+	const initCancelledRef = React.useRef<boolean>(false);
 	const meetingChunksRef = React.useRef<Float32Array[]>([]);
 	const liveSessionRef = React.useRef<{
 		mode: TVoiceMode;
@@ -436,11 +441,63 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		}
 
 		if (voiceStore.status === "idle") {
+			// If using Local Whisper for the first time, initialize & show progress modal before recording
+			if (settings.voiceEngine === "local" && !isLocalModelReady(settings.voiceLocalModel)) {
+				initCancelledRef.current = false;
+				const modelMeta = LOCAL_WHISPER_MODELS[settings.voiceLocalModel];
+				voiceStore.setInitModal({
+					open: true,
+					modelLabel: `${modelMeta.label} (${modelMeta.sizeHint})`,
+					percent: null,
+					statusText: "Downloading & initializing speech model...",
+				});
+				try {
+					await preloadLocalModel(settings.voiceLocalModel, (info) => {
+						if (initCancelledRef.current) {
+							return;
+						}
+						useVoiceStore.getState().setInitModal({
+							percent: typeof info.percent === "number"
+								? info.percent
+								: null,
+							statusText: info.file
+								? `Loading ${info.file.split("/").pop()}…`
+								: "Preparing offline speech model…",
+						});
+					});
+					useVoiceStore.getState().closeInitModal();
+					if (initCancelledRef.current) {
+						return;
+					}
+				}
+				catch (err) {
+					useVoiceStore.getState().closeInitModal();
+					if (initCancelledRef.current) {
+						return;
+					}
+					if (settings.voiceBeepEnabled) {
+						playMicErrorBeep();
+					}
+					notify({
+						ok: false,
+						message: err instanceof Error
+							? err.message
+							: "Failed to initialize local speech model.",
+					});
+					return;
+				}
+			}
+
 			try {
 				let loopbackActive = false;
 				if (requestedMode === "meeting") {
 					meetingChunksRef.current = [];
-					const statusInfo = await startMeetingAudio({ includeMic: true, includeSystem: true });
+					const statusInfo = await startMeetingAudio({
+						includeMic: true,
+						includeSystem: true,
+						micName: settings.voiceInputDeviceLabel,
+						micGain: settings.voiceInputGain,
+					});
 					loopbackActive = statusInfo.loopbackActive;
 					notify({ ok: true, message: statusInfo.message });
 				}
@@ -449,6 +506,8 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 						recorderRef.current = new MicrophoneRecorder();
 					}
 					await recorderRef.current.start({
+						deviceId: settings.voiceInputDeviceId,
+						gain: settings.voiceInputGain,
 						onLevel: level => useVoiceStore.getState().setAudioLevel(level),
 					});
 				}
@@ -1053,6 +1112,12 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			<SnippetsDialog onNotify={notify} />
 			<DiffDialog />
 			<ClipboardRingDialog onNotify={notify} />
+			<VoiceInitDialog
+				onCancel={() => {
+					initCancelledRef.current = true;
+					useVoiceStore.getState().closeInitModal();
+				}}
+			/>
 			<EncryptNoteDialog
 				file={pendingEncryptFile}
 				onClose={() => setPendingEncryptFile(null)}

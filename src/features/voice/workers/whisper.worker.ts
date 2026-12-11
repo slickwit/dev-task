@@ -6,16 +6,23 @@ import { env, pipeline } from "@huggingface/transformers";
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 
-interface TranscribeRequest {
-	type: "transcribe";
-	id: number;
-	audio: Float32Array;
-	modelId: string;
-	language?: string;
-}
+type WorkerRequest
+	= | {
+		type: "preload";
+		id: number;
+		modelId: string;
+	}
+	| {
+		type: "transcribe";
+		id: number;
+		audio: Float32Array;
+		modelId: string;
+		language?: string;
+	};
 
 type WorkerOutMessage
 	= | { type: "progress"; id: number; status: string; progress?: number; file?: string }
+		| { type: "ready"; id: number }
 		| { type: "result"; id: number; text: string }
 		| { type: "error"; id: number; error: string };
 
@@ -66,9 +73,27 @@ async function getTranscriber(modelId: string, requestId: number): Promise<AsrPi
 	}
 }
 
-globalThis.addEventListener("message", async (event: MessageEvent<TranscribeRequest>) => {
+globalThis.addEventListener("message", async (event: MessageEvent<WorkerRequest>) => {
 	const msg = event.data;
-	if (!msg || msg.type !== "transcribe") {
+	if (!msg) {
+		return;
+	}
+
+	if (msg.type === "preload") {
+		try {
+			await getTranscriber(msg.modelId, msg.id);
+			post({ type: "ready", id: msg.id });
+		}
+		catch (err) {
+			const message = err instanceof Error
+				? err.message
+				: "Failed to initialize speech model.";
+			post({ type: "error", id: msg.id, error: message });
+		}
+		return;
+	}
+
+	if (msg.type !== "transcribe") {
 		return;
 	}
 

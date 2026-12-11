@@ -33,6 +33,7 @@ export interface TranscribeOptions {
 
 let sharedWorker: Worker | null = null;
 let nextRequestId = 1;
+const loadedModelIds = new Set<string>();
 
 function getWhisperWorker(): Worker {
 	if (!sharedWorker) {
@@ -42,6 +43,70 @@ function getWhisperWorker(): Worker {
 		);
 	}
 	return sharedWorker;
+}
+
+export function isLocalModelReady(modelKey: TVoiceLocalModel): boolean {
+	const modelId = LOCAL_WHISPER_MODELS[modelKey]?.id ?? LOCAL_WHISPER_MODELS["base.en"].id;
+	return loadedModelIds.has(modelId);
+}
+
+export function preloadLocalModel(
+	modelKey: TVoiceLocalModel,
+	onProgress?: (info: { status: string; percent?: number; file?: string }) => void,
+): Promise<void> {
+	const modelId = LOCAL_WHISPER_MODELS[modelKey]?.id ?? LOCAL_WHISPER_MODELS["base.en"].id;
+	if (loadedModelIds.has(modelId)) {
+		return Promise.resolve();
+	}
+
+	return new Promise((resolve, reject) => {
+		const worker = getWhisperWorker();
+		const id = nextRequestId++;
+
+		const handleMessage = (event: MessageEvent<{
+			type: "progress" | "ready" | "error";
+			id: number;
+			status?: string;
+			progress?: number;
+			file?: string;
+			error?: string;
+		}>) => {
+			const data = event.data;
+			if (!data || data.id !== id) {
+				return;
+			}
+			if (data.type === "progress") {
+				onProgress?.({
+					status: data.status ?? "loading",
+					percent: data.progress,
+					file: data.file,
+				});
+				return;
+			}
+			cleanup();
+			if (data.type === "ready") {
+				loadedModelIds.add(modelId);
+				resolve();
+			}
+			else {
+				reject(new Error(data.error || "Failed to initialize speech model."));
+			}
+		};
+
+		const handleError = (event: ErrorEvent) => {
+			cleanup();
+			reject(new Error(event.message || "Whisper worker crashed."));
+		};
+
+		function cleanup() {
+			worker.removeEventListener("message", handleMessage);
+			worker.removeEventListener("error", handleError);
+		}
+
+		worker.addEventListener("message", handleMessage);
+		worker.addEventListener("error", handleError);
+		worker.postMessage({ type: "preload", id, modelId });
+	});
 }
 
 function transcribeLocally(
@@ -74,6 +139,7 @@ function transcribeLocally(
 			}
 			cleanup();
 			if (data.type === "result") {
+				loadedModelIds.add(modelId);
 				resolve(data.text ?? "");
 			}
 			else {

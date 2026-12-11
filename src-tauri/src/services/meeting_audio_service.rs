@@ -89,6 +89,7 @@ fn build_f32_input_stream(
     config: &StreamConfig,
     sample_format: SampleFormat,
     buffer: Arc<Mutex<Vec<f32>>>,
+    gain: f32,
 ) -> Result<Stream, String> {
     let channels = config.channels as usize;
     let rate = config.sample_rate.0;
@@ -98,7 +99,12 @@ fn build_f32_input_stream(
             .build_input_stream(
                 config,
                 move |data: &[f32], _| {
-                    let resampled = mix_to_mono_and_resample(data, channels, rate);
+                    let mut resampled = mix_to_mono_and_resample(data, channels, rate);
+                    if (gain - 1.0).abs() > f32::EPSILON {
+                        for s in &mut resampled {
+                            *s = (*s * gain).clamp(-1.0, 1.0);
+                        }
+                    }
                     push_samples(&buffer, &resampled);
                 },
                 |err| eprintln!("Meeting audio stream error: {err}"),
@@ -110,7 +116,12 @@ fn build_f32_input_stream(
                 config,
                 move |data: &[i16], _| {
                     let floats: Vec<f32> = data.iter().map(|&s| s as f32 / i16::MAX as f32).collect();
-                    let resampled = mix_to_mono_and_resample(&floats, channels, rate);
+                    let mut resampled = mix_to_mono_and_resample(&floats, channels, rate);
+                    if (gain - 1.0).abs() > f32::EPSILON {
+                        for s in &mut resampled {
+                            *s = (*s * gain).clamp(-1.0, 1.0);
+                        }
+                    }
                     push_samples(&buffer, &resampled);
                 },
                 |err| eprintln!("Meeting audio stream error: {err}"),
@@ -125,7 +136,12 @@ fn build_f32_input_stream(
                         .iter()
                         .map(|&s| (s as f32 - 32768.0) / 32768.0)
                         .collect();
-                    let resampled = mix_to_mono_and_resample(&floats, channels, rate);
+                    let mut resampled = mix_to_mono_and_resample(&floats, channels, rate);
+                    if (gain - 1.0).abs() > f32::EPSILON {
+                        for s in &mut resampled {
+                            *s = (*s * gain).clamp(-1.0, 1.0);
+                        }
+                    }
                     push_samples(&buffer, &resampled);
                 },
                 |err| eprintln!("Meeting audio stream error: {err}"),
@@ -141,10 +157,20 @@ fn build_f32_input_stream(
     Ok(stream)
 }
 
+pub fn list_input_device_names() -> Vec<String> {
+    let host = cpal::default_host();
+    let Ok(devices) = host.input_devices() else {
+        return Vec::new();
+    };
+    devices.filter_map(|d| d.name().ok()).collect()
+}
+
 pub fn start_capture(
     state: &MeetingAudioState,
     include_mic: bool,
     include_system: bool,
+    mic_name: Option<String>,
+    mic_gain: f32,
 ) -> Result<MeetingAudioStatus, String> {
     stop_capture(state);
 
@@ -154,6 +180,7 @@ pub fn start_capture(
 
     let thread_stop = Arc::clone(&stop_flag);
     let thread_buf = Arc::clone(&buffer);
+    let clamped_gain = mic_gain.clamp(0.1, 3.0);
 
     let join_handle = std::thread::spawn(move || {
         let host = cpal::default_host();
@@ -162,7 +189,21 @@ pub fn start_capture(
         let mut loopback_active = false;
 
         if include_mic {
-            if let Some(mic_dev) = host.default_input_device() {
+            let preferred_mic = mic_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .and_then(|target| {
+                    host.input_devices().ok().and_then(|mut devs| {
+                        devs.find(|d| {
+                            d.name()
+                                .map(|n| n == target || n.contains(target) || target.contains(&n))
+                                .unwrap_or(false)
+                        })
+                    })
+                });
+
+            if let Some(mic_dev) = preferred_mic.or_else(|| host.default_input_device()) {
                 if let Ok(cfg) = mic_dev.default_input_config() {
                     let fmt = cfg.sample_format();
                     let stream_cfg: StreamConfig = cfg.into();
@@ -171,6 +212,7 @@ pub fn start_capture(
                         &stream_cfg,
                         fmt,
                         Arc::clone(&thread_buf),
+                        clamped_gain,
                     ) {
                         streams.push(s);
                         mic_active = true;
@@ -190,6 +232,7 @@ pub fn start_capture(
                         &stream_cfg,
                         fmt,
                         Arc::clone(&thread_buf),
+                        1.0,
                     ) {
                         streams.push(s);
                         loopback_active = true;

@@ -75,6 +75,8 @@ export function encodeWav16kMono(samples: Float32Array, sampleRate = TARGET_SAMP
 
 export interface RecorderCallbacks {
 	onLevel?: (level: number) => void;
+	deviceId?: string;
+	gain?: number;
 }
 
 export interface SegmentStats {
@@ -89,6 +91,7 @@ export class MicrophoneRecorder {
 	private stream: MediaStream | null = null;
 	private audioContext: AudioContext | null = null;
 	private source: MediaStreamAudioSourceNode | null = null;
+	private gainNode: GainNode | null = null;
 	private processor: ScriptProcessorNode | null = null;
 	private silentGain: GainNode | null = null;
 	private chunks: Float32Array[] = [];
@@ -106,14 +109,32 @@ export class MicrophoneRecorder {
 			throw new Error("Microphone access is not available in this environment.");
 		}
 
-		const stream = await navigator.mediaDevices.getUserMedia({
-			audio: {
-				channelCount: 1,
-				echoCancellation: true,
-				noiseSuppression: true,
-				autoGainControl: true,
-			},
-		});
+		const baseAudio: MediaTrackConstraints = {
+			channelCount: 1,
+			echoCancellation: true,
+			noiseSuppression: true,
+			autoGainControl: true,
+		};
+
+		let stream: MediaStream;
+		const preferredId = callbacks?.deviceId && callbacks.deviceId !== "default"
+			? callbacks.deviceId
+			: undefined;
+
+		try {
+			stream = await navigator.mediaDevices.getUserMedia({
+				audio: preferredId
+					? {
+							...baseAudio,
+							deviceId: { exact: preferredId },
+						}
+					: baseAudio,
+			});
+		}
+		catch {
+			// Fall back to default OS microphone if the saved device was unplugged
+			stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio });
+		}
 
 		const Ctx = window.AudioContext
 			|| (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -128,6 +149,12 @@ export class MicrophoneRecorder {
 		}
 
 		const source = audioContext.createMediaStreamSource(stream);
+		const gainNode = audioContext.createGain();
+		const targetGain = typeof callbacks?.gain === "number"
+			? Math.max(0.1, Math.min(3.0, callbacks.gain))
+			: 1.0;
+		gainNode.gain.value = targetGain;
+
 		// ScriptProcessorNode works reliably across WebView2 and WKWebView without extra worker files
 		const processor = audioContext.createScriptProcessor(4096, 1, 1);
 		const silentGain = audioContext.createGain();
@@ -165,16 +192,24 @@ export class MicrophoneRecorder {
 			}
 		};
 
-		source.connect(processor);
+		source.connect(gainNode);
+		gainNode.connect(processor);
 		processor.connect(silentGain);
 		silentGain.connect(audioContext.destination);
 
 		this.stream = stream;
 		this.audioContext = audioContext;
 		this.source = source;
+		this.gainNode = gainNode;
 		this.processor = processor;
 		this.silentGain = silentGain;
 		this.recording = true;
+	}
+
+	setGain(gain: number): void {
+		if (this.gainNode) {
+			this.gainNode.gain.value = Math.max(0.1, Math.min(3.0, gain));
+		}
 	}
 
 	getSegmentStats(): SegmentStats {
@@ -238,6 +273,7 @@ export class MicrophoneRecorder {
 		this.lastSpeechAt = 0;
 		try {
 			this.processor?.disconnect();
+			this.gainNode?.disconnect();
 			this.source?.disconnect();
 			this.silentGain?.disconnect();
 		}
@@ -254,6 +290,7 @@ export class MicrophoneRecorder {
 		this.stream = null;
 		this.audioContext = null;
 		this.source = null;
+		this.gainNode = null;
 		this.processor = null;
 		this.silentGain = null;
 	}

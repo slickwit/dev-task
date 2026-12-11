@@ -11,10 +11,13 @@ import {
 	Minus,
 	Palette,
 	Plus,
+	RefreshCw,
 	RotateCcw,
 	Settings,
 	Sliders,
+	Square,
 	Type,
+	Volume2,
 	X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -36,7 +39,10 @@ import {
 	PRESET_OPTIONS,
 	THEME_MODES,
 	useSettingStore,
+	VOICE_GAIN_MAX,
+	VOICE_GAIN_MIN,
 } from "@/features/settings/store/setting.store";
+import { MicrophoneRecorder } from "@/features/voice/lib/audio-recorder";
 import { LOCAL_WHISPER_MODELS } from "@/features/voice/lib/voice-transcription";
 import { getAppWindow } from "@/shared/lib/tauri";
 import { cn } from "@/shared/lib/utils";
@@ -72,6 +78,10 @@ const VOICE_LANGUAGES = [
 export default function SettingsApp() {
 	const [activeSection, setActiveSection] = useState<SettingsSection>("editor");
 	const [showApiKey, setShowApiKey] = useState(false);
+	const [micDevices, setMicDevices] = useState<Array<{ deviceId: string; label: string }>>([]);
+	const [testingMic, setTestingMic] = useState(false);
+	const [testMicLevel, setTestMicLevel] = useState(0);
+	const testRecorderRef = useRef<MicrophoneRecorder | null>(null);
 	const [hasUnsavedShortcuts, setHasUnsavedShortcuts] = useState(false);
 	const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
 	const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
@@ -101,6 +111,8 @@ export default function SettingsApp() {
 	const voiceIncludeTimestamp = useSettingStore(state => state.voiceIncludeTimestamp);
 	const voiceLiveStreaming = useSettingStore(state => state.voiceLiveStreaming);
 	const voiceMeetingButtonEnabled = useSettingStore(state => state.voiceMeetingButtonEnabled);
+	const voiceInputDeviceId = useSettingStore(state => state.voiceInputDeviceId);
+	const voiceInputGain = useSettingStore(state => state.voiceInputGain);
 	const shortcuts = useSettingStore(state => state.shortcuts);
 
 	const updateEditorFontSize = useSettingStore(state => state.updateEditorFontSize);
@@ -123,6 +135,8 @@ export default function SettingsApp() {
 	const updateVoiceIncludeTimestamp = useSettingStore(state => state.updateVoiceIncludeTimestamp);
 	const updateVoiceLiveStreaming = useSettingStore(state => state.updateVoiceLiveStreaming);
 	const updateVoiceMeetingButtonEnabled = useSettingStore(state => state.updateVoiceMeetingButtonEnabled);
+	const updateVoiceInputDevice = useSettingStore(state => state.updateVoiceInputDevice);
+	const updateVoiceInputGain = useSettingStore(state => state.updateVoiceInputGain);
 	const resetSettings = useSettingStore(state => state.resetSettings);
 
 	const notify = useCallback((feedback: ExportImportFeedback) => {
@@ -136,13 +150,83 @@ export default function SettingsApp() {
 		toastTimerRef.current = setTimeout(setToast, 3000, null);
 	}, []);
 
+	const refreshMicDevices = useCallback(async (requestPermission = false) => {
+		if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) {
+			return;
+		}
+		try {
+			if (requestPermission && navigator.mediaDevices.getUserMedia) {
+				const temp = await navigator.mediaDevices.getUserMedia({ audio: true });
+				temp.getTracks().forEach(t => t.stop());
+			}
+			const devices = await navigator.mediaDevices.enumerateDevices();
+			const inputs = devices
+				.filter(d => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications")
+				.map((d, idx) => ({
+					deviceId: d.deviceId,
+					label: d.label || `Microphone ${idx + 1}`,
+				}));
+			setMicDevices(inputs);
+		}
+		catch {
+			// Ignore permission errors until user explicitly clicks Test/Refresh
+		}
+	}, []);
+
+	useEffect(() => {
+		if (activeSection === "voice") {
+			void refreshMicDevices(false);
+		}
+		else if (testingMic) {
+			void testRecorderRef.current?.cancel();
+			setTestingMic(false);
+			setTestMicLevel(0);
+		}
+	}, [activeSection, refreshMicDevices, testingMic]);
+
 	useEffect(() => {
 		return () => {
 			if (toastTimerRef.current) {
 				clearTimeout(toastTimerRef.current);
 			}
+			void testRecorderRef.current?.cancel();
 		};
 	}, []);
+
+	const toggleTestMic = useCallback(async () => {
+		if (testingMic) {
+			await testRecorderRef.current?.cancel();
+			setTestingMic(false);
+			setTestMicLevel(0);
+			return;
+		}
+		if (!testRecorderRef.current) {
+			testRecorderRef.current = new MicrophoneRecorder();
+		}
+		try {
+			await testRecorderRef.current.start({
+				deviceId: voiceInputDeviceId,
+				gain: voiceInputGain,
+				onLevel: level => setTestMicLevel(level),
+			});
+			setTestingMic(true);
+			void refreshMicDevices(false);
+		}
+		catch (err) {
+			notify({
+				ok: false,
+				message: err instanceof Error
+					? err.message
+					: "Could not access microphone.",
+			});
+		}
+	}, [
+		testingMic,
+		voiceInputDeviceId,
+		voiceInputGain,
+		refreshMicDevices,
+		notify,
+	]);
 
 	const requestCloseWindow = useCallback(() => {
 		if (hasUnsavedShortcuts) {
@@ -675,6 +759,127 @@ export default function SettingsApp() {
 										))}
 									</SelectContent>
 								</Select>
+							</div>
+
+							{/* Microphone Device & Input Volume */}
+							<div className="space-y-3 rounded-md border bg-muted/15 p-3">
+								<div className="space-y-1.5">
+									<div className="flex items-center justify-between">
+										<span className="text-xs font-medium text-foreground">Microphone Input</span>
+										<div className="flex items-center gap-1">
+											<Button
+												type="button"
+												variant="ghost"
+												size="sm"
+												className="h-6 px-2 text-[11px]"
+												onClick={() => void toggleTestMic()}
+											>
+												{testingMic
+													? <Square className="size-3 fill-current text-destructive" />
+													: <Volume2 className="size-3" />}
+												{testingMic ? "Stop Test" : "Test Mic"}
+											</Button>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												className="size-6 [&_svg]:size-3"
+												onClick={() => void refreshMicDevices(true)}
+												title="Refresh microphone list"
+												aria-label="Refresh microphone list"
+											>
+												<RefreshCw />
+											</Button>
+										</div>
+									</div>
+									<Select
+										value={voiceInputDeviceId}
+										onValueChange={(val) => {
+											const match = micDevices.find(d => d.deviceId === val);
+											void updateVoiceInputDevice(val, match?.label ?? "");
+										}}
+									>
+										<SelectTrigger className="h-8 text-xs">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="default" className="text-xs">
+												System Default Microphone
+											</SelectItem>
+											{micDevices.map(dev => (
+												<SelectItem key={dev.deviceId} value={dev.deviceId} className="text-xs">
+													{dev.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+									{testingMic && (
+										<div className="flex items-center gap-2 pt-1">
+											<span className="text-[10px] text-muted-foreground">Level</span>
+											<div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+												<div
+													className="h-full rounded-full bg-primary transition-all duration-75"
+													style={{ width: `${Math.round(testMicLevel * 100)}%` }}
+												/>
+											</div>
+										</div>
+									)}
+								</div>
+
+								<div className="space-y-1.5">
+									<div className="flex items-center justify-between text-xs">
+										<span className="font-medium text-foreground">Input Volume / Gain</span>
+										<span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-foreground">
+											{Math.round(voiceInputGain * 100)}%
+										</span>
+									</div>
+									<div className="flex items-center gap-2">
+										<Button
+											type="button"
+											variant="outline"
+											size="icon"
+											className="size-6 [&_svg]:size-3"
+											disabled={voiceInputGain <= VOICE_GAIN_MIN}
+											onClick={() => {
+												const next = Math.max(VOICE_GAIN_MIN, voiceInputGain - 0.15);
+												testRecorderRef.current?.setGain(next);
+												void updateVoiceInputGain(next);
+											}}
+											aria-label="Decrease microphone gain"
+										>
+											<Minus />
+										</Button>
+										<input
+											type="range"
+											min={VOICE_GAIN_MIN}
+											max={VOICE_GAIN_MAX}
+											step={0.05}
+											value={voiceInputGain}
+											onChange={(e) => {
+												const next = Number(e.target.value);
+												testRecorderRef.current?.setGain(next);
+												void updateVoiceInputGain(next);
+											}}
+											className="h-1.5 flex-1 cursor-pointer accent-primary"
+											aria-label="Microphone input gain"
+										/>
+										<Button
+											type="button"
+											variant="outline"
+											size="icon"
+											className="size-6 [&_svg]:size-3"
+											disabled={voiceInputGain >= VOICE_GAIN_MAX}
+											onClick={() => {
+												const next = Math.min(VOICE_GAIN_MAX, voiceInputGain + 0.15);
+												testRecorderRef.current?.setGain(next);
+												void updateVoiceInputGain(next);
+											}}
+											aria-label="Increase microphone gain"
+										>
+											<Plus />
+										</Button>
+									</div>
+								</div>
 							</div>
 
 							<div className="space-y-2.5 border-t pt-3">

@@ -22,6 +22,8 @@ export async function onVoiceToggleShortcut(handler: () => void): Promise<() => 
 export async function startMeetingAudio(options?: {
 	includeMic?: boolean;
 	includeSystem?: boolean;
+	micName?: string;
+	micGain?: number;
 }): Promise<MeetingAudioStatus> {
 	if (!isTauri()) {
 		throw new Error("Meeting system audio capture requires the DevTask~ desktop app.");
@@ -29,7 +31,16 @@ export async function startMeetingAudio(options?: {
 	return invoke<MeetingAudioStatus>("start_meeting_audio", {
 		includeMic: options?.includeMic ?? true,
 		includeSystem: options?.includeSystem ?? true,
+		micName: options?.micName || null,
+		micGain: options?.micGain ?? 1.0,
 	});
+}
+
+export async function listAudioInputDevices(): Promise<string[]> {
+	if (!isTauri()) {
+		return [];
+	}
+	return invoke<string[]>("list_audio_input_devices");
 }
 
 export async function drainMeetingAudio16k(): Promise<Float32Array> {
