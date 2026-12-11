@@ -38,24 +38,24 @@ src/
     │   ├── api/            # crypto.api.ts (encrypt_note / decrypt_note IPC + WebCrypto fallback)
     │   ├── components/     # app-sidebar, command-palette, encrypt/tags/trash/export/unsaved dialogs
     │   ├── lib/            # file-display, search, tags, scroll-cache, export-import
-    │   ├── providers/      # file-provider.tsx (workspace shortcuts, dialogs, dictation target routing)
+    │   ├── providers/      # file-provider.tsx (workspace shortcuts, dialogs, close guard)
     │   ├── store/          # file.store.ts (.files.dat persistence)
     │   └── types/          # notes.types.ts
     │
     ├── editor/             # TipTap rich-text editor, split pane, formatting toolbar, slash commands, find/replace, dev text tools
     │   ├── components/     # editor, split-editor-pane, editor-context-menu-content, find-replace-bar, menu-bar, slash-command-menu
-    │   ├── extensions/     # TipTap extensions, lowlight code blocks, ProseMirror SearchReplace plugin
+    │   ├── extensions/     # TipTap extensions, lowlight code blocks, ProseMirror SearchReplace & VoiceDraft plugins
     │   ├── lib/            # dev-utils (JWT, Base64, JSON, UUID, timestamps), slash-commands & templates
     │   ├── store/          # editor.store.ts (active TipTap instance ref)
     │   └── types/          # editor.types.ts
     │
-    ├── voice/              # Live streaming voice dictation, mic capture, beep cues, local Whisper & Groq/OpenAI APIs
-    │   ├── api/            # voice.api.ts (voice-toggle-recording, meeting audio IPC)
+    ├── voice/              # Native Rust cpal + whisper-rs real-time voice dictation, GGML model manager, & cloud fallback
+    │   ├── api/            # voice.api.ts (session/mic-test/model IPC & voice://* event listeners)
     │   ├── components/     # voice-mic-button.tsx, voice-init-dialog.tsx
-    │   ├── lib/            # audio-recorder (16 kHz resampling + VAD), sound (Web Audio beeps), voice-transcription
+    │   ├── hooks/          # use-voice-dictation.ts (session lifecycle, draft decorations, target routing)
+    │   ├── lib/            # sound (Web Audio beeps), voice-transcription (GGML model specs, formatting)
     │   ├── store/          # voice.store.ts
-    │   ├── types/          # voice.types.ts
-    │   └── workers/        # whisper.worker.ts (@huggingface/transformers WASM worker)
+    │   └── types/          # voice.types.ts
     │
     ├── todos/              # Quick-add Todo modal, Todo checklist window, .todos.dat persistence
     │   ├── api/            # todos.api.ts (openTodoWindow)
@@ -84,7 +84,7 @@ src/
     │
     ├── settings/           # Dedicated Settings window, themes (built-in & custom), customizable keyboard shortcuts
     │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts, voice API key keyring IPC)
-    │   ├── components/     # settings-app, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog, voice-api-key-field
+    │   ├── components/     # settings-app, voice-settings-panel, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog, voice-api-key-field
     │   ├── lib/            # shortcuts (registry, overlap Zod schema, OS warnings), custom-theme
     │   ├── providers/      # theme-provider.tsx
     │   ├── store/          # setting.store.ts (.settings.dat + cross-window onKeyChange sync)
@@ -103,20 +103,24 @@ src-tauri/src/
 ├── main.rs                 # Binary entrypoint
 ├── lib.rs                  # Tauri Builder assembly, plugin wiring, window events, invoke_handler
 ├── models/
-│   └── app_state.rs        # Managed state structs (AppTrayState, GlobalShortcutsState)
+│   ├── app_state.rs        # Managed state structs (AppTrayState, GlobalShortcutsState, ClipboardHistoryState)
+│   └── voice_state.rs      # Voice model registry (GGML q5_1), VoiceSessionState, WhisperModelState, IPC payloads
 ├── services/
+│   ├── audio_capture.rs    # Lock-free ringbuf + cpal 16 kHz mono mic capture, resampling, WAV encoder
 │   ├── clipboard_service.rs # Background arboard clipboard watcher & classifier
 │   ├── crypto_service.rs   # Pure Argon2id + AES-256-GCM encryption/decryption + unit tests
-│   ├── meeting_audio_service.rs # Optional cpal mic + system loopback 16 kHz PCM capture
+│   ├── meeting_audio_service.rs # Windows WASAPI output loopback audio stream for meeting mode
 │   ├── tray_service.rs     # System tray menu, tray click handlers, global voice event emitter
+│   ├── voice_service.rs    # Real-time VAD, sliding-window whisper-rs inference, Rust-side Groq/OpenAI calls, mic test
+│   ├── whisper_model_service.rs # Streaming GGML model downloader, SHA-256 verifier, loader & deleter
 │   └── window_service.rs   # Window creation/focus/toggle/quit helpers (main, todo, settings)
 └── commands/
     ├── clipboard.rs        # get_clipboard_history, clear_clipboard_history, remove_clipboard_item, set_clipboard_paused, copy_clipboard_item
     ├── notes.rs            # encrypt_note, decrypt_note
-    ├── settings.rs         # settings_create_window, set_close_to_tray, update_global_shortcuts
+    ├── settings.rs         # settings_create_window, set_close_to_tray, update_global_shortcuts, keyring voice API key helpers
     ├── shell.rs            # hide_main_window, quit_app, close_splashscreen
     ├── todos.rs            # todo_create_window
-    └── voice.rs            # start_meeting_audio, drain_meeting_audio_16k, stop_meeting_audio
+    └── voice.rs            # voice_list_input_devices, voice_*_session, voice_set_gain, voice_mic_test_*, voice_*_model*
 ```
 
 ---
@@ -131,7 +135,7 @@ UI components and Zustand stores **never** call raw `invoke(...)` or `listen(...
 | `features/todos/api/todos.api.ts` | `openTodoWindow()` | `commands/todos.rs` → `todo_create_window` |
 | `features/settings/api/settings.api.ts` | `openSettingsWindow()`, `syncCloseToTray()`, `syncGlobalShortcuts()` | `commands/settings.rs` → `settings_create_window`, `set_close_to_tray`, `update_global_shortcuts` |
 | `features/shell/api/shell.api.ts` | `hideMainWindow()`, `quitApplication()`, `closeSplashscreen()` | `commands/shell.rs` → `hide_main_window`, `quit_app`, `close_splashscreen` |
-| `features/voice/api/voice.api.ts` | `onVoiceToggleShortcut()`, `startMeetingAudio()`, `drainMeetingAudio16k()`, `stopMeetingAudio()` | `services/tray_service.rs` & `commands/voice.rs` |
+| `features/voice/api/voice.api.ts` | `listInputDevices()`, `startVoiceSession()`, `stopVoiceSession()`, `cancelVoiceSession()`, `setVoiceGain()`, `startMicTest()`, `stopMicTest()`, `getModelStatus()`, `downloadModel()`, `cancelModelDownload()`, `deleteModel()`, `onVoice*` | `services/tray_service.rs`, `services/voice_service.rs`, `services/whisper_model_service.rs` & `commands/voice.rs` |
 | `features/clipboard/api/clipboard.api.ts` | `getClipboardHistory()`, `copyClipboardItem()`, `onClipboardOpenRing()` | `commands/clipboard.rs` & `"clipboard-history-updated"` / `"clipboard-open-ring"` events |
 
 ---

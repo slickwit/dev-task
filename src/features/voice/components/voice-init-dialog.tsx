@@ -67,7 +67,7 @@ export default function VoiceInitDialog({ onCancel }: Pick<VoiceInitDialogProps,
 					</div>
 
 					<p className="text-[11px] text-muted-foreground">
-						First-time setup downloads and caches the model locally (~75 MB for Base). Future sessions start instantly.
+						First-time setup downloads and caches the quantized GGML model locally (~57 MB for Base.en). Future sessions start instantly offline.
 					</p>
 				</div>
 

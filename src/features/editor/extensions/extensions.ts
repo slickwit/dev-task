@@ -32,6 +32,7 @@ import { Markdown } from "tiptap-markdown";
 
 import CodeBlockComponent from "./code-block-component";
 import { SearchReplace } from "./search-replace";
+import { VoiceDraft } from "./voice-draft";
 
 // ----------------------------------------------------------------------
 
@@ -118,6 +119,7 @@ export const extensions = [
 	}),
 	CharacterCount,
 	SearchReplace,
+	VoiceDraft,
 	Markdown.configure({
 		transformPastedText: true,
 	}),

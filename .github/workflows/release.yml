@@ -17,10 +17,13 @@ jobs:
         include:
           - platform: macos-latest
             args: --target aarch64-apple-darwin
+            cmake_osx_arch: arm64
           - platform: macos-latest
             args: --target x86_64-apple-darwin
+            cmake_osx_arch: x86_64
           - platform: windows-latest
             args: ""
+            cmake_osx_arch: ""
 
     runs-on: ${{ matrix.platform }}
 
@@ -50,6 +53,9 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GGML_NATIVE: false
+          LIBCLANG_PATH: ${{ matrix.platform == 'windows-latest' && 'C:\Program Files\LLVM\bin' || '' }}
+          CMAKE_OSX_ARCHITECTURES: ${{ matrix.cmake_osx_arch }}
         with:
           tagName: v__VERSION__
           releaseName: DevTask~ v__VERSION__

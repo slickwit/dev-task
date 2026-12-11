@@ -22,6 +22,8 @@ import {
 	shortcutMapSchema,
 	toTauriGlobalAccelerator,
 } from "@/features/settings/lib/shortcuts";
+import { listInputDevices, setVoiceGain } from "@/features/voice/api/voice.api";
+import { matchLegacyDeviceName, normalizeVoiceLocalModel } from "@/features/voice/lib/voice-transcription";
 
 // ----------------------------------------------------------------------
 
@@ -107,7 +109,12 @@ export const closeToTraySchema = z.boolean();
 export const spellCheckSchema = z.boolean();
 export const showWordCountSchema = z.boolean();
 export const voiceEngineSchema = z.enum(["local", "groq", "openai"]);
-export const voiceLocalModelSchema = z.enum(["tiny.en", "base.en", "tiny"]);
+export const voiceLocalModelSchema = z.enum([
+	"tiny.en",
+	"base.en",
+	"small.en",
+	"base",
+]);
 export const voiceApiKeySchema = z.string().max(512);
 export const voiceLanguageSchema = z.string().min(2).max(12);
 export const VOICE_GAIN_MIN = 0.25;
@@ -118,6 +125,7 @@ export const voiceBeepEnabledSchema = z.boolean();
 export const voiceIncludeTimestampSchema = z.boolean();
 export const voiceLiveStreamingSchema = z.boolean();
 export const voiceMeetingButtonEnabledSchema = z.boolean();
+export const voiceInputDeviceNameSchema = z.string().max(256);
 export const voiceInputDeviceIdSchema = z.string().max(256);
 export const voiceInputDeviceLabelSchema = z.string().max(256);
 export const voiceInputGainSchema = z.number().min(VOICE_GAIN_MIN).max(VOICE_GAIN_MAX);
@@ -147,8 +155,7 @@ const defaultState: ISettingState = {
 	voiceIncludeTimestamp: false,
 	voiceLiveStreaming: true,
 	voiceMeetingButtonEnabled: true,
-	voiceInputDeviceId: "default",
-	voiceInputDeviceLabel: "",
+	voiceInputDeviceName: "",
 	voiceInputGain: VOICE_GAIN_DEFAULT,
 	shortcuts: { ...DEFAULT_SHORTCUTS },
 	_hasHydrated: false,
@@ -525,13 +532,14 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		}
 	},
 
-	updateVoiceInputDevice: async (deviceId, label = "") => {
-		const nextId = deviceId || "default";
-		set({ voiceInputDeviceId: nextId, voiceInputDeviceLabel: label });
+	updateVoiceInputDeviceName: async (voiceInputDeviceName) => {
+		const nextName = voiceInputDeviceName.trim();
+		set({ voiceInputDeviceName: nextName });
 		if (isTauri()) {
 			await Promise.all([
-				tauriSettingStore.set("voiceInputDeviceId", nextId),
-				tauriSettingStore.set("voiceInputDeviceLabel", label),
+				tauriSettingStore.set("voiceInputDeviceName", nextName),
+				tauriSettingStore.delete("voiceInputDeviceId"),
+				tauriSettingStore.delete("voiceInputDeviceLabel"),
 			]);
 			await tauriSettingStore.save();
 		}
@@ -541,6 +549,7 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 		const clamped = Math.round(Math.max(VOICE_GAIN_MIN, Math.min(VOICE_GAIN_MAX, gain)) * 100) / 100;
 		set({ voiceInputGain: clamped });
 		if (isTauri()) {
+			await setVoiceGain(clamped).catch(() => {});
 			await tauriSettingStore.set("voiceInputGain", clamped);
 			await tauriSettingStore.save();
 		}
@@ -624,8 +633,9 @@ export const useSettingStore = create<ISettingState & ISettingAction>()((set, ge
 				tauriSettingStore.set("voiceIncludeTimestamp", defaultState.voiceIncludeTimestamp),
 				tauriSettingStore.set("voiceLiveStreaming", defaultState.voiceLiveStreaming),
 				tauriSettingStore.set("voiceMeetingButtonEnabled", defaultState.voiceMeetingButtonEnabled),
-				tauriSettingStore.set("voiceInputDeviceId", defaultState.voiceInputDeviceId),
-				tauriSettingStore.set("voiceInputDeviceLabel", defaultState.voiceInputDeviceLabel),
+				tauriSettingStore.set("voiceInputDeviceName", defaultState.voiceInputDeviceName),
+				tauriSettingStore.delete("voiceInputDeviceId"),
+				tauriSettingStore.delete("voiceInputDeviceLabel"),
 				tauriSettingStore.set("voiceInputGain", defaultState.voiceInputGain),
 				tauriSettingStore.set("shortcuts", defaultShortcuts),
 			]);
@@ -674,6 +684,7 @@ async function hydrateSettingStore() {
 			rawVoiceIncludeTimestamp,
 			rawVoiceLiveStreaming,
 			rawVoiceMeetingButtonEnabled,
+			rawVoiceInputDeviceName,
 			rawVoiceInputDeviceId,
 			rawVoiceInputDeviceLabel,
 			rawVoiceInputGain,
@@ -704,6 +715,7 @@ async function hydrateSettingStore() {
 			tauriSettingStore.get("voiceIncludeTimestamp"),
 			tauriSettingStore.get("voiceLiveStreaming"),
 			tauriSettingStore.get("voiceMeetingButtonEnabled"),
+			tauriSettingStore.get("voiceInputDeviceName"),
 			tauriSettingStore.get("voiceInputDeviceId"),
 			tauriSettingStore.get("voiceInputDeviceLabel"),
 			tauriSettingStore.get("voiceInputGain"),
@@ -793,7 +805,12 @@ async function hydrateSettingStore() {
 		const parsedVoiceLocalModel = voiceLocalModelSchema.safeParse(rawVoiceLocalModel);
 		const voiceLocalModel = parsedVoiceLocalModel.success
 			? parsedVoiceLocalModel.data
-			: "base.en";
+			: normalizeVoiceLocalModel(rawVoiceLocalModel);
+		if (rawVoiceLocalModel === "tiny") {
+			void tauriSettingStore.set("voiceLocalModel", voiceLocalModel)
+				.then(() => tauriSettingStore.save())
+				.catch(() => {});
+		}
 
 		const parsedLegacyVoiceKey = voiceApiKeySchema.safeParse(rawVoiceApiKey);
 		const legacyKey = parsedLegacyVoiceKey.success
@@ -899,15 +916,33 @@ async function hydrateSettingStore() {
 			? parsedVoiceMeetingButton.data
 			: true;
 
-		const parsedDeviceId = voiceInputDeviceIdSchema.safeParse(rawVoiceInputDeviceId);
-		const voiceInputDeviceId = parsedDeviceId.success && parsedDeviceId.data
-			? parsedDeviceId.data
-			: "default";
-
-		const parsedDeviceLabel = voiceInputDeviceLabelSchema.safeParse(rawVoiceInputDeviceLabel);
-		const voiceInputDeviceLabel = parsedDeviceLabel.success
-			? parsedDeviceLabel.data
+		const parsedDeviceName = voiceInputDeviceNameSchema.safeParse(rawVoiceInputDeviceName);
+		let voiceInputDeviceName = parsedDeviceName.success
+			? parsedDeviceName.data
 			: "";
+
+		if (!parsedDeviceName.success) {
+			const parsedLegacyDeviceId = voiceInputDeviceIdSchema.safeParse(rawVoiceInputDeviceId);
+			const parsedLegacyLabel = voiceInputDeviceLabelSchema.safeParse(rawVoiceInputDeviceLabel);
+			const legacyId = parsedLegacyDeviceId.success ? parsedLegacyDeviceId.data : "default";
+			const legacyLabel = parsedLegacyLabel.success ? parsedLegacyLabel.data : "";
+
+			if (legacyId && legacyId !== "default" && legacyLabel) {
+				try {
+					const nativeDevices = await listInputDevices();
+					voiceInputDeviceName = matchLegacyDeviceName(legacyLabel, nativeDevices);
+				}
+				catch {
+					voiceInputDeviceName = "";
+				}
+			}
+			await Promise.all([
+				tauriSettingStore.set("voiceInputDeviceName", voiceInputDeviceName),
+				tauriSettingStore.delete("voiceInputDeviceId"),
+				tauriSettingStore.delete("voiceInputDeviceLabel"),
+			]);
+			await tauriSettingStore.save();
+		}
 
 		const parsedInputGain = voiceInputGainSchema.safeParse(rawVoiceInputGain);
 		const voiceInputGain = parsedInputGain.success
@@ -941,8 +976,7 @@ async function hydrateSettingStore() {
 			voiceIncludeTimestamp,
 			voiceLiveStreaming,
 			voiceMeetingButtonEnabled,
-			voiceInputDeviceId,
-			voiceInputDeviceLabel,
+			voiceInputDeviceName,
 			voiceInputGain,
 			shortcuts,
 		});
@@ -1107,22 +1141,17 @@ async function hydrateSettingStore() {
 				useSettingStore.setState({ voiceMeetingButtonEnabled: parsed.data });
 			}
 		});
-		void tauriSettingStore.onKeyChange<unknown>("voiceInputDeviceId", (value) => {
-			const parsed = voiceInputDeviceIdSchema.safeParse(value);
+		void tauriSettingStore.onKeyChange<unknown>("voiceInputDeviceName", (value) => {
+			const parsed = voiceInputDeviceNameSchema.safeParse(value);
 			if (parsed.success) {
-				useSettingStore.setState({ voiceInputDeviceId: parsed.data || "default" });
-			}
-		});
-		void tauriSettingStore.onKeyChange<unknown>("voiceInputDeviceLabel", (value) => {
-			const parsed = voiceInputDeviceLabelSchema.safeParse(value);
-			if (parsed.success) {
-				useSettingStore.setState({ voiceInputDeviceLabel: parsed.data });
+				useSettingStore.setState({ voiceInputDeviceName: parsed.data });
 			}
 		});
 		void tauriSettingStore.onKeyChange<unknown>("voiceInputGain", (value) => {
 			const parsed = voiceInputGainSchema.safeParse(value);
 			if (parsed.success) {
 				useSettingStore.setState({ voiceInputGain: parsed.data });
+				void setVoiceGain(parsed.data).catch(() => {});
 			}
 		});
 		void tauriSettingStore.onKeyChange<unknown>("shortcuts", (value) => {

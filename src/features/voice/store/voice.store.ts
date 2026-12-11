@@ -6,6 +6,7 @@ import type { IVoiceActions, IVoiceState, VoiceInitModalState } from "@/features
 
 const initialInitModal: VoiceInitModalState = {
 	open: false,
+	modelKey: undefined,
 	modelLabel: "",
 	percent: null,
 	statusText: "Preparing speech model...",

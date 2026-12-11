@@ -9,23 +9,19 @@ import {
 	Minus,
 	Palette,
 	Plus,
-	RefreshCw,
 	RotateCcw,
 	Settings,
 	Sliders,
-	Square,
 	Type,
-	Volume2,
 	X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { TEditorLineHeight, TThemeMode } from "@/features/settings/types/settings.types";
-import type { TVoiceEngine, TVoiceLocalModel } from "@/features/voice/types/voice.types";
 import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import ShortcutsPanel from "@/features/settings/components/shortcuts-panel";
-import { VoiceApiKeyField } from "@/features/settings/components/voice-api-key-field";
+import { VoiceSettingsPanel } from "@/features/settings/components/voice-settings-panel";
 import { displayShortcut } from "@/features/settings/lib/shortcuts";
 import {
 	CODE_FONT_MAX,
@@ -38,11 +34,7 @@ import {
 	PRESET_OPTIONS,
 	THEME_MODES,
 	useSettingStore,
-	VOICE_GAIN_MAX,
-	VOICE_GAIN_MIN,
 } from "@/features/settings/store/setting.store";
-import { MicrophoneRecorder } from "@/features/voice/lib/audio-recorder";
-import { LOCAL_WHISPER_MODELS } from "@/features/voice/lib/voice-transcription";
 import { getAppWindow } from "@/shared/lib/tauri";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -61,24 +53,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 type SettingsSection = "editor" | "appearance" | "voice" | "shortcuts" | "behavior";
 
-const VOICE_LANGUAGES = [
-	{ code: "en", label: "English" },
-	{ code: "auto", label: "Auto-detect" },
-	{ code: "tl", label: "Filipino / Tagalog" },
-	{ code: "es", label: "Spanish" },
-	{ code: "fr", label: "French" },
-	{ code: "de", label: "German" },
-	{ code: "ja", label: "Japanese" },
-	{ code: "ko", label: "Korean" },
-	{ code: "zh", label: "Chinese" },
-] as const;
-
 export default function SettingsApp() {
 	const [activeSection, setActiveSection] = useState<SettingsSection>("editor");
-	const [micDevices, setMicDevices] = useState<Array<{ deviceId: string; label: string }>>([]);
-	const [testingMic, setTestingMic] = useState(false);
-	const [testMicLevel, setTestMicLevel] = useState(0);
-	const testRecorderRef = useRef<MicrophoneRecorder | null>(null);
 	const [hasUnsavedShortcuts, setHasUnsavedShortcuts] = useState(false);
 	const [isRecordingShortcut, setIsRecordingShortcut] = useState(false);
 	const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
@@ -99,18 +75,6 @@ export default function SettingsApp() {
 	const activeCustomThemeId = useSettingStore(state => state.activeCustomThemeId);
 	const closeToTray = useSettingStore(state => state.closeToTray);
 	const confirmCloseUnsaved = useSettingStore(state => state.confirmCloseUnsaved);
-	const voiceEngine = useSettingStore(state => state.voiceEngine);
-	const voiceLocalModel = useSettingStore(state => state.voiceLocalModel);
-	const voiceGroqApiKeyConfigured = useSettingStore(state => state.voiceGroqApiKeyConfigured);
-	const voiceOpenAiApiKeyConfigured = useSettingStore(state => state.voiceOpenAiApiKeyConfigured);
-	const voiceApiKeyMigrationError = useSettingStore(state => state.voiceApiKeyMigrationError);
-	const voiceLanguage = useSettingStore(state => state.voiceLanguage);
-	const voiceBeepEnabled = useSettingStore(state => state.voiceBeepEnabled);
-	const voiceIncludeTimestamp = useSettingStore(state => state.voiceIncludeTimestamp);
-	const voiceLiveStreaming = useSettingStore(state => state.voiceLiveStreaming);
-	const voiceMeetingButtonEnabled = useSettingStore(state => state.voiceMeetingButtonEnabled);
-	const voiceInputDeviceId = useSettingStore(state => state.voiceInputDeviceId);
-	const voiceInputGain = useSettingStore(state => state.voiceInputGain);
 	const shortcuts = useSettingStore(state => state.shortcuts);
 
 	const updateEditorFontSize = useSettingStore(state => state.updateEditorFontSize);
@@ -124,17 +88,6 @@ export default function SettingsApp() {
 	const selectCustomTheme = useSettingStore(state => state.selectCustomTheme);
 	const updateCloseToTray = useSettingStore(state => state.updateCloseToTray);
 	const updateConfirmCloseUnsaved = useSettingStore(state => state.updateConfirmCloseUnsaved);
-	const updateVoiceEngine = useSettingStore(state => state.updateVoiceEngine);
-	const updateVoiceLocalModel = useSettingStore(state => state.updateVoiceLocalModel);
-	const updateVoiceGroqApiKey = useSettingStore(state => state.updateVoiceGroqApiKey);
-	const updateVoiceOpenAiApiKey = useSettingStore(state => state.updateVoiceOpenAiApiKey);
-	const updateVoiceLanguage = useSettingStore(state => state.updateVoiceLanguage);
-	const updateVoiceBeepEnabled = useSettingStore(state => state.updateVoiceBeepEnabled);
-	const updateVoiceIncludeTimestamp = useSettingStore(state => state.updateVoiceIncludeTimestamp);
-	const updateVoiceLiveStreaming = useSettingStore(state => state.updateVoiceLiveStreaming);
-	const updateVoiceMeetingButtonEnabled = useSettingStore(state => state.updateVoiceMeetingButtonEnabled);
-	const updateVoiceInputDevice = useSettingStore(state => state.updateVoiceInputDevice);
-	const updateVoiceInputGain = useSettingStore(state => state.updateVoiceInputGain);
 	const resetSettings = useSettingStore(state => state.resetSettings);
 
 	const notify = useCallback((feedback: ExportImportFeedback) => {
@@ -148,83 +101,13 @@ export default function SettingsApp() {
 		toastTimerRef.current = setTimeout(setToast, 3000, null);
 	}, []);
 
-	const refreshMicDevices = useCallback(async (requestPermission = false) => {
-		if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) {
-			return;
-		}
-		try {
-			if (requestPermission && navigator.mediaDevices.getUserMedia) {
-				const temp = await navigator.mediaDevices.getUserMedia({ audio: true });
-				temp.getTracks().forEach(t => t.stop());
-			}
-			const devices = await navigator.mediaDevices.enumerateDevices();
-			const inputs = devices
-				.filter(d => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications")
-				.map((d, idx) => ({
-					deviceId: d.deviceId,
-					label: d.label || `Microphone ${idx + 1}`,
-				}));
-			setMicDevices(inputs);
-		}
-		catch {
-			// Ignore permission errors until user explicitly clicks Test/Refresh
-		}
-	}, []);
-
-	useEffect(() => {
-		if (activeSection === "voice") {
-			void refreshMicDevices(false);
-		}
-		else if (testingMic) {
-			void testRecorderRef.current?.cancel();
-			setTestingMic(false);
-			setTestMicLevel(0);
-		}
-	}, [activeSection, refreshMicDevices, testingMic]);
-
 	useEffect(() => {
 		return () => {
 			if (toastTimerRef.current) {
 				clearTimeout(toastTimerRef.current);
 			}
-			void testRecorderRef.current?.cancel();
 		};
 	}, []);
-
-	const toggleTestMic = useCallback(async () => {
-		if (testingMic) {
-			await testRecorderRef.current?.cancel();
-			setTestingMic(false);
-			setTestMicLevel(0);
-			return;
-		}
-		if (!testRecorderRef.current) {
-			testRecorderRef.current = new MicrophoneRecorder();
-		}
-		try {
-			await testRecorderRef.current.start({
-				deviceId: voiceInputDeviceId,
-				gain: voiceInputGain,
-				onLevel: level => setTestMicLevel(level),
-			});
-			setTestingMic(true);
-			void refreshMicDevices(false);
-		}
-		catch (err) {
-			notify({
-				ok: false,
-				message: err instanceof Error
-					? err.message
-					: "Could not access microphone.",
-			});
-		}
-	}, [
-		testingMic,
-		voiceInputDeviceId,
-		voiceInputGain,
-		refreshMicDevices,
-		notify,
-	]);
 
 	const requestCloseWindow = useCallback(() => {
 		if (hasUnsavedShortcuts) {
@@ -621,289 +504,11 @@ export default function SettingsApp() {
 					)}
 
 					{activeSection === "voice" && (
-						<div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-							<div>
-								<h2 className="text-sm font-semibold text-foreground">Voice Dictation</h2>
-								<p className="text-xs text-muted-foreground">
-									Configure local offline Whisper or cloud Whisper APIs for live dictation.
-								</p>
-							</div>
-
-							<div className="flex items-center justify-between rounded-md border bg-muted/20 px-3 py-2 text-xs">
-								<div>
-									<p className="font-medium text-foreground">Global Dictation Shortcut</p>
-									<p className="text-[11px] text-muted-foreground">
-										Customize this binding in the Shortcuts tab
-									</p>
-								</div>
-								<button
-									type="button"
-									onClick={() => setActiveSection("shortcuts")}
-									className="rounded border bg-background px-2 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:border-primary"
-								>
-									{displayShortcut(shortcuts.globalVoiceDictation) || "Disabled"}
-								</button>
-							</div>
-
-							<div className="space-y-1.5">
-								<span className="block text-xs font-medium text-foreground">Transcription Engine</span>
-								<div className="grid grid-cols-3 gap-1.5">
-									{(
-										[
-											{ id: "local", label: "Local Offline", sub: "Free · Private" },
-											{ id: "groq", label: "Groq Whisper", sub: "Fast · Free tier" },
-											{ id: "openai", label: "OpenAI", sub: "Whisper API" },
-										] as Array<{ id: TVoiceEngine; label: string; sub: string }>
-									).map(engine => (
-										<button
-											key={engine.id}
-											type="button"
-											onClick={() => void updateVoiceEngine(engine.id)}
-											className={cn(
-												"flex flex-col items-start rounded-md border px-2.5 py-2 text-left transition-colors",
-												voiceEngine === engine.id
-													? "border-primary bg-primary/15 text-primary"
-													: "bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-											)}
-										>
-											<span className="text-xs font-medium">{engine.label}</span>
-											<span className="text-[10px] opacity-80">{engine.sub}</span>
-										</button>
-									))}
-								</div>
-							</div>
-
-							{voiceEngine === "local" && (
-								<div className="space-y-1.5">
-									<span className="block text-xs font-medium text-foreground">Offline Whisper Model</span>
-									<Select
-										value={voiceLocalModel}
-										onValueChange={val => void updateVoiceLocalModel(val as TVoiceLocalModel)}
-									>
-										<SelectTrigger className="h-8 text-xs">
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											{(Object.entries(LOCAL_WHISPER_MODELS) as Array<[TVoiceLocalModel, { label: string; sizeHint: string }]>).map(([key, meta]) => (
-												<SelectItem key={key} value={key} className="text-xs">
-													<span>{meta.label}</span>
-													<span className="ml-2 text-[11px] text-muted-foreground">{meta.sizeHint}</span>
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									<p className="text-[11px] text-muted-foreground">
-										Downloaded once on first dictation and cached locally for offline use.
-									</p>
-								</div>
-							)}
-
-							{(voiceEngine === "groq" || voiceEngine === "openai") && (
-								<VoiceApiKeyField
-									provider={voiceEngine}
-									configured={voiceEngine === "groq"
-										? voiceGroqApiKeyConfigured
-										: voiceOpenAiApiKeyConfigured}
-									migrationError={voiceApiKeyMigrationError}
-									onSave={voiceEngine === "groq"
-										? updateVoiceGroqApiKey
-										: updateVoiceOpenAiApiKey}
-								/>
-							)}
-							{voiceEngine === "local" && voiceApiKeyMigrationError && (
-								<p role="alert" className="text-[11px] text-destructive">{voiceApiKeyMigrationError}</p>
-							)}
-
-							<div className="space-y-1.5">
-								<span className="block text-xs font-medium text-foreground">Spoken Language</span>
-								<Select
-									value={voiceLanguage}
-									onValueChange={val => void updateVoiceLanguage(val)}
-								>
-									<SelectTrigger className="h-8 text-xs">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{VOICE_LANGUAGES.map(lang => (
-											<SelectItem key={lang.code} value={lang.code} className="text-xs">
-												{lang.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
-
-							{/* Microphone Device & Input Volume */}
-							<div className="space-y-3 rounded-md border bg-muted/15 p-3">
-								<div className="space-y-1.5">
-									<div className="flex items-center justify-between">
-										<span className="text-xs font-medium text-foreground">Microphone Input</span>
-										<div className="flex items-center gap-1">
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												className="h-6 px-2 text-[11px]"
-												onClick={() => void toggleTestMic()}
-											>
-												{testingMic
-													? <Square className="size-3 fill-current text-destructive" />
-													: <Volume2 className="size-3" />}
-												{testingMic ? "Stop Test" : "Test Mic"}
-											</Button>
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon"
-												className="size-6 [&_svg]:size-3"
-												onClick={() => void refreshMicDevices(true)}
-												title="Refresh microphone list"
-												aria-label="Refresh microphone list"
-											>
-												<RefreshCw />
-											</Button>
-										</div>
-									</div>
-									<Select
-										value={voiceInputDeviceId}
-										onValueChange={(val) => {
-											const match = micDevices.find(d => d.deviceId === val);
-											void updateVoiceInputDevice(val, match?.label ?? "");
-										}}
-									>
-										<SelectTrigger className="h-8 text-xs">
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="default" className="text-xs">
-												System Default Microphone
-											</SelectItem>
-											{micDevices.map(dev => (
-												<SelectItem key={dev.deviceId} value={dev.deviceId} className="text-xs">
-													{dev.label}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									{testingMic && (
-										<div className="flex items-center gap-2 pt-1">
-											<span className="text-[10px] text-muted-foreground">Level</span>
-											<div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-												<div
-													className="h-full rounded-full bg-primary transition-all duration-75"
-													style={{ width: `${Math.round(testMicLevel * 100)}%` }}
-												/>
-											</div>
-										</div>
-									)}
-								</div>
-
-								<div className="space-y-1.5">
-									<div className="flex items-center justify-between text-xs">
-										<span className="font-medium text-foreground">Input Volume / Gain</span>
-										<span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-foreground">
-											{Math.round(voiceInputGain * 100)}%
-										</span>
-									</div>
-									<div className="flex items-center gap-2">
-										<Button
-											type="button"
-											variant="outline"
-											size="icon"
-											className="size-6 [&_svg]:size-3"
-											disabled={voiceInputGain <= VOICE_GAIN_MIN}
-											onClick={() => {
-												const next = Math.max(VOICE_GAIN_MIN, voiceInputGain - 0.15);
-												testRecorderRef.current?.setGain(next);
-												void updateVoiceInputGain(next);
-											}}
-											aria-label="Decrease microphone gain"
-										>
-											<Minus />
-										</Button>
-										<input
-											type="range"
-											min={VOICE_GAIN_MIN}
-											max={VOICE_GAIN_MAX}
-											step={0.05}
-											value={voiceInputGain}
-											onChange={(e) => {
-												const next = Number(e.target.value);
-												testRecorderRef.current?.setGain(next);
-												void updateVoiceInputGain(next);
-											}}
-											className="h-1.5 flex-1 cursor-pointer accent-primary"
-											aria-label="Microphone input gain"
-										/>
-										<Button
-											type="button"
-											variant="outline"
-											size="icon"
-											className="size-6 [&_svg]:size-3"
-											disabled={voiceInputGain >= VOICE_GAIN_MAX}
-											onClick={() => {
-												const next = Math.min(VOICE_GAIN_MAX, voiceInputGain + 0.15);
-												testRecorderRef.current?.setGain(next);
-												void updateVoiceInputGain(next);
-											}}
-											aria-label="Increase microphone gain"
-										>
-											<Plus />
-										</Button>
-									</div>
-								</div>
-							</div>
-
-							<div className="space-y-2.5 border-t pt-3">
-								<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
-									<div>
-										<p className="font-medium text-foreground">Live Write &amp; Correct As You Speak</p>
-										<p className="text-[11px] text-muted-foreground">
-											Stream and refine text into your note in real time while recording
-										</p>
-									</div>
-									<Checkbox
-										checked={voiceLiveStreaming}
-										onCheckedChange={checked => void updateVoiceLiveStreaming(Boolean(checked))}
-									/>
-								</label>
-								<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
-									<div>
-										<p className="font-medium text-foreground">Play Start &amp; Stop Beep</p>
-										<p className="text-[11px] text-muted-foreground">
-											Audible chime when microphone recording turns on or off
-										</p>
-									</div>
-									<Checkbox
-										checked={voiceBeepEnabled}
-										onCheckedChange={checked => void updateVoiceBeepEnabled(Boolean(checked))}
-									/>
-								</label>
-								<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
-									<div>
-										<p className="font-medium text-foreground">Prefix with Meeting Timestamp</p>
-										<p className="text-[11px] text-muted-foreground">
-											Prepend [HH:MM] before each dictated note segment
-										</p>
-									</div>
-									<Checkbox
-										checked={voiceIncludeTimestamp}
-										onCheckedChange={checked => void updateVoiceIncludeTimestamp(Boolean(checked))}
-									/>
-								</label>
-								<label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
-									<div>
-										<p className="font-medium text-foreground">Show Meeting Audio Button (Mic + System)</p>
-										<p className="text-[11px] text-muted-foreground">
-											Show optional Meeting capture button beside Dictate to record call audio on headphones
-										</p>
-									</div>
-									<Checkbox
-										checked={voiceMeetingButtonEnabled}
-										onCheckedChange={checked => void updateVoiceMeetingButtonEnabled(Boolean(checked))}
-									/>
-								</label>
-							</div>
+						<div className="min-h-0 flex-1 overflow-y-auto pr-1">
+							<VoiceSettingsPanel
+								onOpenShortcuts={() => setActiveSection("shortcuts")}
+								onNotify={notify}
+							/>
 						</div>
 					)}
 

@@ -1,6 +1,6 @@
 [package]
 name = "dev-task"
-version = "3.3.5"
+version = "3.5.0"
 description = "A desktop application built with the Tauri framework, leveraging React, Shadcn, and Rust. It was created to help developers keep track of their notes and code snippets efficiently."
 authors = ["Kenneth Ryan Dy"]
 edition = "2021"
@@ -39,3 +39,12 @@ rand = "0.8"
 pbkdf2 = "0.12"
 sha2 = "0.10"
 keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+ringbuf = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "multipart", "json"] }
+
+# Native whisper.cpp speech-to-text (Metal GPU on macOS, multi-threaded SIMD CPU elsewhere)
+[target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "0.16", features = ["metal"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+whisper-rs = "0.16"

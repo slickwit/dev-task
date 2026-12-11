@@ -1,11 +1,12 @@
 export type TVoiceStatus = "idle" | "recording" | "loading" | "transcribing";
 export type TVoiceMode = "mic" | "meeting";
 export type TVoiceEngine = "local" | "groq" | "openai";
-export type TVoiceLocalModel = "tiny.en" | "base.en" | "tiny";
+export type TVoiceLocalModel = "tiny.en" | "base.en" | "small.en" | "base";
 export type TVoiceApiProvider = "groq" | "openai";
 
 export interface VoiceInitModalState {
 	open: boolean;
+	modelKey?: TVoiceLocalModel;
 	modelLabel: string;
 	percent: number | null;
 	statusText: string;
@@ -32,46 +33,60 @@ export interface IVoiceActions {
 	reset: () => void;
 }
 
-export interface TranscribeOptions {
+export interface VoiceModelStatus {
+	key: TVoiceLocalModel;
+	label: string;
+	fileName: string;
+	sizeBytes: number;
+	downloaded: boolean;
+	downloading: boolean;
+	active: boolean;
+	multilingual: boolean;
+}
+
+export interface VoiceModelProgressEvent {
+	modelKey: string;
+	downloadedBytes: number;
+	totalBytes: number;
+	percent: number;
+	stage: "downloading" | "verifying" | "loading" | "ready" | string;
+}
+
+export interface VoiceSessionStartOptions {
 	engine: TVoiceEngine;
-	localModel: TVoiceLocalModel;
-	apiKey: string;
+	model: TVoiceLocalModel;
 	language: string;
-	onProgress?: (status: string, percent?: number) => void;
+	deviceName?: string | null;
+	gain: number;
+	meeting: boolean;
+	liveStreaming: boolean;
 }
 
-export interface RecorderCallbacks {
-	onLevel?: (level: number) => void;
-	deviceId?: string;
-	gain?: number;
-}
-
-export interface SegmentStats {
-	durationSec: number;
-	hasSpeech: boolean;
-	silenceDurationSec: number;
-}
-
-export type WorkerRequest
-	= | { type: "preload"; id: number; modelId: string }
-		| { type: "transcribe"; id: number; audio: Float32Array; modelId: string; language?: string };
-
-export type WorkerOutMessage
-	= | { type: "progress"; id: number; status: string; progress?: number; file?: string }
-		| { type: "ready"; id: number }
-		| { type: "result"; id: number; text: string }
-		| { type: "error"; id: number; error: string };
-
-export type AsrPipeline = (
-	audio: Float32Array,
-	options?: Record<string, unknown>,
-) => Promise<{ text: string } | Array<{ text: string }>>;
-
-export interface MeetingAudioStatus {
+export interface VoiceSessionStatus {
 	active: boolean;
 	micActive: boolean;
 	loopbackActive: boolean;
 	message: string;
+}
+
+export interface VoicePartialEvent {
+	text: string;
+	segmentId: number;
+}
+
+export interface VoiceCommitEvent {
+	text: string;
+	segmentId: number;
+	createdAtMs: number;
+}
+
+export interface VoiceLevelEvent {
+	level: number;
+}
+
+export interface VoiceErrorEvent {
+	message: string;
+	fatal: boolean;
 }
 
 export interface VoiceInitDialogProps {
@@ -84,4 +99,10 @@ export interface VoiceInitDialogProps {
 
 export interface VoiceMicButtonProps {
 	className?: string;
+}
+
+export interface UseVoiceDictationResult {
+	toggleVoiceDictation: (requestedMode?: TVoiceMode) => Promise<void>;
+	cancelVoiceDictation: () => Promise<void>;
+	cancelInitModal: () => void;
 }

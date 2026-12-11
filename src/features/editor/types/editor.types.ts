@@ -67,6 +67,16 @@ export interface SearchMeta {
 	clear?: boolean;
 }
 
+export interface VoiceDraftState {
+	text: string;
+	pos: number;
+	decorations: DecorationSet;
+}
+
+export type VoiceDraftMeta
+	= | { text: string; pos?: number }
+		| { clear: true };
+
 export interface TargetBlockRange {
 	from: number;
 	to: number;

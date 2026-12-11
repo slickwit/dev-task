@@ -22,7 +22,7 @@ fn voice_api_key_entry(provider: &str) -> Result<Entry, String> {
         .map_err(|error| format!("Could not access the system credential store: {error}"))
 }
 
-fn read_voice_api_key(provider: &str) -> Result<Option<String>, String> {
+pub(crate) fn read_voice_api_key(provider: &str) -> Result<Option<String>, String> {
     match voice_api_key_entry(provider)?.get_password() {
         Ok(secret) => Ok(Some(secret)),
         Err(KeyringError::NoEntry) => Ok(None),

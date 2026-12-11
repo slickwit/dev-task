@@ -41,8 +41,7 @@ export interface ISettingState {
 	voiceIncludeTimestamp: boolean;
 	voiceLiveStreaming: boolean;
 	voiceMeetingButtonEnabled: boolean;
-	voiceInputDeviceId: string;
-	voiceInputDeviceLabel: string;
+	voiceInputDeviceName: string;
 	voiceInputGain: number;
 	shortcuts: TShortcutMap;
 	_hasHydrated: boolean;
@@ -73,7 +72,7 @@ export interface ISettingActions {
 	updateVoiceIncludeTimestamp: (enabled: boolean) => Promise<void>;
 	updateVoiceLiveStreaming: (enabled: boolean) => Promise<void>;
 	updateVoiceMeetingButtonEnabled: (enabled: boolean) => Promise<void>;
-	updateVoiceInputDevice: (deviceId: string, label?: string) => Promise<void>;
+	updateVoiceInputDeviceName: (deviceName: string) => Promise<void>;
 	updateVoiceInputGain: (gain: number) => Promise<void>;
 	updateShortcuts: (next: TShortcutMap) => Promise<{ ok: boolean; error?: string }>;
 	resetSettings: () => Promise<void>;
@@ -103,6 +102,11 @@ export interface ShortcutsPanelProps {
 	onDirtyChange?: (dirty: boolean) => void;
 	onRecordingChange?: (recording: boolean) => void;
 	saveHandlerRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
+}
+
+export interface VoiceSettingsPanelProps {
+	onOpenShortcuts?: () => void;
+	onNotify?: (feedback: ExportImportFeedback) => void;
 }
 
 export interface ThemeProviderProps {

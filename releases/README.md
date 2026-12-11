@@ -2,6 +2,23 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v3.5.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.5.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.5.0/dev-task_3.5.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.5.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.5.0/dev-task_3.5.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.5.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.5.0/dev-task_3.5.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.5.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.5.0/dev-task_3.5.0_x64.dmg) |
+
+### Highlights
+
+- **Real-Time Native Voice Engine:** Replaced in-browser ONNX WASM Whisper with native Rust `cpal` lock-free audio capture + `whisper-rs` (`whisper.cpp` GGML `q5_1`), featuring sub-second live draft previews (ProseMirror decorations outside undo history/cache) and automatic 700ms pause commits.
+- **Native Capture & Model Manager:** Added Rust-side mic device selection, real-time input gain, native Meeting Audio pipeline, and GGML model download/delete controls in Settings (`Tiny.en`, `Base.en`, `Small.en`, `Base` multilingual) with SHA-256 verification.
+- **Rust-Side Cloud Requests & Cleaner Modules:** Groq/OpenAI calls now run in Rust reading API keys straight from the OS keyring, while voice dictation and Voice Settings were extracted into `use-voice-dictation.ts` and `VoiceSettingsPanel`.
+
 ## v3.3.5
 
 ### Downloads

@@ -133,6 +133,16 @@
     border-radius: 2px;
   }
 
+  .voice-draft-widget {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.65;
+    font-style: italic;
+    pointer-events: none;
+    user-select: none;
+    text-decoration: underline dotted hsl(var(--primary) / 0.45);
+    text-underline-offset: 3px;
+  }
+
   pre {
     border-radius: 0.5rem;
     font-family: var(--font-mono);

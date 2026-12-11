@@ -5,6 +5,7 @@ import {
 	CODE_FONT_DEFAULT,
 	EDITOR_FONT_DEFAULT,
 	useSettingStore,
+	voiceLocalModelSchema,
 } from "@/features/settings/store/setting.store";
 
 describe("setting store tray preference", () => {
@@ -91,5 +92,16 @@ describe("setting store tray preference", () => {
 		expect(useSettingStore.getState().spellCheck).toBe(false);
 		expect(useSettingStore.getState().showWordCount).toBe(true);
 		expect(useSettingStore.getState().defaultCodeLanguage).toBe("ts");
+	});
+
+	it("validates quantized GGML local models and updates voiceInputDeviceName cleanly", async () => {
+		expect(voiceLocalModelSchema.safeParse("tiny.en").success).toBe(true);
+		expect(voiceLocalModelSchema.safeParse("base.en").success).toBe(true);
+		expect(voiceLocalModelSchema.safeParse("small.en").success).toBe(true);
+		expect(voiceLocalModelSchema.safeParse("base").success).toBe(true);
+		expect(voiceLocalModelSchema.safeParse("tiny").success).toBe(false);
+
+		await useSettingStore.getState().updateVoiceInputDeviceName("Studio Mic USB");
+		expect(useSettingStore.getState().voiceInputDeviceName).toBe("Studio Mic USB");
 	});
 });

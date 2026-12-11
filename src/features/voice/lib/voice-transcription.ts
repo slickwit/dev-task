@@ -1,257 +1,97 @@
-import type { TranscribeOptions, TVoiceLocalModel } from "@/features/voice/types/voice.types";
-
-import { encodeWav16kMono, TARGET_SAMPLE_RATE } from "@/features/voice/lib/audio-recorder";
+import type { TVoiceLocalModel } from "@/features/voice/types/voice.types";
 
 // ----------------------------------------------------------------------
 
-export const LOCAL_WHISPER_MODELS: Record<TVoiceLocalModel, { id: string; label: string; sizeHint: string }> = {
+export const LOCAL_WHISPER_MODELS: Record<
+	TVoiceLocalModel,
+	{
+		fileName: string;
+		label: string;
+		sizeHint: string;
+		sizeBytes: number;
+		multilingual: boolean;
+	}
+> = {
 	"tiny.en": {
-		id: "onnx-community/whisper-tiny.en",
+		fileName: "ggml-tiny.en-q5_1.bin",
 		label: "Tiny (English)",
-		sizeHint: "~40 MB · fastest",
+		sizeHint: "~31 MB · fastest",
+		sizeBytes: 32_166_155,
+		multilingual: false,
 	},
 	"base.en": {
-		id: "onnx-community/whisper-base.en",
+		fileName: "ggml-base.en-q5_1.bin",
 		label: "Base (English)",
-		sizeHint: "~75 MB · better accuracy",
+		sizeHint: "~57 MB · balanced default",
+		sizeBytes: 59_721_011,
+		multilingual: false,
 	},
-	"tiny": {
-		id: "onnx-community/whisper-tiny",
-		label: "Tiny (Multilingual)",
-		sizeHint: "~45 MB · 90+ languages",
+	"small.en": {
+		fileName: "ggml-small.en-q5_1.bin",
+		label: "Small (English)",
+		sizeHint: "~181 MB · best accuracy",
+		sizeBytes: 190_098_681,
+		multilingual: false,
+	},
+	"base": {
+		fileName: "ggml-base-q5_1.bin",
+		label: "Base (Multilingual)",
+		sizeHint: "~57 MB · 90+ languages",
+		sizeBytes: 59_707_625,
+		multilingual: true,
 	},
 };
 
-let sharedWorker: Worker | null = null;
-let nextRequestId = 1;
-const loadedModelIds = new Set<string>();
-
-function getWhisperWorker(): Worker {
-	if (!sharedWorker) {
-		sharedWorker = new Worker(
-			new URL("../workers/whisper.worker.ts", import.meta.url),
-			{ type: "module" },
-		);
+export function normalizeVoiceLocalModel(value: unknown): TVoiceLocalModel {
+	if (typeof value !== "string") {
+		return "base.en";
 	}
-	return sharedWorker;
+	const trimmed = value.trim();
+	if (trimmed === "tiny.en" || trimmed === "base.en" || trimmed === "small.en" || trimmed === "base") {
+		return trimmed;
+	}
+	// Migrate old browser ONNX multilingual key ("tiny") to native GGML "base"
+	if (trimmed === "tiny") {
+		return "base";
+	}
+	return "base.en";
 }
 
-export function isLocalModelReady(modelKey: TVoiceLocalModel): boolean {
-	const modelId = LOCAL_WHISPER_MODELS[modelKey]?.id ?? LOCAL_WHISPER_MODELS["base.en"].id;
-	return loadedModelIds.has(modelId);
-}
-
-export function preloadLocalModel(
-	modelKey: TVoiceLocalModel,
-	onProgress?: (info: { status: string; percent?: number; file?: string }) => void,
-): Promise<void> {
-	const modelId = LOCAL_WHISPER_MODELS[modelKey]?.id ?? LOCAL_WHISPER_MODELS["base.en"].id;
-	if (loadedModelIds.has(modelId)) {
-		return Promise.resolve();
-	}
-
-	return new Promise((resolve, reject) => {
-		const worker = getWhisperWorker();
-		const id = nextRequestId++;
-
-		const handleMessage = (event: MessageEvent<{
-			type: "progress" | "ready" | "error";
-			id: number;
-			status?: string;
-			progress?: number;
-			file?: string;
-			error?: string;
-		}>) => {
-			const data = event.data;
-			if (!data || data.id !== id) {
-				return;
-			}
-			if (data.type === "progress") {
-				onProgress?.({
-					status: data.status ?? "loading",
-					percent: data.progress,
-					file: data.file,
-				});
-				return;
-			}
-			cleanup();
-			if (data.type === "ready") {
-				loadedModelIds.add(modelId);
-				resolve();
-			}
-			else {
-				reject(new Error(data.error || "Failed to initialize speech model."));
-			}
-		};
-
-		const handleError = (event: ErrorEvent) => {
-			cleanup();
-			reject(new Error(event.message || "Whisper worker crashed."));
-		};
-
-		function cleanup() {
-			worker.removeEventListener("message", handleMessage);
-			worker.removeEventListener("error", handleError);
-		}
-
-		worker.addEventListener("message", handleMessage);
-		worker.addEventListener("error", handleError);
-		worker.postMessage({ type: "preload", id, modelId });
-	});
-}
-
-function transcribeLocally(
-	audio: Float32Array,
-	modelKey: TVoiceLocalModel,
-	language: string,
-	onProgress?: (status: string, percent?: number) => void,
-): Promise<string> {
-	const modelId = LOCAL_WHISPER_MODELS[modelKey]?.id ?? LOCAL_WHISPER_MODELS["tiny.en"].id;
-
-	return new Promise((resolve, reject) => {
-		const worker = getWhisperWorker();
-		const id = nextRequestId++;
-
-		const handleMessage = (event: MessageEvent<{
-			type: "progress" | "result" | "error";
-			id: number;
-			status?: string;
-			progress?: number;
-			text?: string;
-			error?: string;
-		}>) => {
-			const data = event.data;
-			if (!data || data.id !== id) {
-				return;
-			}
-			if (data.type === "progress") {
-				onProgress?.(data.status ?? "loading", data.progress);
-				return;
-			}
-			cleanup();
-			if (data.type === "result") {
-				loadedModelIds.add(modelId);
-				resolve(data.text ?? "");
-			}
-			else {
-				reject(new Error(data.error || "Local Whisper transcription failed."));
-			}
-		};
-
-		const handleError = (event: ErrorEvent) => {
-			cleanup();
-			reject(new Error(event.message || "Whisper worker crashed."));
-		};
-
-		function cleanup() {
-			worker.removeEventListener("message", handleMessage);
-			worker.removeEventListener("error", handleError);
-		}
-
-		worker.addEventListener("message", handleMessage);
-		worker.addEventListener("error", handleError);
-
-		// Transfer buffer copy so we don't mutate caller's buffer if reused
-		const transferAudio = new Float32Array(audio);
-		worker.postMessage(
-			{
-				type: "transcribe",
-				id,
-				audio: transferAudio,
-				modelId,
-				language,
-			},
-			[transferAudio.buffer],
-		);
-	});
-}
-
-async function transcribeViaCloudApi(
-	audio: Float32Array,
-	provider: "groq" | "openai",
-	apiKey: string,
-	language: string,
-	onProgress?: (status: string, percent?: number) => void,
-): Promise<string> {
-	const trimmedKey = apiKey.trim();
-	if (!trimmedKey) {
-		throw new Error(
-			provider === "groq"
-				? "Groq API key is missing. Add it in Settings → Voice."
-				: "OpenAI API key is missing. Add it in Settings → Voice.",
-		);
-	}
-
-	onProgress?.("transcribing");
-
-	const wavBlob = encodeWav16kMono(audio, TARGET_SAMPLE_RATE);
-	const formData = new FormData();
-	formData.append("file", wavBlob, "recording.wav");
-	formData.append("model", provider === "groq"
-		? "whisper-large-v3-turbo"
-		: "whisper-1");
-	formData.append("response_format", "json");
-	if (language && language !== "auto") {
-		formData.append("language", language);
-	}
-
-	const endpoint = provider === "groq"
-		? "https://api.groq.com/openai/v1/audio/transcriptions"
-		: "https://api.openai.com/v1/audio/transcriptions";
-
-	const response = await fetch(endpoint, {
-		method: "POST",
-		headers: {
-			Authorization: `Bearer ${trimmedKey}`,
-		},
-		body: formData,
-	});
-
-	if (!response.ok) {
-		let detail = `${response.status} ${response.statusText}`;
-		try {
-			const json = await response.json() as { error?: { message?: string } };
-			if (json?.error?.message) {
-				detail = json.error.message;
-			}
-		}
-		catch {
-			// Fall back to HTTP status text
-		}
-		throw new Error(`${provider === "groq"
-			? "Groq"
-			: "OpenAI"} transcription failed: ${detail}`);
-	}
-
-	const data = await response.json() as { text?: string };
-	return (data.text ?? "").trim();
-}
-
-export async function transcribeAudio(
-	audio: Float32Array,
-	options: TranscribeOptions,
-): Promise<string> {
-	// Guard against near-empty clicks (< 0.25s of audio at 16 kHz)
-	if (audio.length < TARGET_SAMPLE_RATE * 0.25) {
+export function matchLegacyDeviceName(
+	savedLabel: string,
+	availableNames: string[],
+): string {
+	const needle = savedLabel.trim().toLowerCase();
+	if (!needle || availableNames.length === 0) {
 		return "";
 	}
 
-	if (options.engine === "groq" || options.engine === "openai") {
-		return transcribeViaCloudApi(
-			audio,
-			options.engine,
-			options.apiKey,
-			options.language,
-			options.onProgress,
-		);
+	// Browser WebView sometimes prefixes "Default - " or "Communications - "
+	const cleanedNeedle = needle
+		.replace(/^default\s*-\s*/i, "")
+		.replace(/^communications\s*-\s*/i, "")
+		.trim();
+
+	const exact = availableNames.find(name => name.trim().toLowerCase() === cleanedNeedle);
+	if (exact) {
+		return exact;
 	}
 
-	return transcribeLocally(
-		audio,
-		options.localModel,
-		options.language,
-		options.onProgress,
-	);
+	const partial = availableNames.find((name) => {
+		const candidate = name.trim().toLowerCase();
+		return candidate.includes(cleanedNeedle) || cleanedNeedle.includes(candidate);
+	});
+	return partial ?? "";
+}
+
+export function formatBytes(bytes: number): string {
+	if (!Number.isFinite(bytes) || bytes <= 0) {
+		return "0 MB";
+	}
+	const mb = bytes / (1024 * 1024);
+	return mb >= 100
+		? `${Math.round(mb)} MB`
+		: `${mb.toFixed(1)} MB`;
 }
 
 /**
