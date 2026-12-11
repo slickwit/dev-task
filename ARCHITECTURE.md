@@ -83,12 +83,12 @@ src/
     │   └── types/          # clipboard.types.ts
     │
     ├── settings/           # Dedicated Settings window, themes (built-in & custom), customizable keyboard shortcuts
-    │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts)
-    │   ├── components/     # settings-app, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog
+    │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts, voice API key keyring IPC)
+    │   ├── components/     # settings-app, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog, voice-api-key-field
     │   ├── lib/            # shortcuts (registry, overlap Zod schema, OS warnings), custom-theme
     │   ├── providers/      # theme-provider.tsx
     │   ├── store/          # setting.store.ts (.settings.dat + cross-window onKeyChange sync)
-    │   └── types/          # settings.types.ts, shortcuts.types.ts
+    │   └── types/          # settings.types.ts, settings-api.types.ts, shortcuts.types.ts
     │
     └── shell/              # Titlebar menubar, window controls, splashscreen/tray lifecycle, About dialog
         ├── api/            # shell.api.ts (hideMainWindow, quitApplication, closeSplashscreen)
@@ -144,12 +144,12 @@ UI components and Zustand stores **never** call raw `invoke(...)` or `listen(...
 2. **Adding or updating TypeScript types**:
    - Place domain interfaces, prop types, store contracts, and inferred Zod types in `src/features/<domain>/types/<domain>.types.ts` (or `src/shared/types/shared.types.ts` for cross-domain types like `ExportImportFeedback`).
    - Components, stores, and libs should import types from `types/*.types.ts` rather than re-declaring exported types inline.
-2. **Adding a Tauri command or event listener**:
+3. **Adding a Tauri command or event listener**:
    - Export a typed async function in `src/features/<domain>/api/<domain>.api.ts` (guarding browser dev mode with `isTauri()`). Never call `invoke()` or `listen()` directly inside `.tsx` components.
-3. **Adding a reusable UI widget or utility**:
+4. **Adding a reusable UI widget or utility**:
    - Only put code in `src/shared/` if it has **zero** imports from `src/features/*` and could be dropped into any unrelated React app unchanged.
    - If a helper knows about `TFile`, `TTodo`, TipTap commands, or app settings, keep it inside its owning feature's `lib/` folder.
-4. **Co-locate unit tests**:
+5. **Co-locate unit tests**:
    - Place `*.test.ts` right next to the module it tests (e.g., `src/features/settings/lib/shortcuts.test.ts`), and Rust `#[cfg(test)]` blocks inside `src-tauri/src/services/*.rs`.
-5. **Menu & shortcut discoverability**:
+6. **Menu & shortcut discoverability**:
    - Register new keyboard shortcuts in `src/features/settings/lib/shortcuts.ts` (`SHORTCUT_DEFINITIONS`) and surface actions across the top menubar (`features/shell/components/menu.tsx`), context menu (`features/editor/components/editor-context-menu-content.tsx`), and Command Palette (`features/notes/components/command-palette.tsx`).
