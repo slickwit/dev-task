@@ -65,6 +65,11 @@ export function VoiceApiKeyField({ provider, configured, migrationError, onSave 
 			<label className="block text-xs font-medium text-foreground" htmlFor={`voice-${provider}-api-key`}>
 				{providerLabel} API Key
 			</label>
+			{configured && (
+				<p className="text-[11px] text-muted-foreground">
+					Current key: <span className="font-mono">{apiKeyHint ?? "Loading key hint…"}</span>
+				</p>
+			)}
 			<div className="flex gap-2">
 				<div className="relative flex min-w-0 flex-1 items-center">
 					<Input
@@ -74,7 +79,7 @@ export function VoiceApiKeyField({ provider, configured, migrationError, onSave 
 						onChange={event => setApiKey(event.target.value)}
 						maxLength={512}
 						placeholder={configured
-							? apiKeyHint ?? "Reading saved key hint…"
+							? "Enter a new key to replace the saved key"
 							: provider === "groq"
 								? "gsk_..."
 								: "sk-..."}
