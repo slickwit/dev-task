@@ -32,6 +32,32 @@ fn read_voice_api_key(provider: &str) -> Result<Option<String>, String> {
     }
 }
 
+fn voice_api_key_hint(provider: &str, api_key: &str) -> String {
+    let prefix = if api_key.starts_with("gsk_") {
+        "gsk_"
+    } else if api_key.starts_with("sk-") {
+        "sk-"
+    } else if provider == "groq" {
+        "gsk_"
+    } else {
+        "sk-"
+    };
+    let last_four: String = api_key
+        .chars()
+        .rev()
+        .take(4)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
+    format!("{prefix}...{last_four}")
+}
+
+fn read_voice_api_key_hint(provider: &str) -> Result<Option<String>, String> {
+    read_voice_api_key(provider)
+        .map(|api_key| api_key.map(|api_key| voice_api_key_hint(provider, &api_key)))
+}
+
 fn write_voice_api_key(provider: &str, api_key: &str) -> Result<bool, String> {
     let entry = voice_api_key_entry(provider)?;
     if api_key.is_empty() {
@@ -64,10 +90,35 @@ pub async fn has_voice_api_key(provider: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
+pub async fn get_voice_api_key_hint(provider: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || read_voice_api_key_hint(&provider))
+        .await
+        .map_err(|error| format!("Credential hint task failed: {error}"))?
+}
+
+#[tauri::command]
 pub async fn set_voice_api_key(provider: String, api_key: String) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || write_voice_api_key(&provider, &api_key))
         .await
         .map_err(|error| format!("Credential save task failed: {error}"))?
+}
+
+#[cfg(test)]
+mod voice_api_key_tests {
+    use super::voice_api_key_hint;
+
+    #[test]
+    fn masks_groq_keys_to_prefix_and_last_four_characters() {
+        assert_eq!(voice_api_key_hint("groq", "gsk_secret1234"), "gsk_...1234");
+    }
+
+    #[test]
+    fn masks_openai_project_keys_without_exposing_middle_characters() {
+        assert_eq!(
+            voice_api_key_hint("openai", "sk-proj-secret5678"),
+            "sk-...5678"
+        );
+    }
 }
 
 #[tauri::command]

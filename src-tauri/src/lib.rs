@@ -7,7 +7,7 @@ use commands::{
     },
     notes::{decrypt_note, encrypt_note},
     settings::{
-        get_voice_api_key, has_voice_api_key, set_close_to_tray, set_voice_api_key,
+        get_voice_api_key, get_voice_api_key_hint, has_voice_api_key, set_close_to_tray, set_voice_api_key,
         settings_create_window, update_global_shortcuts,
     },
     shell::{close_splashscreen, hide_main_window, quit_app},
@@ -111,6 +111,7 @@ pub fn run() {
             todo_create_window,
             settings_create_window,
             get_voice_api_key,
+            get_voice_api_key_hint,
             has_voice_api_key,
             set_voice_api_key,
             update_global_shortcuts,

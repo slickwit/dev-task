@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { getVoiceProviderApiKeyHint } from "@/features/settings/api/settings.api";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
@@ -16,9 +17,31 @@ export function VoiceApiKeyField({ provider, configured, migrationError, onSave 
 	const [showApiKey, setShowApiKey] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [apiKeyHint, setApiKeyHint] = useState<string | null>(null);
 	const providerLabel = provider === "groq"
 		? "Groq"
 		: "OpenAI";
+
+	useEffect(() => {
+		let active = true;
+		setApiKeyHint(null);
+		if (configured) {
+			void getVoiceProviderApiKeyHint(provider).then((hint) => {
+				if (active) {
+					setApiKeyHint(hint);
+				}
+			}).catch((hintError: unknown) => {
+				if (active) {
+					setError(hintError instanceof Error
+						? hintError.message
+						: "Could not read the saved API key hint.");
+				}
+			});
+		}
+		return () => {
+			active = false;
+		};
+	}, [configured, provider]);
 
 	async function saveKey(nextKey: string) {
 		setSaving(true);
@@ -51,7 +74,7 @@ export function VoiceApiKeyField({ provider, configured, migrationError, onSave 
 						onChange={event => setApiKey(event.target.value)}
 						maxLength={512}
 						placeholder={configured
-							? "Saved in system credential store"
+							? apiKeyHint ?? "Reading saved key hint…"
 							: provider === "groq"
 								? "gsk_..."
 								: "sk-..."}

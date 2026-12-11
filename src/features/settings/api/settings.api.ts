@@ -47,6 +47,24 @@ export async function getVoiceProviderApiKey(provider: TVoiceApiProvider): Promi
 	return invoke<string | null>("get_voice_api_key", { provider });
 }
 
+export async function getVoiceProviderApiKeyHint(provider: TVoiceApiProvider): Promise<string | null> {
+	if (isTauri()) {
+		return invoke<string | null>("get_voice_api_key_hint", { provider });
+	}
+	const apiKey = previewVoiceApiKeys[provider];
+	if (!apiKey) {
+		return null;
+	}
+	const prefix = apiKey.startsWith("gsk_")
+		? "gsk_"
+		: apiKey.startsWith("sk-")
+			? "sk-"
+			: provider === "groq"
+				? "gsk_"
+				: "sk-";
+	return `${prefix}...${apiKey.slice(-4)}`;
+}
+
 export async function hasVoiceProviderApiKey(provider: TVoiceApiProvider): Promise<boolean> {
 	if (!isTauri()) {
 		return previewVoiceApiKeys[provider].length > 0;
