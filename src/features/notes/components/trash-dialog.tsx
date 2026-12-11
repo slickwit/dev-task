@@ -1,7 +1,7 @@
 import { File, Lock, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import { getFileDisplayName } from "@/features/notes/lib/file-display";
 import { TRASH_RETENTION_DAYS, TRASH_RETENTION_MS, useFileStore } from "@/features/notes/store/file.store";

@@ -1,15 +1,6 @@
-import type { Editor } from "@tiptap/core";
-
 import { create } from "zustand";
 
-interface IEditorStore {
-	editor: Editor | null;
-	splitTabId: string | null;
-	setEditor: (editor: Editor | null) => void;
-	openSplit: (fileId: string) => void;
-	closeSplit: () => void;
-	toggleSplit: (activeTabId: string | null, allOpenTabIds: string[], allFileIds: string[]) => void;
-}
+import type { IEditorStore } from "@/features/editor/types/editor.types";
 
 export const useEditorStore = create<IEditorStore>()((set, get) => ({
 	editor: null,

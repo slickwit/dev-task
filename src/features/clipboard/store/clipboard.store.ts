@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { ClipboardEntry } from "@/features/clipboard/api/clipboard.api";
+import type { IClipboardActions, IClipboardState } from "@/features/clipboard/types/clipboard.types";
 
 import {
 	clearClipboardHistory,
@@ -11,24 +11,6 @@ import {
 } from "@/features/clipboard/api/clipboard.api";
 
 // ----------------------------------------------------------------------
-
-interface IClipboardState {
-	open: boolean;
-	items: ClipboardEntry[];
-	paused: boolean;
-}
-
-interface IClipboardActions {
-	openRing: () => void;
-	closeRing: () => void;
-	toggleRing: () => void;
-	refresh: () => Promise<void>;
-	setItems: (items: ClipboardEntry[]) => void;
-	togglePaused: () => Promise<void>;
-	clearAll: () => Promise<void>;
-	removeItem: (id: string) => Promise<void>;
-	copyItem: (text: string) => Promise<void>;
-}
 
 export const useClipboardStore = create<IClipboardState & IClipboardActions>()((set, get) => ({
 	open: false,

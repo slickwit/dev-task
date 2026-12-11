@@ -3,9 +3,7 @@ import { LazyStore } from "@tauri-apps/plugin-store";
 import { z } from "zod";
 import { create } from "zustand";
 
-import type { TCustomTheme } from "@/features/settings/lib/custom-theme";
-import type { TShortcutMap } from "@/features/settings/lib/shortcuts";
-import type { TVoiceEngine, TVoiceLocalModel } from "@/features/voice/lib/voice-transcription";
+import type { ISettingActions, ISettingState, TCustomTheme, TThemeColorPreset, TThemeMode } from "@/features/settings/types/settings.types";
 
 import {
 	hasVoiceProviderApiKey,
@@ -125,41 +123,6 @@ export const voiceInputDeviceLabelSchema = z.string().max(256);
 export const voiceInputGainSchema = z.number().min(VOICE_GAIN_MIN).max(VOICE_GAIN_MAX);
 export const customThemesListSchema = z.array(customThemeSchema);
 
-export type TThemeColorPreset = z.infer<typeof themePresetSchema>;
-export type TThemeMode = z.infer<typeof themeModeSchema>;
-export type TEditorLineHeight = z.infer<typeof editorLineHeightSchema>;
-
-interface ISettingState {
-	themeColorPreset: TThemeColorPreset;
-	themeMode: TThemeMode;
-	customThemes: TCustomTheme[];
-	activeCustomThemeId: string | null;
-	sidebarWidth: number;
-	editorFontSize: number;
-	codeFontSize: number;
-	editorLineHeight: TEditorLineHeight;
-	defaultCodeLanguage: string;
-	spellCheck: boolean;
-	showWordCount: boolean;
-	confirmCloseUnsaved: boolean;
-	closeToTray: boolean;
-	voiceEngine: TVoiceEngine;
-	voiceLocalModel: TVoiceLocalModel;
-	voiceGroqApiKeyConfigured: boolean;
-	voiceOpenAiApiKeyConfigured: boolean;
-	voiceApiKeyMigrationError: string | null;
-	voiceLanguage: string;
-	voiceBeepEnabled: boolean;
-	voiceIncludeTimestamp: boolean;
-	voiceLiveStreaming: boolean;
-	voiceMeetingButtonEnabled: boolean;
-	voiceInputDeviceId: string;
-	voiceInputDeviceLabel: string;
-	voiceInputGain: number;
-	shortcuts: TShortcutMap;
-	_hasHydrated: boolean;
-}
-
 const defaultState: ISettingState = {
 	themeColorPreset: "default",
 	themeMode: "system",
@@ -191,36 +154,7 @@ const defaultState: ISettingState = {
 	_hasHydrated: false,
 };
 
-interface ISettingAction {
-	updateColorPreset: (theme: TThemeColorPreset) => Promise<void>;
-	updateThemeMode: (mode: TThemeMode) => Promise<void>;
-	selectCustomTheme: (id: string) => Promise<void>;
-	saveCustomTheme: (input: Omit<TCustomTheme, "id"> & { id?: string }, activate?: boolean) => Promise<TCustomTheme>;
-	deleteCustomTheme: (id: string) => Promise<void>;
-	importCustomThemes: (incoming: TCustomTheme[], activateFirst?: boolean) => Promise<TCustomTheme[]>;
-	updateSidebarWidth: (width: number) => Promise<void>;
-	updateEditorFontSize: (size: number) => Promise<void>;
-	updateCodeFontSize: (size: number) => Promise<void>;
-	updateEditorLineHeight: (lineHeight: TEditorLineHeight) => Promise<void>;
-	updateDefaultCodeLanguage: (lang: string) => Promise<void>;
-	updateSpellCheck: (enabled: boolean) => Promise<void>;
-	updateShowWordCount: (show: boolean) => Promise<void>;
-	updateConfirmCloseUnsaved: (confirm: boolean) => Promise<void>;
-	updateCloseToTray: (enabled: boolean) => Promise<void>;
-	updateVoiceEngine: (engine: TVoiceEngine) => Promise<void>;
-	updateVoiceLocalModel: (model: TVoiceLocalModel) => Promise<void>;
-	updateVoiceGroqApiKey: (apiKey: string) => Promise<void>;
-	updateVoiceOpenAiApiKey: (apiKey: string) => Promise<void>;
-	updateVoiceLanguage: (language: string) => Promise<void>;
-	updateVoiceBeepEnabled: (enabled: boolean) => Promise<void>;
-	updateVoiceIncludeTimestamp: (enabled: boolean) => Promise<void>;
-	updateVoiceLiveStreaming: (enabled: boolean) => Promise<void>;
-	updateVoiceMeetingButtonEnabled: (enabled: boolean) => Promise<void>;
-	updateVoiceInputDevice: (deviceId: string, label?: string) => Promise<void>;
-	updateVoiceInputGain: (gain: number) => Promise<void>;
-	updateShortcuts: (next: TShortcutMap) => Promise<{ ok: boolean; error?: string }>;
-	resetSettings: () => Promise<void>;
-}
+type ISettingAction = ISettingActions;
 
 export function applyEditorTypographyToDom(state: Pick<
 	ISettingState,

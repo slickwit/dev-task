@@ -5,27 +5,9 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
+import type { SearchMatch, SearchMeta, SearchPluginState } from "@/features/editor/types/editor.types";
+
 // ----------------------------------------------------------------------
-
-export interface SearchMatch {
-	from: number;
-	to: number;
-}
-
-export interface SearchPluginState {
-	searchTerm: string;
-	caseSensitive: boolean;
-	currentIndex: number;
-	matches: SearchMatch[];
-	decorations: DecorationSet;
-}
-
-interface SearchMeta {
-	searchTerm?: string;
-	caseSensitive?: boolean;
-	currentIndex?: number;
-	clear?: boolean;
-}
 
 export const searchReplacePluginKey = new PluginKey<SearchPluginState>("searchReplace");
 

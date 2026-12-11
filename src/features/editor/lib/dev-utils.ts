@@ -1,10 +1,11 @@
 import type { Editor } from "@tiptap/core";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
+import type { TransformResult } from "@/features/editor/types/editor.types";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 // ----------------------------------------------------------------------
 
-export type TransformResult = { ok: true; value: string } | { ok: false; error: string };
+export type { TransformResult } from "@/features/editor/types/editor.types";
 
 export function encodeBase64(input: string): string {
 	const bytes = new TextEncoder().encode(input);

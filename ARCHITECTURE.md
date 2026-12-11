@@ -26,10 +26,11 @@ src/
 │   ├── settings/main.tsx
 │   └── todo/main.tsx
 │
-├── shared/                 # Domain-agnostic UI primitives, hooks, and utilities
+├── shared/                 # Domain-agnostic UI primitives, hooks, types, and utilities
 │   ├── components/         # Generic React boundaries (error-boundary.tsx)
 │   ├── hooks/              # Generic hooks (use-boolean, use-event-listener, use-mobile)
 │   ├── lib/                # Pure helpers (utils, debounce, tauri window/platform helpers)
+│   ├── types/              # Shared cross-feature TypeScript types (shared.types.ts)
 │   └── ui/                 # Reusable Radix/Shadcn primitives (button, dialog, sidebar, etc.)
 │
 └── features/               # Vertical feature slices
@@ -38,53 +39,62 @@ src/
     │   ├── components/     # app-sidebar, command-palette, encrypt/tags/trash/export/unsaved dialogs
     │   ├── lib/            # file-display, search, tags, scroll-cache, export-import
     │   ├── providers/      # file-provider.tsx (workspace shortcuts, dialogs, dictation target routing)
-    │   └── store/          # file.store.ts (.files.dat persistence)
+    │   ├── store/          # file.store.ts (.files.dat persistence)
+    │   └── types/          # notes.types.ts
     │
     ├── editor/             # TipTap rich-text editor, split pane, formatting toolbar, slash commands, find/replace, dev text tools
     │   ├── components/     # editor, split-editor-pane, editor-context-menu-content, find-replace-bar, menu-bar, slash-command-menu
     │   ├── extensions/     # TipTap extensions, lowlight code blocks, ProseMirror SearchReplace plugin
     │   ├── lib/            # dev-utils (JWT, Base64, JSON, UUID, timestamps), slash-commands & templates
-    │   └── store/          # editor.store.ts (active TipTap instance ref)
+    │   ├── store/          # editor.store.ts (active TipTap instance ref)
+    │   └── types/          # editor.types.ts
     │
     ├── voice/              # Live streaming voice dictation, mic capture, beep cues, local Whisper & Groq/OpenAI APIs
     │   ├── api/            # voice.api.ts (voice-toggle-recording, meeting audio IPC)
     │   ├── components/     # voice-mic-button.tsx, voice-init-dialog.tsx
     │   ├── lib/            # audio-recorder (16 kHz resampling + VAD), sound (Web Audio beeps), voice-transcription
     │   ├── store/          # voice.store.ts
+    │   ├── types/          # voice.types.ts
     │   └── workers/        # whisper.worker.ts (@huggingface/transformers WASM worker)
     │
     ├── todos/              # Quick-add Todo modal, Todo checklist window, .todos.dat persistence
     │   ├── api/            # todos.api.ts (openTodoWindow)
     │   ├── components/     # quick-add-todo, todo-window-app
-    │   └── store/          # todo.store.ts
+    │   ├── store/          # todo.store.ts
+    │   └── types/          # todos.types.ts
     │
     ├── snippets/           # Reusable Code Snippets Vault with {{variable}} interpolation & .snippets.dat store
     │   ├── components/     # snippets-dialog.tsx
     │   ├── lib/            # snippet-variables.ts ({{var:default}} parser & starter seeds)
-    │   └── store/          # snippet.store.ts
+    │   ├── store/          # snippet.store.ts
+    │   └── types/          # snippets.types.ts
     │
     ├── diff/               # Offline Text & JSON Diff Tool (split/unified view, key sorting, inline token diff)
     │   ├── components/     # diff-dialog.tsx
     │   ├── lib/            # diff-engine.ts
-    │   └── store/          # diff.store.ts
+    │   ├── store/          # diff.store.ts
+    │   └── types/          # diff.types.ts
     │
     ├── clipboard/          # Developer Clipboard History Ring (Ctrl+Shift+V, 50-item watcher, JSON/JWT auto-detect)
     │   ├── api/            # clipboard.api.ts
     │   ├── components/     # clipboard-ring-dialog.tsx
     │   ├── lib/            # clipboard-detect.ts
-    │   └── store/          # clipboard.store.ts
+    │   ├── store/          # clipboard.store.ts
+    │   └── types/          # clipboard.types.ts
     │
     ├── settings/           # Dedicated Settings window, themes (built-in & custom), customizable keyboard shortcuts
     │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts)
     │   ├── components/     # settings-app, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog
     │   ├── lib/            # shortcuts (registry, overlap Zod schema, OS warnings), custom-theme
     │   ├── providers/      # theme-provider.tsx
-    │   └── store/          # setting.store.ts (.settings.dat + cross-window onKeyChange sync)
+    │   ├── store/          # setting.store.ts (.settings.dat + cross-window onKeyChange sync)
+    │   └── types/          # settings.types.ts, shortcuts.types.ts
     │
     └── shell/              # Titlebar menubar, window controls, splashscreen/tray lifecycle, About dialog
         ├── api/            # shell.api.ts (hideMainWindow, quitApplication, closeSplashscreen)
         ├── components/     # menu, windows-controls, about-dialog
-        └── providers/      # layout-provider.tsx
+        ├── providers/      # layout-provider.tsx
+        └── types/          # shell.types.ts
 ```
 
 ### Rust Backend (`src-tauri/src/`)
@@ -129,8 +139,11 @@ UI components and Zustand stores **never** call raw `invoke(...)` or `listen(...
 ## 3. Where to Put New Code
 
 1. **Adding a brand-new user capability** (e.g., `snippets` or `git-sync`):
-   - Create `src/features/<feature-name>/` with only the subfolders it needs (`api/`, `components/`, `lib/`, `store/`).
+   - Create `src/features/<feature-name>/` with only the subfolders it needs (`api/`, `components/`, `lib/`, `store/`, `types/`).
    - If it needs native Rust work, add `src-tauri/src/commands/<feature-name>.rs` (thin `#[tauri::command]` wrappers) and put business logic + unit tests in `src-tauri/src/services/<feature-name>_service.rs`.
+2. **Adding or updating TypeScript types**:
+   - Place domain interfaces, prop types, store contracts, and inferred Zod types in `src/features/<domain>/types/<domain>.types.ts` (or `src/shared/types/shared.types.ts` for cross-domain types like `ExportImportFeedback`).
+   - Components, stores, and libs should import types from `types/*.types.ts` rather than re-declaring exported types inline.
 2. **Adding a Tauri command or event listener**:
    - Export a typed async function in `src/features/<domain>/api/<domain>.api.ts` (guarding browser dev mode with `isTauri()`). Never call `invoke()` or `listen()` directly inside `.tsx` components.
 3. **Adding a reusable UI widget or utility**:

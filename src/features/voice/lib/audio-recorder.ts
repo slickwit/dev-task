@@ -1,3 +1,5 @@
+import type { RecorderCallbacks, SegmentStats } from "@/features/voice/types/voice.types";
+
 // Microphone capture returning 16 kHz mono Float32Array + WAV encoder
 
 export const TARGET_SAMPLE_RATE = 16000;
@@ -71,18 +73,6 @@ export function encodeWav16kMono(samples: Float32Array, sampleRate = TARGET_SAMP
 	}
 
 	return new Blob([buffer], { type: "audio/wav" });
-}
-
-export interface RecorderCallbacks {
-	onLevel?: (level: number) => void;
-	deviceId?: string;
-	gain?: number;
-}
-
-export interface SegmentStats {
-	durationSec: number;
-	hasSpeech: boolean;
-	silenceDurationSec: number;
 }
 
 const SPEECH_RMS_THRESHOLD = 0.014;

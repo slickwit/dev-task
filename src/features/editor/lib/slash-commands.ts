@@ -1,48 +1,13 @@
 import type { Editor } from "@tiptap/core";
 
+import type { NoteTemplate, SlashCommandItem, SlashTriggerMatch } from "@/features/editor/types/editor.types";
+
 import { generateUuid } from "@/features/editor/lib/dev-utils";
 import { useSettingStore } from "@/features/settings/store/setting.store";
 
 // ----------------------------------------------------------------------
 
-export type SlashCategory = "Blocks" | "Quick Insert" | "Templates";
-
-export type SlashIconName
-	= | "code"
-		| "check"
-		| "h1"
-		| "h2"
-		| "h3"
-		| "ul"
-		| "ol"
-		| "quote"
-		| "hr"
-		| "date"
-		| "uuid"
-		| "standup"
-		| "bug"
-		| "pr"
-		| "meeting"
-		| "api";
-
-export interface SlashCommandItem {
-	id: string;
-	title: string;
-	description: string;
-	category: SlashCategory;
-	icon: SlashIconName;
-	keywords: string[];
-	run: (editor: Editor, range: { from: number; to: number }) => void;
-}
-
-export interface NoteTemplate {
-	id: string;
-	name: string;
-	description: string;
-	icon: SlashIconName;
-	keywords: string[];
-	buildHtml: () => string;
-}
+export type { NoteTemplate, SlashCategory, SlashCommandItem, SlashIconName, SlashTriggerMatch } from "@/features/editor/types/editor.types";
 
 function getTodayDateString(): string {
 	return new Date().toISOString().slice(0, 10);
@@ -275,12 +240,6 @@ export const SLASH_COMMANDS: SlashCommandItem[] = [
 		},
 	})),
 ];
-
-export interface SlashTriggerMatch {
-	from: number;
-	to: number;
-	query: string;
-}
 
 /**
  * Pure helper to detect a `/query` slash trigger at the end of `textBeforeCursor`.

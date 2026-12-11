@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import { exportSelectedAsJson, exportSelectedAsMarkdown } from "@/features/notes/lib/export-import";
 import { getFileDisplayName } from "@/features/notes/lib/file-display";

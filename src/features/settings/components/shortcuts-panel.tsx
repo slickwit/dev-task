@@ -3,8 +3,8 @@ import { AlertTriangle, Check, Keyboard, RotateCcw, Search, X } from "lucide-rea
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
 import type { ShortcutActionId, ShortcutCategory, TShortcutMap } from "@/features/settings/lib/shortcuts";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import {
 	createShortcutFormSchema,

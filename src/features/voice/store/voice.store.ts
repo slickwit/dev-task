@@ -1,37 +1,8 @@
 import { create } from "zustand";
 
+import type { IVoiceActions, IVoiceState, VoiceInitModalState } from "@/features/voice/types/voice.types";
+
 // ----------------------------------------------------------------------
-
-export type TVoiceStatus = "idle" | "recording" | "loading" | "transcribing";
-export type TVoiceMode = "mic" | "meeting";
-
-export interface VoiceInitModalState {
-	open: boolean;
-	modelLabel: string;
-	percent: number | null;
-	statusText: string;
-}
-
-interface IVoiceState {
-	status: TVoiceStatus;
-	mode: TVoiceMode;
-	loopbackActive: boolean;
-	elapsedSeconds: number;
-	audioLevel: number;
-	progressLabel: string | null;
-	initModal: VoiceInitModalState;
-}
-
-interface IVoiceActions {
-	setRecording: (mode?: TVoiceMode, loopbackActive?: boolean) => void;
-	setElapsedSeconds: (seconds: number) => void;
-	setAudioLevel: (level: number) => void;
-	setProgressLabel: (progressLabel: string | null) => void;
-	setProcessing: (status: "loading" | "transcribing", progressLabel?: string | null) => void;
-	setInitModal: (patch: Partial<VoiceInitModalState>) => void;
-	closeInitModal: () => void;
-	reset: () => void;
-}
 
 const initialInitModal: VoiceInitModalState = {
 	open: false,

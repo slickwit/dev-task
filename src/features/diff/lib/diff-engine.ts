@@ -1,42 +1,14 @@
-export type DiffLineType = "equal" | "add" | "remove";
+import type {
+	DiffLine,
+	DiffLineType,
+	DiffResult,
+	InlineToken,
+	NormalizedSide,
+	NormalizeOptions,
+	SplitDiffRow,
+} from "@/features/diff/types/diff.types";
 
-export interface DiffLine {
-	type: DiffLineType;
-	text: string;
-	leftLine: number | null;
-	rightLine: number | null;
-}
-
-export interface InlineToken {
-	type: DiffLineType;
-	text: string;
-}
-
-export interface SplitDiffRow {
-	left: { lineNumber: number | null; text: string; type: "equal" | "remove" | "empty"; tokens?: InlineToken[] };
-	right: { lineNumber: number | null; text: string; type: "equal" | "add" | "empty"; tokens?: InlineToken[] };
-}
-
-export interface DiffResult {
-	lines: DiffLine[];
-	rows: SplitDiffRow[];
-	stats: {
-		added: number;
-		removed: number;
-		unchanged: number;
-	};
-}
-
-export interface NormalizeOptions {
-	mode: "text" | "json";
-	sortJsonKeys?: boolean;
-	ignoreWhitespace?: boolean;
-}
-
-export interface NormalizedSide {
-	text: string;
-	jsonError?: string;
-}
+export type { DiffLine, DiffLineType, DiffResult, InlineToken, NormalizedSide, NormalizeOptions, SplitDiffRow } from "@/features/diff/types/diff.types";
 
 function sortJsonValue(value: unknown): unknown {
 	if (Array.isArray(value)) {

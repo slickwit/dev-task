@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
-export type TVoiceApiProvider = "groq" | "openai";
+import type { TVoiceApiProvider } from "@/features/voice/types/voice.types";
 
 const previewVoiceApiKeys: Record<TVoiceApiProvider, string> = {
 	groq: "",

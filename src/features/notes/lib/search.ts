@@ -1,13 +1,7 @@
 import type { TFile } from "@/features/notes/store/file.store";
+import type { FileSearchResult } from "@/features/notes/types/notes.types";
 
 import { extractPlainTextFromHtml, getFileDisplayName } from "@/features/notes/lib/file-display";
-
-export interface FileSearchResult {
-	file: TFile;
-	displayName: string;
-	snippet: string;
-	score: number;
-}
 
 const MAX_SNIPPET_LENGTH = 84;
 

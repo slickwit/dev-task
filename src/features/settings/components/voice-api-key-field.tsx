@@ -13,7 +13,7 @@ interface VoiceApiKeyFieldProps {
 }
 
 export function VoiceApiKeyField({ provider, configured, migrationError, onSave }: VoiceApiKeyFieldProps) {
-	const [apiKey, setApiKey] = useState("");
+	const [apiKeyDraft, setApiKeyDraft] = useState<string | null>(null);
 	const [showApiKey, setShowApiKey] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function VoiceApiKeyField({ provider, configured, migrationError, onSave 
 		setError(null);
 		try {
 			await onSave(nextKey);
-			setApiKey("");
+			setApiKeyDraft(null);
 		}
 		catch (saveError) {
 			setError(saveError instanceof Error
@@ -65,21 +65,23 @@ export function VoiceApiKeyField({ provider, configured, migrationError, onSave 
 			<label className="block text-xs font-medium text-foreground" htmlFor={`voice-${provider}-api-key`}>
 				{providerLabel} API Key
 			</label>
-			{configured && (
-				<p className="text-[11px] text-muted-foreground">
-					Current key: <span className="font-mono">{apiKeyHint ?? "Loading key hint…"}</span>
-				</p>
-			)}
 			<div className="flex gap-2">
 				<div className="relative flex min-w-0 flex-1 items-center">
 					<Input
 						id={`voice-${provider}-api-key`}
 						type={showApiKey ? "text" : "password"}
-						value={apiKey}
-						onChange={event => setApiKey(event.target.value)}
+						value={apiKeyDraft ?? (configured
+							? apiKeyHint ?? ""
+							: "")}
+						onFocus={() => {
+							if (apiKeyDraft === null) {
+								setApiKeyDraft("");
+							}
+						}}
+						onChange={event => setApiKeyDraft(event.target.value)}
 						maxLength={512}
 						placeholder={configured
-							? "Enter a new key to replace the saved key"
+							? "Enter replacement API key"
 							: provider === "groq"
 								? "gsk_..."
 								: "sk-..."}
@@ -97,7 +99,7 @@ export function VoiceApiKeyField({ provider, configured, migrationError, onSave 
 							: <Eye className="size-3.5" />}
 					</button>
 				</div>
-				<Button type="button" size="sm" className="h-8" disabled={saving || !apiKey.trim()} onClick={() => void saveKey(apiKey)}>
+				<Button type="button" size="sm" className="h-8" disabled={saving || !apiKeyDraft?.trim()} onClick={() => void saveKey(apiKeyDraft ?? "")}>
 					{saving ? "Saving…" : "Save"}
 				</Button>
 				{configured && (

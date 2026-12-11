@@ -2,9 +2,9 @@ import { isTauri } from "@tauri-apps/api/core";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import * as React from "react";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
-import type { TFile } from "@/features/notes/store/file.store";
-import type { TVoiceMode } from "@/features/voice/store/voice.store";
+import type { IFileContext, TFile } from "@/features/notes/types/notes.types";
+import type { TVoiceMode } from "@/features/voice/types/voice.types";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import {
 	onClipboardHistoryUpdated,
@@ -59,28 +59,6 @@ import { useEventListener } from "@/shared/hooks/use-event-listener";
 import { cn } from "@/shared/lib/utils";
 
 // ----------------------------------------------------------------------
-
-interface IFileContext {
-	editorDetailOpen: boolean;
-	editorDetailToggle: () => void;
-	findBarOpen: boolean;
-	findShowReplace: boolean;
-	openFindBar: (withReplace?: boolean) => void;
-	closeFindBar: () => void;
-	toggleFindReplace: () => void;
-	openQuickAddTodo: () => void;
-	openCommandPalette: () => void;
-	openEncryptDialog: (id?: string) => void;
-	openTagsDialog: (id?: string) => void;
-	openSelectiveExport: () => void;
-	openTrashDialog: () => void;
-	openSettingsDialog: () => void;
-	toggleVoiceDictation: (mode?: TVoiceMode) => Promise<void>;
-	cancelVoiceDictation: () => Promise<void>;
-	requestCloseTab: (id?: string) => void;
-	requestCloseAllTabs: () => void;
-	notify: (feedback: ExportImportFeedback) => void;
-}
 
 const FileContext = React.createContext<IFileContext | null>(null);
 

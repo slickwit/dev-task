@@ -5,9 +5,10 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { z } from "zod";
 
-import type { TFile } from "@/features/notes/store/file.store";
-import type { TSnippet } from "@/features/snippets/store/snippet.store";
-import type { TTodoItem } from "@/features/todos/store/todo.store";
+import type { TFile, TWorkspaceBackup } from "@/features/notes/types/notes.types";
+import type { TSnippet } from "@/features/snippets/types/snippets.types";
+import type { TTodoItem } from "@/features/todos/types/todos.types";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import { useEditorStore } from "@/features/editor/store/editor.store";
 import { extractPlainTextFromHtml, getFileDisplayName, MAX_FILE_NAME_LENGTH, truncateTitle } from "@/features/notes/lib/file-display";
@@ -25,14 +26,6 @@ export const workspaceBackupSchema = z.object({
 	todos: z.array(todoItemSchema),
 	snippets: z.array(snippetSchema).optional(),
 });
-
-export type TWorkspaceBackup = z.infer<typeof workspaceBackupSchema>;
-
-export interface ExportImportFeedback {
-	ok: boolean;
-	message: string;
-	cancelled?: boolean;
-}
 
 export function sanitizeFilename(name: string, fallback = "untitled"): string {
 	const cleaned = name

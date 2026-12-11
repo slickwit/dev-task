@@ -20,9 +20,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
-import type { TEditorLineHeight, TThemeMode } from "@/features/settings/store/setting.store";
-import type { TVoiceEngine, TVoiceLocalModel } from "@/features/voice/lib/voice-transcription";
+import type { TEditorLineHeight, TThemeMode } from "@/features/settings/types/settings.types";
+import type { TVoiceEngine, TVoiceLocalModel } from "@/features/voice/types/voice.types";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import ShortcutsPanel from "@/features/settings/components/shortcuts-panel";
 import { VoiceApiKeyField } from "@/features/settings/components/voice-api-key-field";

@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import { useClipboardStore } from "@/features/clipboard/store/clipboard.store";
 import { useDiffStore } from "@/features/diff/store/diff.store";

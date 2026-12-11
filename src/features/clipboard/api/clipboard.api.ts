@@ -1,18 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-// ----------------------------------------------------------------------
+import type { ClipboardEntry } from "@/features/clipboard/types/clipboard.types";
 
-export type ClipboardItemKind = "json" | "jwt" | "url" | "code" | "text";
-
-export interface ClipboardEntry {
-	id: string;
-	text: string;
-	kind: ClipboardItemKind;
-	preview: string;
-	charCount: number;
-	copiedAt: number;
-}
+export type { ClipboardEntry, ClipboardItemKind } from "@/features/clipboard/types/clipboard.types";
 
 export async function getClipboardHistory(): Promise<{ entries: ClipboardEntry[]; paused: boolean }> {
 	if (!isTauri()) {

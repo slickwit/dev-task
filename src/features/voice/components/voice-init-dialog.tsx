@@ -1,5 +1,7 @@
 import { Loader2, Mic } from "lucide-react";
 
+import type { VoiceInitDialogProps } from "@/features/voice/types/voice.types";
+
 import { useVoiceStore } from "@/features/voice/store/voice.store";
 import { Button } from "@/shared/ui/button";
 import {
@@ -13,11 +15,7 @@ import {
 
 // ----------------------------------------------------------------------
 
-interface VoiceInitDialogProps {
-	onCancel: () => void;
-}
-
-export default function VoiceInitDialog({ onCancel }: VoiceInitDialogProps) {
+export default function VoiceInitDialog({ onCancel }: Pick<VoiceInitDialogProps, "onCancel">) {
 	const initModal = useVoiceStore(state => state.initModal);
 
 	return (

@@ -1,5 +1,3 @@
-import type { Editor } from "@tiptap/core";
-
 import { useEditorState } from "@tiptap/react";
 import {
 	CaseSensitive,
@@ -11,6 +9,8 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
+import type { FindReplaceBarProps } from "@/features/editor/types/editor.types";
 
 import {
 	clearSearch,
@@ -25,15 +25,6 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
 // ----------------------------------------------------------------------
-
-interface FindReplaceBarProps {
-	editor: Editor;
-	open: boolean;
-	showReplace: boolean;
-	activeTabId: string | null;
-	onToggleReplace: () => void;
-	onClose: () => void;
-}
 
 export default function FindReplaceBar({
 	editor,

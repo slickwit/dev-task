@@ -1,4 +1,3 @@
-import type { Editor } from "@tiptap/core";
 import type { MarkdownStorage } from "tiptap-markdown";
 
 import { useEditorState } from "@tiptap/react";
@@ -56,6 +55,8 @@ import {
 	X,
 } from "lucide-react";
 
+import type { EditorContextMenuContentProps } from "@/features/editor/types/editor.types";
+
 import { useClipboardStore } from "@/features/clipboard/store/clipboard.store";
 import { useDiffStore } from "@/features/diff/store/diff.store";
 import {
@@ -83,6 +84,7 @@ import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { useTodoStore } from "@/features/todos/store/todo.store";
 import { useVoiceStore } from "@/features/voice/store/voice.store";
 import { formatShortcut } from "@/shared/lib/tauri";
+// ----------------------------------------------------------------------
 import {
 	ContextMenuCheckboxItem,
 	ContextMenuContent,
@@ -94,21 +96,10 @@ import {
 	ContextMenuSubTrigger,
 } from "@/shared/ui/context-menu";
 
-// ----------------------------------------------------------------------
-
-export interface TargetBlockRange {
-	from: number;
-	to: number;
-	label: string;
-}
-
 export default function EditorContextMenuContent({
 	editor,
 	targetBlock,
-}: {
-	editor: Editor;
-	targetBlock?: TargetBlockRange | null;
-}) {
+}: EditorContextMenuContentProps) {
 	const {
 		openQuickAddTodo,
 		openEncryptDialog,

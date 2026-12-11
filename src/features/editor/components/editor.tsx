@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import type { CachedTabState } from "@/features/editor/types/editor.types";
 import type { TFile } from "@/features/notes/store/file.store";
 
 import { extensions } from "@/features/editor/extensions/extensions";
@@ -54,11 +55,6 @@ import SplitEditorPane from "./split-editor-pane";
 import "./tiptap.css";
 
 // ----------------------------------------------------------------------
-
-interface CachedTabState {
-	state: EditorState;
-	scrollTop: number;
-}
 
 function resolveTargetBlock(
 	editor: TipTapEditor,

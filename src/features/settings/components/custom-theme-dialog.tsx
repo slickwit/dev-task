@@ -1,8 +1,8 @@
 import { Check, Download, Palette, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
 import type { TCustomTheme } from "@/features/settings/lib/custom-theme";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import {
 	exportCustomThemesToFile,

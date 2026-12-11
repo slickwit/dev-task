@@ -3,6 +3,8 @@ import { LazyStore } from "@tauri-apps/plugin-store";
 import { z } from "zod";
 import { create } from "zustand";
 
+import type { ISnippetActions, ISnippetState, TSnippet } from "@/features/snippets/types/snippets.types";
+
 import { normalizeTagList } from "@/features/notes/lib/tags";
 import { STARTER_SNIPPETS, STARTER_SNIPPETS_VERSION } from "@/features/snippets/lib/snippet-variables";
 
@@ -22,46 +24,6 @@ export const snippetSchema = z.object({
 	createdAt: z.number(),
 	updatedAt: z.number(),
 });
-
-export type TSnippet = z.infer<typeof snippetSchema>;
-
-export interface SnippetDraftInput {
-	title?: string;
-	description?: string;
-	language?: string;
-	code: string;
-	tags?: string[];
-}
-
-interface ISnippetState {
-	snippets: TSnippet[];
-	dialogOpen: boolean;
-	pendingDraft: SnippetDraftInput | null;
-	selectedSnippetId: string | null;
-	_hasHydrated: boolean;
-}
-
-interface ISnippetActions {
-	openSnippetsDialog: (options?: { draft?: SnippetDraftInput; snippetId?: string }) => void;
-	closeSnippetsDialog: () => void;
-	clearPendingDraft: () => void;
-	selectSnippet: (id: string | null) => void;
-	addSnippet: (input: {
-		title: string;
-		description?: string;
-		language: string;
-		code: string;
-		tags?: string[];
-	}) => Promise<TSnippet>;
-	updateSnippet: (
-		id: string,
-		patch: Partial<Pick<TSnippet, "title" | "description" | "language" | "code" | "tags" | "pinned">>,
-	) => Promise<boolean>;
-	deleteSnippet: (id: string) => Promise<void>;
-	togglePinSnippet: (id: string) => Promise<void>;
-	recordSnippetUse: (id: string) => Promise<void>;
-	importSnippets: (incoming: TSnippet[]) => Promise<number>;
-}
 
 function generateId(): string {
 	return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"

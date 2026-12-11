@@ -1,14 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-// ----------------------------------------------------------------------
+import type { MeetingAudioStatus } from "@/features/voice/types/voice.types";
 
-export interface MeetingAudioStatus {
-	active: boolean;
-	micActive: boolean;
-	loopbackActive: boolean;
-	message: string;
-}
+// ----------------------------------------------------------------------
 
 export async function onVoiceToggleShortcut(handler: () => void): Promise<() => void> {
 	if (!isTauri()) {

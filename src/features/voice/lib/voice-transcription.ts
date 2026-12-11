@@ -1,9 +1,8 @@
+import type { TranscribeOptions, TVoiceLocalModel } from "@/features/voice/types/voice.types";
+
 import { encodeWav16kMono, TARGET_SAMPLE_RATE } from "@/features/voice/lib/audio-recorder";
 
 // ----------------------------------------------------------------------
-
-export type TVoiceEngine = "local" | "groq" | "openai";
-export type TVoiceLocalModel = "tiny.en" | "base.en" | "tiny";
 
 export const LOCAL_WHISPER_MODELS: Record<TVoiceLocalModel, { id: string; label: string; sizeHint: string }> = {
 	"tiny.en": {
@@ -22,14 +21,6 @@ export const LOCAL_WHISPER_MODELS: Record<TVoiceLocalModel, { id: string; label:
 		sizeHint: "~45 MB · 90+ languages",
 	},
 };
-
-export interface TranscribeOptions {
-	engine: TVoiceEngine;
-	localModel: TVoiceLocalModel;
-	apiKey: string;
-	language: string;
-	onProgress?: (status: string, percent?: number) => void;
-}
 
 let sharedWorker: Worker | null = null;
 let nextRequestId = 1;

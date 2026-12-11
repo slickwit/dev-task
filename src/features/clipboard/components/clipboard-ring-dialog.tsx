@@ -16,7 +16,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 
 import type { ClipboardEntry, ClipboardItemKind } from "@/features/clipboard/api/clipboard.api";
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
+import type { ClipboardRingDialogProps } from "@/features/clipboard/types/clipboard.types";
 
 import {
 	filterClipboardEntries,
@@ -61,10 +61,6 @@ function escapeHtml(raw: string): string {
 		.replace(/&/g, "&amp;")
 		.replace(/</g, "&lt;")
 		.replace(/>/g, "&gt;");
-}
-
-interface ClipboardRingDialogProps {
-	onNotify: (feedback: ExportImportFeedback) => void;
 }
 
 export default function ClipboardRingDialog({ onNotify }: ClipboardRingDialogProps) {

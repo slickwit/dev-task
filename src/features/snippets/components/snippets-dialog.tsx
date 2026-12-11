@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import type { ExportImportFeedback } from "@/features/notes/lib/export-import";
-import type { TSnippet } from "@/features/snippets/store/snippet.store";
+import type { TSnippet } from "@/features/snippets/types/snippets.types";
+import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import { useEditorStore } from "@/features/editor/store/editor.store";
 import { getTagBadgeClass, normalizeTag } from "@/features/notes/lib/tags";

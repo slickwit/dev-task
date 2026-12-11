@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import type { InlineToken } from "@/features/diff/lib/diff-engine";
+import type { InlineToken } from "@/features/diff/types/diff.types";
 
 import { computeLineDiff, normalizeForDiff } from "@/features/diff/lib/diff-engine";
 import { useDiffStore } from "@/features/diff/store/diff.store";

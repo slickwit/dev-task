@@ -1,36 +1,6 @@
 import { create } from "zustand";
 
-// ----------------------------------------------------------------------
-
-export type DiffMode = "text" | "json";
-export type DiffViewMode = "split" | "unified";
-
-interface IDiffState {
-	open: boolean;
-	leftText: string;
-	rightText: string;
-	leftLabel: string;
-	rightLabel: string;
-	mode: DiffMode;
-	viewMode: DiffViewMode;
-	sortJsonKeys: boolean;
-	ignoreWhitespace: boolean;
-}
-
-interface IDiffActions {
-	openDiff: (initial?: Partial<Pick<IDiffState, "leftText" | "rightText" | "leftLabel" | "rightLabel" | "mode">>) => void;
-	closeDiff: () => void;
-	setLeftText: (text: string) => void;
-	setRightText: (text: string) => void;
-	setLeftLabel: (label: string) => void;
-	setRightLabel: (label: string) => void;
-	setMode: (mode: DiffMode) => void;
-	setViewMode: (viewMode: DiffViewMode) => void;
-	setSortJsonKeys: (sort: boolean) => void;
-	setIgnoreWhitespace: (ignore: boolean) => void;
-	swapSides: () => void;
-	clearSides: () => void;
-}
+import type { DiffMode, IDiffActions, IDiffState } from "@/features/diff/types/diff.types";
 
 function looksLikeJson(raw: string): boolean {
 	const t = raw.trim();

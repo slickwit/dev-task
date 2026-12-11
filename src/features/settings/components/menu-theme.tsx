@@ -1,6 +1,6 @@
 import { Check, Download, Palette, Upload } from "lucide-react";
 
-import type { TThemeMode } from "@/features/settings/store/setting.store";
+import type { TThemeMode } from "@/features/settings/types/settings.types";
 
 import { useFileContext } from "@/features/notes/providers/file-provider";
 import CustomThemeDialog from "@/features/settings/components/custom-theme-dialog";

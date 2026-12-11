@@ -1,10 +1,12 @@
-import type { EditorEvents, JSONContent } from "@tiptap/core";
+import type { JSONContent } from "@tiptap/core";
 
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { z } from "zod";
 import { create } from "zustand";
+
+import type { ITodoAction, ITodoState, TTodoItem } from "@/features/todos/types/todos.types";
 
 import { useSettingStore } from "@/features/settings/store/setting.store";
 import { debounceAsync } from "@/shared/lib/debounce";
@@ -20,30 +22,10 @@ export const todoItemSchema = z.object({
 
 export const todoSchema = z.array(todoItemSchema);
 
-export type TTodoItem = z.infer<typeof todoItemSchema>;
-
 const legacyTodoItemSchema = z.object({
 	content: z.string(),
 	completed: z.boolean(),
 });
-
-interface ITodoState {
-	todos: TTodoItem[];
-	externalRevision: number;
-	syncConflict: TTodoItem[] | null;
-	_hasHydrated: boolean;
-}
-
-interface ITodoAction {
-	editorUpdate: (editorUpdate: EditorEvents["update"]) => void;
-	quickAdd: (todo: string, completed: boolean) => Promise<void>;
-	addMultiple: (todos: TTodoItem[]) => Promise<void>;
-	mergeTodos: (incoming: TTodoItem[]) => Promise<number>;
-	clearCompleted: () => Promise<number>;
-	flushPendingSave: () => Promise<void>;
-	loadConflictingTodos: () => void;
-	keepLocalTodos: () => Promise<void>;
-}
 
 const defaultState: ITodoState = {
 	todos: [],
