@@ -9,6 +9,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { Pin, PinOff, RotateCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import TodoSyncConflictDialog from "@/features/todos/components/todo-sync-conflict-dialog";
 import { buildTodoDocument, useTodoStore } from "@/features/todos/store/todo.store";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -182,6 +183,7 @@ export default function App() {
 			</div>
 
 			<EditorContent editor={editor} className="relative min-h-0 flex-1" spellCheck={false} />
+			<TodoSyncConflictDialog />
 		</div>
 	);
 }

@@ -35,6 +35,7 @@ import { useSettingStore } from "@/features/settings/store/setting.store";
 import SnippetsDialog from "@/features/snippets/components/snippets-dialog";
 import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import QuickAddTodo from "@/features/todos/components/quick-add-todo";
+import TodoSyncConflictDialog from "@/features/todos/components/todo-sync-conflict-dialog";
 import {
 	drainMeetingAudio16k,
 	onVoiceToggleShortcut,
@@ -1085,6 +1086,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		<FileContext.Provider value={contextValue}>
 			{children}
 			<QuickAddTodo open={quickAddTodoDialog.value} onClose={quickAddTodoDialog.onFalse} />
+			<TodoSyncConflictDialog />
 			<CommandPalette
 				open={commandPaletteDialog.value}
 				onClose={commandPaletteDialog.onFalse}
