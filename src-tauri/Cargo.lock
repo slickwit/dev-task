@@ -959,7 +959,7 @@ dependencies = [
 
 [[package]]
 name = "dev-task"
-version = "3.3.0"
+version = "3.3.1"
 dependencies = [
  "aes-gcm",
  "arboard",
