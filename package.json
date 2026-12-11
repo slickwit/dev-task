@@ -1,7 +1,7 @@
 {
   "name": "dev-task",
   "type": "module",
-  "version": "3.3.2",
+  "version": "3.3.3",
   "private": true,
   "packageManager": "pnpm@8.13.1",
   "scripts": {
@@ -44,6 +44,7 @@
     "@tiptap/starter-kit": "^3.35.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "hash-wasm": "4.13.0",
     "highlight.js": "^11.11.1",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.89.0",

@@ -31,7 +31,6 @@ interface ITodoState {
 	todos: TTodoItem[];
 	externalRevision: number;
 	syncConflict: TTodoItem[] | null;
-	localChanges: boolean;
 	_hasHydrated: boolean;
 }
 
@@ -50,7 +49,6 @@ const defaultState: ITodoState = {
 	todos: [],
 	externalRevision: 0,
 	syncConflict: null,
-	localChanges: false,
 	_hasHydrated: false,
 };
 
@@ -149,17 +147,12 @@ export function buildTodoDocument(todos: TTodoItem[]): JSONContent {
 
 async function saveTodosStorage(todos: TTodoItem[]) {
 	if (!isTauri()) {
-		if (areTodosEqual(useTodoStore.getState().todos, todos)) {
-			useTodoStore.setState({ localChanges: false });
-		}
+		lastSyncedTodos = todos.map(item => ({ ...item }));
 		return;
 	}
 	await tauriTodoStore.set("todos", todos);
 	await tauriTodoStore.save();
 	lastSyncedTodos = todos.map(item => ({ ...item }));
-	if (areTodosEqual(useTodoStore.getState().todos, todos)) {
-		useTodoStore.setState({ localChanges: false });
-	}
 }
 
 const debounceSaveTodos = debounceAsync(saveTodosStorage, 250);
@@ -179,7 +172,7 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 				}))
 			: [];
 
-		set({ todos: newTodos, localChanges: true });
+		set({ todos: newTodos });
 		debounceSaveTodos(newTodos);
 	},
 
@@ -188,7 +181,7 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 			...get().todos,
 			{ completed, todo },
 		];
-		set({ todos: newTodos, localChanges: true });
+		set({ todos: newTodos });
 		debounceSaveTodos.cancel();
 		await saveTodosStorage(newTodos);
 	},
@@ -198,7 +191,7 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 			...get().todos,
 			...todos,
 		];
-		set({ todos: newTodos, localChanges: true });
+		set({ todos: newTodos });
 		debounceSaveTodos.cancel();
 		await saveTodosStorage(newTodos);
 	},
@@ -227,7 +220,7 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 			...existing,
 			...toAdd,
 		];
-		set({ todos: nextTodos, localChanges: true });
+		set({ todos: nextTodos });
 		debounceSaveTodos.cancel();
 		await saveTodosStorage(nextTodos);
 		return toAdd.length;
@@ -242,7 +235,6 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 		}
 		set({
 			todos: remaining,
-			localChanges: true,
 			externalRevision: externalRevision + 1,
 		});
 		debounceSaveTodos.cancel();
@@ -264,7 +256,6 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 		set({
 			todos: syncConflict,
 			syncConflict: null,
-			localChanges: false,
 			externalRevision: externalRevision + 1,
 		});
 	},
@@ -276,7 +267,7 @@ export const useTodoStore = create<ITodoState & ITodoAction>()((set, get) => ({
 		await saveTodosStorage(localTodos);
 		const current = get();
 		if (areTodosEqual(current.todos, localTodos) && areTodosEqual(current.syncConflict ?? [], syncConflict ?? [])) {
-			set({ syncConflict: null, localChanges: false });
+			set({ syncConflict: null });
 		}
 	},
 }));
@@ -288,7 +279,6 @@ async function hydrateTodoStore() {
 				todos: [
 					{ todo: "First Item", completed: false },
 				],
-				localChanges: false,
 				syncConflict: null,
 			});
 			return;
@@ -327,14 +317,14 @@ async function hydrateTodoStore() {
 			if (areTodosEqual(current.todos, normalized.todos) || areTodosEqual(lastSyncedTodos, normalized.todos)) {
 				return;
 			}
-			if (current.localChanges || current.syncConflict || !extendsTodosWithoutReplacing(lastSyncedTodos, normalized.todos)) {
+			const hasLocalEdits = !areTodosEqual(current.todos, lastSyncedTodos);
+			if (hasLocalEdits || current.syncConflict || !extendsTodosWithoutReplacing(lastSyncedTodos, normalized.todos)) {
 				useTodoStore.setState({ syncConflict: normalized.todos });
 			}
 			else {
 				lastSyncedTodos = normalized.todos.map(item => ({ ...item }));
 				useTodoStore.setState({
 					todos: normalized.todos,
-					localChanges: false,
 					externalRevision: current.externalRevision + 1,
 				});
 			}
