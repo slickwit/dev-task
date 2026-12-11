@@ -1,3 +1,4 @@
+use keyring::{Entry, Error as KeyringError};
 use std::{str::FromStr, sync::atomic::Ordering};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
@@ -9,6 +10,64 @@ use crate::{
 #[tauri::command]
 pub async fn settings_create_window(app: tauri::AppHandle) -> Result<(), String> {
     open_settings_window(&app)
+}
+
+fn voice_api_key_entry(provider: &str) -> Result<Entry, String> {
+    let username = match provider {
+        "groq" => "voice-groq-api-key",
+        "openai" => "voice-openai-api-key",
+        _ => return Err("Unsupported voice API key provider.".to_string()),
+    };
+    Entry::new("com.dev-task.app", username)
+        .map_err(|error| format!("Could not access the system credential store: {error}"))
+}
+
+fn read_voice_api_key(provider: &str) -> Result<Option<String>, String> {
+    match voice_api_key_entry(provider)?.get_password() {
+        Ok(secret) => Ok(Some(secret)),
+        Err(KeyringError::NoEntry) => Ok(None),
+        Err(error) => Err(format!(
+            "Could not read the system credential store: {error}"
+        )),
+    }
+}
+
+fn write_voice_api_key(provider: &str, api_key: &str) -> Result<bool, String> {
+    let entry = voice_api_key_entry(provider)?;
+    if api_key.is_empty() {
+        match entry.delete_credential() {
+            Ok(()) | Err(KeyringError::NoEntry) => Ok(false),
+            Err(error) => Err(format!("Could not remove the system credential: {error}")),
+        }
+    } else {
+        entry
+            .set_password(api_key)
+            .map(|()| true)
+            .map_err(|error| format!("Could not save to the system credential store: {error}"))
+    }
+}
+
+#[tauri::command]
+pub async fn get_voice_api_key(provider: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || read_voice_api_key(&provider))
+        .await
+        .map_err(|error| format!("Credential lookup task failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn has_voice_api_key(provider: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        read_voice_api_key(&provider).map(|key| key.is_some())
+    })
+    .await
+    .map_err(|error| format!("Credential status task failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn set_voice_api_key(provider: String, api_key: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || write_voice_api_key(&provider, &api_key))
+        .await
+        .map_err(|error| format!("Credential save task failed: {error}"))?
 }
 
 #[tauri::command]
@@ -68,7 +127,10 @@ pub fn update_global_shortcuts(
     };
 
     let gs = app.global_shortcut();
-    for old in [prev_toggle, prev_voice, prev_clipboard].into_iter().flatten() {
+    for old in [prev_toggle, prev_voice, prev_clipboard]
+        .into_iter()
+        .flatten()
+    {
         let _ = gs.unregister(old);
     }
 
@@ -94,7 +156,10 @@ pub fn update_global_shortcuts(
             for s in newly_registered {
                 let _ = gs.unregister(s);
             }
-            for old in [prev_toggle, prev_voice, prev_clipboard].into_iter().flatten() {
+            for old in [prev_toggle, prev_voice, prev_clipboard]
+                .into_iter()
+                .flatten()
+            {
                 let _ = gs.register(old);
             }
             return Err(format!(

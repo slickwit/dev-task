@@ -28,7 +28,7 @@ import {
 	importWorkspaceBackup,
 } from "@/features/notes/lib/export-import";
 import { isEmptyUntitledNote, useFileStore } from "@/features/notes/store/file.store";
-import { openSettingsWindow as launchSettingsWindow } from "@/features/settings/api/settings.api";
+import { getVoiceProviderApiKey, openSettingsWindow as launchSettingsWindow } from "@/features/settings/api/settings.api";
 import SettingsDialog from "@/features/settings/components/settings-dialog";
 import { matchesShortcut } from "@/features/settings/lib/shortcuts";
 import { useSettingStore } from "@/features/settings/store/setting.store";
@@ -350,12 +350,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 
 		session.inFlight = true;
 		try {
+			const apiKey = settings.voiceEngine === "groq" || settings.voiceEngine === "openai"
+				? (await getVoiceProviderApiKey(settings.voiceEngine)) ?? ""
+				: "";
 			const rawText = await transcribeAudio(samples, {
 				engine: settings.voiceEngine,
 				localModel: settings.voiceLocalModel,
-				apiKey: settings.voiceEngine === "groq"
-					? settings.voiceGroqApiKey
-					: settings.voiceOpenAiApiKey,
+				apiKey,
 				language: settings.voiceLanguage,
 				onProgress: (status, percent) => {
 					if (useVoiceStore.getState().status !== "recording") {
@@ -601,12 +602,13 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 
 			if (hasRemainingSpeech && samples.length >= 4000) {
 				voiceStore.setProcessing("transcribing", "Finalizing...");
+				const apiKey = settings.voiceEngine === "groq" || settings.voiceEngine === "openai"
+					? (await getVoiceProviderApiKey(settings.voiceEngine)) ?? ""
+					: "";
 				const rawText = await transcribeAudio(samples, {
 					engine: settings.voiceEngine,
 					localModel: settings.voiceLocalModel,
-					apiKey: settings.voiceEngine === "groq"
-						? settings.voiceGroqApiKey
-						: settings.voiceOpenAiApiKey,
+					apiKey,
 					language: settings.voiceLanguage,
 					onProgress: (status, percent) => {
 						if (status === "transcribing") {

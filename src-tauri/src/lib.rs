@@ -6,7 +6,10 @@ use commands::{
         remove_clipboard_item, set_clipboard_paused,
     },
     notes::{decrypt_note, encrypt_note},
-    settings::{set_close_to_tray, settings_create_window, update_global_shortcuts},
+    settings::{
+        get_voice_api_key, has_voice_api_key, set_close_to_tray, set_voice_api_key,
+        settings_create_window, update_global_shortcuts,
+    },
     shell::{close_splashscreen, hide_main_window, quit_app},
     todos::todo_create_window,
     voice::{
@@ -107,6 +110,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             todo_create_window,
             settings_create_window,
+            get_voice_api_key,
+            has_voice_api_key,
+            set_voice_api_key,
             update_global_shortcuts,
             set_close_to_tray,
             hide_main_window,

@@ -3,8 +3,6 @@ import {
 	AlertTriangle,
 	Check,
 	CheckCircle2,
-	Eye,
-	EyeOff,
 	Keyboard,
 	Loader2,
 	Mic,
@@ -27,6 +25,7 @@ import type { TEditorLineHeight, TThemeMode } from "@/features/settings/store/se
 import type { TVoiceEngine, TVoiceLocalModel } from "@/features/voice/lib/voice-transcription";
 
 import ShortcutsPanel from "@/features/settings/components/shortcuts-panel";
+import { VoiceApiKeyField } from "@/features/settings/components/voice-api-key-field";
 import { displayShortcut } from "@/features/settings/lib/shortcuts";
 import {
 	CODE_FONT_MAX,
@@ -56,7 +55,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/shared/ui/dialog";
-import { Input } from "@/shared/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
 // ----------------------------------------------------------------------
@@ -77,7 +75,6 @@ const VOICE_LANGUAGES = [
 
 export default function SettingsApp() {
 	const [activeSection, setActiveSection] = useState<SettingsSection>("editor");
-	const [showApiKey, setShowApiKey] = useState(false);
 	const [micDevices, setMicDevices] = useState<Array<{ deviceId: string; label: string }>>([]);
 	const [testingMic, setTestingMic] = useState(false);
 	const [testMicLevel, setTestMicLevel] = useState(0);
@@ -104,8 +101,9 @@ export default function SettingsApp() {
 	const confirmCloseUnsaved = useSettingStore(state => state.confirmCloseUnsaved);
 	const voiceEngine = useSettingStore(state => state.voiceEngine);
 	const voiceLocalModel = useSettingStore(state => state.voiceLocalModel);
-	const voiceGroqApiKey = useSettingStore(state => state.voiceGroqApiKey);
-	const voiceOpenAiApiKey = useSettingStore(state => state.voiceOpenAiApiKey);
+	const voiceGroqApiKeyConfigured = useSettingStore(state => state.voiceGroqApiKeyConfigured);
+	const voiceOpenAiApiKeyConfigured = useSettingStore(state => state.voiceOpenAiApiKeyConfigured);
+	const voiceApiKeyMigrationError = useSettingStore(state => state.voiceApiKeyMigrationError);
 	const voiceLanguage = useSettingStore(state => state.voiceLanguage);
 	const voiceBeepEnabled = useSettingStore(state => state.voiceBeepEnabled);
 	const voiceIncludeTimestamp = useSettingStore(state => state.voiceIncludeTimestamp);
@@ -701,45 +699,19 @@ export default function SettingsApp() {
 							)}
 
 							{(voiceEngine === "groq" || voiceEngine === "openai") && (
-								<div className="space-y-1.5">
-									<span className="block text-xs font-medium text-foreground">
-										{voiceEngine === "groq"
-											? "Groq API Key"
-											: "OpenAI API Key"}
-									</span>
-									<div className="relative flex items-center">
-										<Input
-											key={voiceEngine}
-											type={showApiKey ? "text" : "password"}
-											value={voiceEngine === "groq"
-												? voiceGroqApiKey
-												: voiceOpenAiApiKey}
-											onChange={e =>
-												void (voiceEngine === "groq"
-													? updateVoiceGroqApiKey(e.target.value)
-													: updateVoiceOpenAiApiKey(e.target.value))}
-											placeholder={voiceEngine === "groq"
-												? "gsk_..."
-												: "sk-..."}
-											className="h-8 pr-8 font-mono text-xs"
-										/>
-										<button
-											type="button"
-											onClick={() => setShowApiKey(prev => !prev)}
-											className="absolute right-2 text-muted-foreground hover:text-foreground"
-											aria-label={showApiKey ? "Hide API key" : "Show API key"}
-										>
-											{showApiKey
-												? <EyeOff className="size-3.5" />
-												: <Eye className="size-3.5" />}
-										</button>
-									</div>
-									<p className="text-[11px] text-muted-foreground">
-										Stored locally on your device. Audio is sent directly to {voiceEngine === "groq"
-											? "Groq"
-											: "OpenAI"} for transcription.
-									</p>
-								</div>
+								<VoiceApiKeyField
+									provider={voiceEngine}
+									configured={voiceEngine === "groq"
+										? voiceGroqApiKeyConfigured
+										: voiceOpenAiApiKeyConfigured}
+									migrationError={voiceApiKeyMigrationError}
+									onSave={voiceEngine === "groq"
+										? updateVoiceGroqApiKey
+										: updateVoiceOpenAiApiKey}
+								/>
+							)}
+							{voiceEngine === "local" && voiceApiKeyMigrationError && (
+								<p role="alert" className="text-[11px] text-destructive">{voiceApiKeyMigrationError}</p>
 							)}
 
 							<div className="space-y-1.5">

@@ -1,6 +1,6 @@
 [package]
 name = "dev-task"
-version = "3.3.4"
+version = "3.3.5"
 description = "A desktop application built with the Tauri framework, leveraging React, Shadcn, and Rust. It was created to help developers keep track of their notes and code snippets efficiently."
 authors = ["Kenneth Ryan Dy"]
 edition = "2021"
@@ -38,3 +38,4 @@ base64 = "0.22"
 rand = "0.8"
 pbkdf2 = "0.12"
 sha2 = "0.10"
+keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }

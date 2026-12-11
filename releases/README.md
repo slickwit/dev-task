@@ -2,6 +2,21 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v3.3.5
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.3.5_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.3.5/dev-task_3.3.5_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.3.5_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.3.5/dev-task_3.3.5_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.3.5_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.3.5/dev-task_3.3.5_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.3.5_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.3.5/dev-task_3.3.5_x64.dmg) |
+
+### Highlights
+
+- **Voice API Key Storage:** Groq and OpenAI API keys are stored in the operating system credential manager, with existing saved keys migrated on startup.
+
 ## v3.3.4
 
 ### Downloads

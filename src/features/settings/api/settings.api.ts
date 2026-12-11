@@ -1,5 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
+export type TVoiceApiProvider = "groq" | "openai";
+
+const previewVoiceApiKeys: Record<TVoiceApiProvider, string> = {
+	groq: "",
+	openai: "",
+};
+
 export async function openSettingsWindow(): Promise<void> {
 	if (!isTauri()) {
 		return;
@@ -23,4 +30,26 @@ export async function syncGlobalShortcuts(params: {
 		return;
 	}
 	await invoke("update_global_shortcuts", params);
+}
+
+export async function setVoiceProviderApiKey(provider: TVoiceApiProvider, apiKey: string): Promise<boolean> {
+	if (!isTauri()) {
+		previewVoiceApiKeys[provider] = apiKey;
+		return apiKey.length > 0;
+	}
+	return invoke<boolean>("set_voice_api_key", { provider, apiKey });
+}
+
+export async function getVoiceProviderApiKey(provider: TVoiceApiProvider): Promise<string | null> {
+	if (!isTauri()) {
+		return previewVoiceApiKeys[provider] || null;
+	}
+	return invoke<string | null>("get_voice_api_key", { provider });
+}
+
+export async function hasVoiceProviderApiKey(provider: TVoiceApiProvider): Promise<boolean> {
+	if (!isTauri()) {
+		return previewVoiceApiKeys[provider].length > 0;
+	}
+	return invoke<boolean>("has_voice_api_key", { provider });
 }
