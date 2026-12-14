@@ -1,7 +1,7 @@
 {
   "name": "dev-task",
   "type": "module",
-  "version": "3.8.0",
+  "version": "3.8.1",
   "private": true,
   "packageManager": "pnpm@12.29.0",
   "scripts": {

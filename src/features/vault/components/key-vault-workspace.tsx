@@ -18,6 +18,7 @@ import {
 	Plus,
 	Search,
 	Settings2,
+	ShieldCheck,
 	Trash2,
 	UploadCloud,
 } from "lucide-react";
@@ -131,7 +132,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 	}, [active, refreshStatus]);
 
 	useEffect(() => {
-		if (!active || !status?.unlocked || !isTauri()) {
+		if (!active || !isTauri()) {
 			setIsDragOver(false);
 			return;
 		}
@@ -153,6 +154,10 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 					setIsDragOver(false);
 					const paths = event.payload.paths;
 					if (!paths || paths.length === 0) {
+						return;
+					}
+					if (!status?.unlocked) {
+						setError("Unlock Key Vault first before dropping files or folders.");
 						return;
 					}
 					setBusy(true);
@@ -571,12 +576,18 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 	};
 
 	return (
-		<div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+		<div
+			className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden"
+			onDragOver={e => e.preventDefault()}
+			onDrop={e => e.preventDefault()}
+		>
 			{isDragOver && (
 				<div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-emerald-500 bg-emerald-500/10 backdrop-blur-[1px]">
 					<UploadCloud className="h-10 w-10 text-emerald-500" />
 					<div className="text-sm font-semibold text-foreground">
-						Drop files or folders to encrypt into Key Vault
+						{status?.unlocked
+							? "Drop files or folders to encrypt into Key Vault"
+							: "Unlock Key Vault first to drop files or folders"}
 					</div>
 					<div className="text-xs text-muted-foreground">
 						Folder structure will be preserved and encrypted with Argon2id + AES-256-GCM
@@ -592,73 +603,86 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 
 			{!status?.unlocked
 				? (
-						<div className="flex flex-1 flex-col justify-center gap-4 py-2">
-							{!status?.initialized && (
-								<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-									<button
-										type="button"
-										onClick={() => setSetupMode("machine")}
-										className={cn(
-											"flex flex-col items-start gap-1 rounded-lg border p-3 text-left text-xs transition-colors",
-											setupMode === "machine"
-												? "border-primary bg-primary/10"
-												: "border-border hover:bg-muted/50",
-										)}
-									>
-										<span className="font-medium">Machine Lock Password (Default)</span>
-										<span className="text-muted-foreground">
-											Uses your Windows Hello / PIN / lock password and system keyring.
-										</span>
-									</button>
-									<button
-										type="button"
-										onClick={() => setSetupMode("custom")}
-										className={cn(
-											"flex flex-col items-start gap-1 rounded-lg border p-3 text-left text-xs transition-colors",
-											setupMode === "custom"
-												? "border-primary bg-primary/10"
-												: "border-border hover:bg-muted/50",
-										)}
-									>
-										<span className="font-medium">Custom Vault Password</span>
-										<span className="text-muted-foreground">
-											Portable across machines when you export and restore backups.
-										</span>
-									</button>
+						<div className="flex flex-1 items-center justify-center p-4">
+							<div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-muted/20 p-6 shadow-sm">
+								<div className="flex flex-col items-center gap-2 text-center">
+									<div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+										<ShieldCheck className="h-6 w-6" />
+									</div>
+									<h2 className="text-sm font-semibold text-foreground">
+										{status?.initialized
+											? "Key Vault is Locked"
+											: "Set Up Your Key Vault"}
+									</h2>
+									<p className="text-xs text-muted-foreground">
+										{status?.initialized
+											? `${status.fileCount} encrypted file(s) in ${status.folderCount} folder(s) • ${status.authMode === "machine"
+												? "Machine Lock"
+												: "Custom Password"}`
+											: "Choose how you want to protect your encrypted keys and recovery files."}
+									</p>
 								</div>
-							)}
 
-							{((status?.initialized && status.authMode === "custom")
-								|| (!status?.initialized && setupMode === "custom")) && (
-								<div className="flex flex-col gap-2">
-									<Input
-										type="password"
-										placeholder={status?.initialized
-											? "Enter Key Vault password"
-											: "Create Key Vault password"}
-										value={passwordInput}
-										onChange={e => setPasswordInput(e.target.value)}
-										onKeyDown={e => e.key === "Enter" && void handleUnlock()}
-									/>
-									{!status?.initialized && (
+								{!status?.initialized && (
+									<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+										<button
+											type="button"
+											onClick={() => setSetupMode("machine")}
+											className={cn(
+												"flex flex-col items-start gap-1 rounded-lg border p-3 text-left text-xs transition-colors",
+												setupMode === "machine"
+													? "border-primary bg-primary/10"
+													: "border-border hover:bg-muted/50",
+											)}
+										>
+											<span className="font-medium">Machine Lock (Default)</span>
+											<span className="text-muted-foreground">
+												Uses Windows Hello / PIN / lock password.
+											</span>
+										</button>
+										<button
+											type="button"
+											onClick={() => setSetupMode("custom")}
+											className={cn(
+												"flex flex-col items-start gap-1 rounded-lg border p-3 text-left text-xs transition-colors",
+												setupMode === "custom"
+													? "border-primary bg-primary/10"
+													: "border-border hover:bg-muted/50",
+											)}
+										>
+											<span className="font-medium">Custom Password</span>
+											<span className="text-muted-foreground">
+												Portable across machines via backup.
+											</span>
+										</button>
+									</div>
+								)}
+
+								{((status?.initialized && status.authMode === "custom")
+									|| (!status?.initialized && setupMode === "custom")) && (
+									<div className="flex flex-col gap-2">
 										<Input
 											type="password"
-											placeholder="Confirm Key Vault password"
-											value={confirmInput}
-											onChange={e => setConfirmInput(e.target.value)}
+											placeholder={status?.initialized
+												? "Enter Key Vault password"
+												: "Create Key Vault password"}
+											value={passwordInput}
+											onChange={e => setPasswordInput(e.target.value)}
 											onKeyDown={e => e.key === "Enter" && void handleUnlock()}
 										/>
-									)}
-								</div>
-							)}
+										{!status?.initialized && (
+											<Input
+												type="password"
+												placeholder="Confirm Key Vault password"
+												value={confirmInput}
+												onChange={e => setConfirmInput(e.target.value)}
+												onKeyDown={e => e.key === "Enter" && void handleUnlock()}
+											/>
+										)}
+									</div>
+								)}
 
-							<div className="flex items-center justify-between gap-3">
-								<div className="text-xs text-muted-foreground">
-									{status?.initialized
-										? `${status.fileCount} encrypted file(s) in ${status.folderCount} folder(s)`
-										: "No vault created yet — choose your lock method to initialize."}
-								</div>
-								<Button onClick={() => void handleUnlock()} disabled={busy}>
+								<Button className="w-full" onClick={() => void handleUnlock()} disabled={busy}>
 									<LockOpen className="mr-1.5 h-4 w-4" />
 									{status?.initialized
 										? "Unlock Key Vault"

@@ -64,9 +64,9 @@ export default function KeyVaultApp() {
 					</div>
 				</header>
 
-				<main className="flex min-h-0 flex-1 flex-col gap-2 p-4">
+				<main className="flex min-h-0 flex-1 flex-col gap-3 p-4">
 					<p className="shrink-0 text-xs text-muted-foreground">
-						Encrypted storage (Argon2id + AES-256-GCM) for `.pem`, SSH keys, recovery files, and folders. Drag & drop files or folders directly below.
+						Encrypted storage (Argon2id + AES-256-GCM) for .pem, SSH keys, recovery files, and folders. Drag & drop files or folders directly below.
 					</p>
 					<KeyVaultWorkspace active onNotify={notify} />
 				</main>
