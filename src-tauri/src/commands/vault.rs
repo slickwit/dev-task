@@ -123,7 +123,21 @@ pub async fn vault_import_files(
     folder_id: Option<String>,
 ) -> Result<Vec<VaultFileEntry>, String> {
     let root = resolve_vault_root(&app)?;
-    vault_service::import_files(&root, &state, paths, folder_id)
+    let state_ref = state.inner();
+    let key = state_ref
+        .unlocked_key
+        .lock()
+        .map_err(|_| "Vault session lock poisoned.".to_string())?
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_state = VaultSessionState {
+            unlocked_key: std::sync::Mutex::new(key),
+            session_dir: std::sync::Mutex::new(None),
+        };
+        vault_service::import_files(&root, &temp_state, paths, folder_id)
+    })
+    .await
+    .map_err(|e| format!("Vault import task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -134,7 +148,20 @@ pub async fn vault_import_directory(
     parent_folder_id: Option<String>,
 ) -> Result<VaultSnapshot, String> {
     let root = resolve_vault_root(&app)?;
-    vault_service::import_directory(&root, &state, dir_path, parent_folder_id)
+    let key = state
+        .unlocked_key
+        .lock()
+        .map_err(|_| "Vault session lock poisoned.".to_string())?
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_state = VaultSessionState {
+            unlocked_key: std::sync::Mutex::new(key),
+            session_dir: std::sync::Mutex::new(None),
+        };
+        vault_service::import_directory(&root, &temp_state, dir_path, parent_folder_id)
+    })
+    .await
+    .map_err(|e| format!("Vault directory import task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -145,7 +172,20 @@ pub async fn vault_import_paths(
     parent_folder_id: Option<String>,
 ) -> Result<VaultSnapshot, String> {
     let root = resolve_vault_root(&app)?;
-    vault_service::import_paths(&root, &state, paths, parent_folder_id)
+    let key = state
+        .unlocked_key
+        .lock()
+        .map_err(|_| "Vault session lock poisoned.".to_string())?
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_state = VaultSessionState {
+            unlocked_key: std::sync::Mutex::new(key),
+            session_dir: std::sync::Mutex::new(None),
+        };
+        vault_service::import_paths(&root, &temp_state, paths, parent_folder_id)
+    })
+    .await
+    .map_err(|e| format!("Vault path import task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -156,7 +196,20 @@ pub async fn vault_import_dropped_entries(
     parent_folder_id: Option<String>,
 ) -> Result<VaultSnapshot, String> {
     let root = resolve_vault_root(&app)?;
-    vault_service::import_dropped_entries(&root, &state, entries, parent_folder_id)
+    let key = state
+        .unlocked_key
+        .lock()
+        .map_err(|_| "Vault session lock poisoned.".to_string())?
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_state = VaultSessionState {
+            unlocked_key: std::sync::Mutex::new(key),
+            session_dir: std::sync::Mutex::new(None),
+        };
+        vault_service::import_dropped_entries(&root, &temp_state, entries, parent_folder_id)
+    })
+    .await
+    .map_err(|e| format!("Vault drop import task failed: {e}"))?
 }
 
 #[tauri::command]

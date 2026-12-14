@@ -12,6 +12,7 @@ import {
 	FolderOpen,
 	FolderPlus,
 	KeyRound,
+	Loader2,
 	Lock,
 	LockOpen,
 	Plus,
@@ -79,15 +80,28 @@ function formatBytes(bytes: number): string {
 	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-	const bytes = new Uint8Array(buffer);
-	const chunkSize = 0x8000;
-	const parts: string[] = [];
-	for (let i = 0; i < bytes.length; i += chunkSize) {
-		const chunk = bytes.subarray(i, i + chunkSize);
-		parts.push(String.fromCharCode(...chunk));
-	}
-	return btoa(parts.join(""));
+const MAX_DROP_FILE_BYTES = 25 * 1024 * 1024;
+
+interface PendingDroppedFile {
+	relativeFolder: string[];
+	file: File;
+}
+
+function fileToBase64(file: File): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onerror = () => reject(new Error(`Failed to read '${file.name}'.`));
+		reader.onload = () => {
+			const result = typeof reader.result === "string"
+				? reader.result
+				: "";
+			const commaIdx = result.indexOf(",");
+			resolve(commaIdx >= 0
+				? result.slice(commaIdx + 1)
+				: result);
+		};
+		reader.readAsDataURL(file);
+	});
 }
 
 async function readAllDirectoryEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
@@ -104,22 +118,17 @@ async function readAllDirectoryEntries(reader: FileSystemDirectoryReader): Promi
 	return all;
 }
 
-async function collectEntryFiles(
+async function collectEntryHandles(
 	entry: FileSystemEntry,
 	relativeFolder: string[],
-	out: DroppedVaultFile[],
+	out: PendingDroppedFile[],
 ): Promise<void> {
 	if (entry.isFile) {
 		const fileEntry = entry as FileSystemFileEntry;
 		const file = await new Promise<File>((resolve, reject) => {
 			fileEntry.file(resolve, reject);
 		});
-		const buffer = await file.arrayBuffer();
-		out.push({
-			relativeFolder,
-			name: file.name,
-			contentBase64: arrayBufferToBase64(buffer),
-		});
+		out.push({ relativeFolder, file });
 		return;
 	}
 	if (entry.isDirectory) {
@@ -130,13 +139,13 @@ async function collectEntryFiles(
 			dirEntry.name,
 		];
 		for (const child of children) {
-			await collectEntryFiles(child, nextFolder, out);
+			await collectEntryHandles(child, nextFolder, out);
 		}
 	}
 }
 
-async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<DroppedVaultFile[]> {
-	const out: DroppedVaultFile[] = [];
+async function collectDroppedHandles(dataTransfer: DataTransfer): Promise<PendingDroppedFile[]> {
+	const out: PendingDroppedFile[] = [];
 	const items = Array.from(dataTransfer.items ?? []);
 	const entries = items
 		.map(item => item.webkitGetAsEntry?.() ?? null)
@@ -144,18 +153,13 @@ async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<DroppedV
 
 	if (entries.length > 0) {
 		for (const entry of entries) {
-			await collectEntryFiles(entry, [], out);
+			await collectEntryHandles(entry, [], out);
 		}
 		return out;
 	}
 
 	for (const file of Array.from(dataTransfer.files ?? [])) {
-		const buffer = await file.arrayBuffer();
-		out.push({
-			relativeFolder: [],
-			name: file.name,
-			contentBase64: arrayBufferToBase64(buffer),
-		});
+		out.push({ relativeFolder: [], file });
 	}
 	return out;
 }
@@ -195,6 +199,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 	const [authPasswordInput, setAuthPasswordInput] = useState("");
 	const [authError, setAuthError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const [busyMessage, setBusyMessage] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
 	const updateStatus = useCallback((nextStatus: VaultStatus) => {
@@ -289,23 +294,46 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 			}
 
 			setBusy(true);
+			setBusyMessage("Scanning dropped files and folders…");
 			setError(null);
 			try {
-				const dropped = await collectDroppedFiles(e.dataTransfer);
-				if (dropped.length === 0) {
+				const handles = await collectDroppedHandles(e.dataTransfer);
+				if (handles.length === 0) {
 					setError("No readable files found in the dropped selection.");
 					return;
 				}
-				const snap = await importDroppedVaultEntries(dropped, currentFolderId);
-				updateStatus(snap.status);
-				setFolders(snap.folders);
-				setFiles(snap.files);
-				onNotify?.({
-					ok: true,
-					message: `Encrypted and imported ${dropped.length} dropped file${dropped.length === 1
-						? ""
-						: "s"} into Key Vault.`,
-				});
+				let importedCount = 0;
+				const skippedLarge: string[] = [];
+				for (let i = 0; i < handles.length; i += 1) {
+					const { relativeFolder, file } = handles[i];
+					if (file.size > MAX_DROP_FILE_BYTES) {
+						skippedLarge.push(file.name);
+						continue;
+					}
+					setBusyMessage(`Encrypting ${i + 1} / ${handles.length}: ${file.name}…`);
+					const contentBase64 = await fileToBase64(file);
+					const entry: DroppedVaultFile = {
+						relativeFolder,
+						name: file.name,
+						contentBase64,
+					};
+					const snap = await importDroppedVaultEntries([entry], currentFolderId);
+					updateStatus(snap.status);
+					setFolders(snap.folders);
+					setFiles(snap.files);
+					importedCount += 1;
+				}
+				if (skippedLarge.length > 0) {
+					setError(`Skipped ${skippedLarge.length} file(s) larger than 25 MB (${skippedLarge.slice(0, 3).join(", ")}). Use "Import Folder" for very large files.`);
+				}
+				if (importedCount > 0) {
+					onNotify?.({
+						ok: true,
+						message: `Encrypted and imported ${importedCount} dropped file${importedCount === 1
+							? ""
+							: "s"} into Key Vault.`,
+					});
+				}
 			}
 			catch (err) {
 				setError(err instanceof Error
@@ -314,6 +342,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 			}
 			finally {
 				setBusy(false);
+				setBusyMessage(null);
 			}
 		};
 
@@ -496,21 +525,24 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 
 	const handleAddFiles = async () => {
 		setError(null);
-		const picked = await openDialog({
-			multiple: true,
-			title: "Select sensitive key or recovery files to encrypt",
-		});
-		if (!picked) {
-			return;
-		}
-		const paths = Array.isArray(picked)
-			? picked
-			: [picked];
-		if (paths.length === 0) {
-			return;
-		}
-		setBusy(true);
 		try {
+			const picked = await openDialog({
+				multiple: true,
+				title: "Select sensitive key or recovery files to encrypt",
+			});
+			if (!picked) {
+				return;
+			}
+			const paths = Array.isArray(picked)
+				? picked
+				: [picked];
+			if (paths.length === 0) {
+				return;
+			}
+			setBusy(true);
+			setBusyMessage(`Encrypting ${paths.length} selected file${paths.length === 1
+				? ""
+				: "s"}…`);
 			const added = await importVaultFiles(paths, currentFolderId);
 			setFiles(prev => [
 				...prev,
@@ -533,21 +565,23 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 		}
 		finally {
 			setBusy(false);
+			setBusyMessage(null);
 		}
 	};
 
 	const handleImportFolder = async () => {
 		setError(null);
-		const picked = await openDialog({
-			directory: true,
-			multiple: false,
-			title: "Select folder to encrypt and import into Key Vault",
-		});
-		if (!picked || Array.isArray(picked)) {
-			return;
-		}
-		setBusy(true);
 		try {
+			const picked = await openDialog({
+				directory: true,
+				multiple: false,
+				title: "Select folder to encrypt and import into Key Vault",
+			});
+			if (!picked || Array.isArray(picked)) {
+				return;
+			}
+			setBusy(true);
+			setBusyMessage("Encrypting and importing folder into Key Vault…");
 			const snap = await importVaultDirectory(picked, currentFolderId);
 			updateStatus(snap.status);
 			setFolders(snap.folders);
@@ -564,6 +598,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 		}
 		finally {
 			setBusy(false);
+			setBusyMessage(null);
 		}
 	};
 
@@ -805,6 +840,13 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 					<div className="text-xs text-muted-foreground">
 						Folder structure will be preserved and encrypted with Argon2id + AES-256-GCM
 					</div>
+				</div>
+			)}
+
+			{busyMessage && (
+				<div className="flex shrink-0 items-center gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+					<Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+					<span className="truncate">{busyMessage}</span>
 				</div>
 			)}
 
