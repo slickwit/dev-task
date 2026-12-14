@@ -49,15 +49,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
-            args: --target aarch64-apple-darwin
-            cmake_osx_arch: arm64
-          - platform: macos-latest
-            args: --target x86_64-apple-darwin
-            cmake_osx_arch: x86_64
+          - platform: macos-14
+            is_macos: true
           - platform: windows-latest
-            args: ""
-            cmake_osx_arch: ""
+            is_macos: false
 
     runs-on: ${{ matrix.platform }}
 
@@ -74,7 +69,7 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.is_macos && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -84,18 +79,18 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Configure Windows libclang
-        if: matrix.platform == 'windows-latest'
+        if: "!matrix.is_macos"
         run: echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
 
-      - name: Configure macOS libclang and CMake arch
-        if: matrix.platform == 'macos-latest'
+      - name: Configure macOS libclang and deployment target
+        if: matrix.is_macos
         run: |
           echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" >> "$GITHUB_ENV"
-          echo "CMAKE_OSX_ARCHITECTURES=${{ matrix.cmake_osx_arch }}" >> "$GITHUB_ENV"
           echo "MACOSX_DEPLOYMENT_TARGET=10.15" >> "$GITHUB_ENV"
           echo "CMAKE_OSX_DEPLOYMENT_TARGET=10.15" >> "$GITHUB_ENV"
 
-      - name: Build and upload Tauri bundles
+      - name: Build and upload Windows Tauri bundles
+        if: "!matrix.is_macos"
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -112,4 +107,45 @@ jobs:
             - **macOS (Intel):** `_x64.dmg`
           releaseDraft: true
           prerelease: false
-          args: ${{ matrix.args }}
+
+      - name: Build and upload macOS Apple Silicon (aarch64) bundle
+        if: matrix.is_macos
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GGML_NATIVE: false
+          CMAKE_OSX_ARCHITECTURES: arm64
+        with:
+          tagName: v__VERSION__
+          releaseName: DevTask~ v__VERSION__
+          releaseBody: |
+            ## DevTask~ v__VERSION__
+
+            See the assets below to download the installer for your platform:
+            - **Windows (x64):** `.exe` (NSIS installer) or `.msi`
+            - **macOS (Apple Silicon):** `_aarch64.dmg`
+            - **macOS (Intel):** `_x64.dmg`
+          releaseDraft: true
+          prerelease: false
+          args: --target aarch64-apple-darwin
+
+      - name: Build and upload macOS Intel (x64) bundle
+        if: matrix.is_macos
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GGML_NATIVE: false
+          CMAKE_OSX_ARCHITECTURES: x86_64
+        with:
+          tagName: v__VERSION__
+          releaseName: DevTask~ v__VERSION__
+          releaseBody: |
+            ## DevTask~ v__VERSION__
+
+            See the assets below to download the installer for your platform:
+            - **Windows (x64):** `.exe` (NSIS installer) or `.msi`
+            - **macOS (Apple Silicon):** `_aarch64.dmg`
+            - **macOS (Intel):** `_x64.dmg`
+          releaseDraft: true
+          prerelease: false
+          args: --target x86_64-apple-darwin

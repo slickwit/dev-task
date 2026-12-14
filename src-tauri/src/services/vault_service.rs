@@ -111,6 +111,15 @@ pub struct VaultExportBundle {
     pub blobs: HashMap<String, String>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultExportProgress {
+    pub current: usize,
+    pub total: usize,
+    pub stage: String,
+    pub file_name: Option<String>,
+}
+
 pub fn vault_root_dir(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("key-vault")
 }
@@ -1103,6 +1112,123 @@ pub fn export_encrypted_bundle(root: &Path) -> Result<Option<VaultExportBundle>,
         }
     }
     Ok(Some(VaultExportBundle { index, blobs }))
+}
+
+pub fn write_workspace_backup_streaming<F>(
+    root: &Path,
+    target_path: &Path,
+    workspace_json: &str,
+    include_key_vault: bool,
+    mut on_progress: F,
+) -> Result<usize, String>
+where
+    F: FnMut(VaultExportProgress),
+{
+    use std::io::{BufWriter, Write};
+
+    let trimmed = workspace_json.trim_end();
+    if !trimmed.ends_with('}') {
+        return Err("Invalid workspace backup payload.".to_string());
+    }
+
+    let index_opt = if include_key_vault {
+        load_index(root)?
+    } else {
+        None
+    };
+
+    let out_file = fs::File::create(target_path)
+        .map_err(|e| format!("Failed to create backup file: {e}"))?;
+    let mut writer = BufWriter::with_capacity(256 * 1024, out_file);
+
+    let Some(index) = index_opt else {
+        on_progress(VaultExportProgress {
+            current: 1,
+            total: 1,
+            stage: "writing".to_string(),
+            file_name: None,
+        });
+        writer
+            .write_all(trimmed.as_bytes())
+            .map_err(|e| format!("Failed to write backup file: {e}"))?;
+        writer
+            .flush()
+            .map_err(|e| format!("Failed to flush backup file: {e}"))?;
+        on_progress(VaultExportProgress {
+            current: 1,
+            total: 1,
+            stage: "done".to_string(),
+            file_name: None,
+        });
+        return Ok(0);
+    };
+
+    let total = index.files.len().max(1);
+    on_progress(VaultExportProgress {
+        current: 0,
+        total,
+        stage: "writing".to_string(),
+        file_name: None,
+    });
+
+    // Write base workspace JSON without its closing '}'
+    writer
+        .write_all(&trimmed.as_bytes()[..trimmed.len() - 1])
+        .map_err(|e| format!("Failed to write backup header: {e}"))?;
+    writer
+        .write_all(b",\n  \"keyVault\": {\n    \"index\": ")
+        .map_err(|e| format!("Failed to write vault index prefix: {e}"))?;
+    serde_json::to_writer(&mut writer, &index)
+        .map_err(|e| format!("Failed to serialize vault index: {e}"))?;
+    writer
+        .write_all(b",\n    \"blobs\": {")
+        .map_err(|e| format!("Failed to write vault blobs prefix: {e}"))?;
+
+    let mut written_blobs = 0usize;
+    for (idx, file) in index.files.iter().enumerate() {
+        on_progress(VaultExportProgress {
+            current: idx + 1,
+            total,
+            stage: "vault".to_string(),
+            file_name: Some(file.name.clone()),
+        });
+        let path = blob_path(root, &file.id)?;
+        if path.exists() {
+            let bytes = fs::read(&path)
+                .map_err(|e| format!("Failed to read vault blob '{}': {e}", file.name))?;
+            let encoded = BASE64.encode(bytes);
+            if written_blobs > 0 {
+                writer
+                    .write_all(b",")
+                    .map_err(|e| format!("Failed to write separator: {e}"))?;
+            }
+            let key_json = serde_json::to_string(&file.id)
+                .map_err(|e| format!("Failed to encode blob id: {e}"))?;
+            writer
+                .write_all(key_json.as_bytes())
+                .and_then(|()| writer.write_all(b":\""))
+                .and_then(|()| writer.write_all(encoded.as_bytes()))
+                .and_then(|()| writer.write_all(b"\""))
+                .map_err(|e| format!("Failed to write vault blob '{}': {e}", file.name))?;
+            written_blobs += 1;
+        }
+    }
+
+    writer
+        .write_all(b"}\n  }\n}\n")
+        .map_err(|e| format!("Failed to finalize backup file: {e}"))?;
+    writer
+        .flush()
+        .map_err(|e| format!("Failed to flush backup file: {e}"))?;
+
+    on_progress(VaultExportProgress {
+        current: total,
+        total,
+        stage: "done".to_string(),
+        file_name: None,
+    });
+
+    Ok(written_blobs)
 }
 
 pub fn import_encrypted_bundle(

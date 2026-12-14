@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
@@ -347,6 +347,30 @@ pub async fn vault_export_encrypted_bundle(
 ) -> Result<Option<VaultExportBundle>, String> {
     let root = resolve_vault_root(&app)?;
     vault_service::export_encrypted_bundle(&root)
+}
+
+#[tauri::command]
+pub async fn vault_write_workspace_backup(
+    app: AppHandle,
+    target_path: String,
+    workspace_json: String,
+    include_key_vault: bool,
+) -> Result<usize, String> {
+    let root = resolve_vault_root(&app)?;
+    let emit_handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        vault_service::write_workspace_backup_streaming(
+            &root,
+            std::path::Path::new(&target_path),
+            &workspace_json,
+            include_key_vault,
+            move |progress| {
+                let _ = emit_handle.emit("vault://export-progress", progress);
+            },
+        )
+    })
+    .await
+    .map_err(|e| format!("Backup export task failed: {e}"))?
 }
 
 #[tauri::command]

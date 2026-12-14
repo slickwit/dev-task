@@ -1,9 +1,11 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 import type {
 	DroppedVaultFile,
 	VaultAuthMode,
 	VaultExportBundle,
+	VaultExportProgress,
 	VaultFileEntry,
 	VaultFilePreview,
 	VaultFolder,
@@ -191,6 +193,28 @@ export async function exportVaultEncryptedBundle(): Promise<VaultExportBundle | 
 		return null;
 	}
 	return invoke<VaultExportBundle | null>("vault_export_encrypted_bundle");
+}
+
+export async function writeWorkspaceBackupStreaming(
+	targetPath: string,
+	workspaceJson: string,
+	includeKeyVault: boolean,
+): Promise<number> {
+	requireTauri();
+	return invoke<number>("vault_write_workspace_backup", {
+		targetPath,
+		workspaceJson,
+		includeKeyVault,
+	});
+}
+
+export async function onVaultExportProgress(
+	handler: (progress: VaultExportProgress) => void,
+): Promise<() => void> {
+	if (!isTauri()) {
+		return () => {};
+	}
+	return listen<VaultExportProgress>("vault://export-progress", event => handler(event.payload));
 }
 
 export async function importVaultEncryptedBundle(bundle: VaultExportBundle): Promise<VaultStatus> {

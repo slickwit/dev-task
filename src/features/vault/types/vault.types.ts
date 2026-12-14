@@ -66,3 +66,10 @@ export interface DroppedVaultFile {
 	name: string;
 	contentBase64: string;
 }
+
+export interface VaultExportProgress {
+	current: number;
+	total: number;
+	stage: string;
+	fileName: string | null;
+}

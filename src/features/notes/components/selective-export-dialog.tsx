@@ -5,6 +5,7 @@ import {
 	File,
 	FileCode2,
 	FileJson2,
+	Loader2,
 	Lock,
 	LockOpen,
 	Pin,
@@ -12,13 +13,14 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import type { VaultExportProgress } from "@/features/vault/types/vault.types";
 import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import { exportSelectedAsJson, exportSelectedAsMarkdown } from "@/features/notes/lib/export-import";
 import { getFileDisplayName } from "@/features/notes/lib/file-display";
 import { useFileStore } from "@/features/notes/store/file.store";
 import { useTodoStore } from "@/features/todos/store/todo.store";
-import { getVaultStatus } from "@/features/vault/api/vault.api";
+import { getVaultStatus, onVaultExportProgress } from "@/features/vault/api/vault.api";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -59,6 +61,7 @@ export default function SelectiveExportDialog({
 	const [includeKeyVault, setIncludeKeyVault] = useState(true);
 	const [vaultFileCount, setVaultFileCount] = useState(0);
 	const [exporting, setExporting] = useState(false);
+	const [exportProgress, setExportProgress] = useState<VaultExportProgress | null>(null);
 
 	const validTodoEntries = useMemo(
 		() => todos
@@ -76,6 +79,7 @@ export default function SelectiveExportDialog({
 		setFilter("");
 		setTodosExpanded(false);
 		setExporting(false);
+		setExportProgress(null);
 		setSelectedFileIds(new Set(files.map(f => f.id)));
 		setSelectedTodoIndices(new Set(validTodoEntries.map(e => e.index)));
 		void getVaultStatus()
@@ -174,18 +178,28 @@ export default function SelectiveExportDialog({
 			return;
 		}
 		setExporting(true);
-		const feedback = format === "json"
-			? await exportSelectedAsJson(
-					effectiveSelectedFiles,
-					effectiveSelectedTodos,
-					includeKeyVault && vaultFileCount > 0,
-				)
-			: await exportSelectedAsMarkdown(effectiveSelectedFiles, effectiveSelectedTodos);
-		setExporting(false);
+		setExportProgress(null);
+		const unlisten = await onVaultExportProgress((progress) => {
+			setExportProgress(progress);
+		});
+		try {
+			const feedback = format === "json"
+				? await exportSelectedAsJson(
+						effectiveSelectedFiles,
+						effectiveSelectedTodos,
+						includeKeyVault && vaultFileCount > 0,
+					)
+				: await exportSelectedAsMarkdown(effectiveSelectedFiles, effectiveSelectedTodos);
 
-		onNotify(feedback);
-		if (feedback.ok) {
-			onClose();
+			onNotify(feedback);
+			if (feedback.ok) {
+				onClose();
+			}
+		}
+		finally {
+			unlisten();
+			setExporting(false);
+			setExportProgress(null);
 		}
 	};
 
@@ -417,9 +431,39 @@ export default function SelectiveExportDialog({
 									</span>
 								</span>
 								<span className="text-[10px] font-normal text-muted-foreground">
-									Encrypted blobs
+									Streamed in Rust
 								</span>
 							</label>
+						</div>
+					)}
+
+					{exporting && (
+						<div className="space-y-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
+							<div className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-300">
+								<span className="flex min-w-0 items-center gap-2">
+									<Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+									<span className="truncate">
+										{exportProgress?.fileName
+											? `Packing ${exportProgress.current} / ${exportProgress.total}: ${exportProgress.fileName}`
+											: "Writing backup file…"}
+									</span>
+								</span>
+								{exportProgress && exportProgress.total > 0 && (
+									<span className="shrink-0 font-mono text-[11px]">
+										{Math.min(100, Math.round((exportProgress.current / exportProgress.total) * 100))}%
+									</span>
+								)}
+							</div>
+							{exportProgress && exportProgress.total > 0 && (
+								<div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-500/20">
+									<div
+										className="h-full bg-emerald-500 transition-all duration-150"
+										style={{
+											width: `${Math.min(100, Math.round((exportProgress.current / exportProgress.total) * 100))}%`,
+										}}
+									/>
+								</div>
+							)}
 						</div>
 					)}
 				</div>

@@ -21,6 +21,7 @@ use commands::{
         vault_import_paths, vault_lock,
         vault_open_file_location, vault_read_file_preview, vault_rename_folder,
         vault_reveal_encrypted_storage, vault_unlock, vault_verify_auth,
+        vault_write_workspace_backup,
     },
     voice::{
         voice_cancel_model_download, voice_cancel_session, voice_delete_model,
@@ -189,6 +190,7 @@ pub fn run() {
             vault_open_file_location,
             vault_reveal_encrypted_storage,
             vault_export_encrypted_bundle,
+            vault_write_workspace_backup,
             vault_import_encrypted_bundle
         ])
         .run(tauri::generate_context!())

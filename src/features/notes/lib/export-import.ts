@@ -16,7 +16,11 @@ import { extractPlainTextFromHtml, getFileDisplayName, MAX_FILE_NAME_LENGTH, tru
 import { fileSchema, prepareFilesForDisk, selectActiveTab, useFileStore } from "@/features/notes/store/file.store";
 import { snippetSchema, useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { todoItemSchema, useTodoStore } from "@/features/todos/store/todo.store";
-import { exportVaultEncryptedBundle, importVaultEncryptedBundle } from "@/features/vault/api/vault.api";
+import {
+	getVaultStatus,
+	importVaultEncryptedBundle,
+	writeWorkspaceBackupStreaming,
+} from "@/features/vault/api/vault.api";
 import { vaultExportBundleSchema } from "@/features/vault/types/vault.types";
 
 // ----------------------------------------------------------------------
@@ -584,11 +588,12 @@ export async function exportSelectedAsJson(
 	selectedTodos: TTodoItem[],
 	includeKeyVault = true,
 ): Promise<ExportImportFeedback> {
-	const keyVaultBundle = includeKeyVault
-		? await exportVaultEncryptedBundle().catch(() => null)
+	const vaultStatus = includeKeyVault && isTauri()
+		? await getVaultStatus().catch(() => null)
 		: null;
+	const hasVaultFiles = Boolean(vaultStatus && vaultStatus.fileCount > 0);
 
-	if (selectedFiles.length === 0 && selectedTodos.length === 0 && !keyVaultBundle) {
+	if (selectedFiles.length === 0 && selectedTodos.length === 0 && !hasVaultFiles) {
 		return { ok: false, message: "Select at least one note, todo, or Key Vault to export." };
 	}
 
@@ -601,7 +606,7 @@ export async function exportSelectedAsJson(
 		freshFiles,
 		selectedTodos,
 		useSnippetStore.getState().snippets,
-		keyVaultBundle,
+		null,
 	);
 	const dateStamp = new Date().toISOString().slice(0, 10);
 	const defaultName = `dev-task-backup-${dateStamp}.json`;
@@ -621,14 +626,22 @@ export async function exportSelectedAsJson(
 			if (!targetPath) {
 				return { ok: false, message: "", cancelled: true };
 			}
-			await writeTextFile(targetPath, json);
+			const exportedVaultCount = await writeWorkspaceBackupStreaming(
+				targetPath,
+				json,
+				includeKeyVault && hasVaultFiles,
+			);
 			return {
 				ok: true,
 				message: `Exported backup (${freshFiles.length} note${freshFiles.length === 1
 					? ""
 					: "s"}, ${selectedTodos.length} todo${selectedTodos.length === 1
 					? ""
-					: "s"})`,
+					: "s"}${exportedVaultCount > 0
+					? `, ${exportedVaultCount} Key Vault file${exportedVaultCount === 1
+						? ""
+						: "s"}`
+					: ""})`,
 			};
 		}
 
