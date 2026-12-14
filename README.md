@@ -22,7 +22,7 @@ With **DevTask~**, you get:
 - Syntax-highlighted code blocks (24 languages) with one-click Copy and JSON formatting.
 - Auto-linked URLs (`Ctrl/Cmd+Click` to open in your default browser), Markdown paste, and copy-as-Markdown support.
 - Separate Todo window with live multi-window synchronization, progress bar, clear-completed action, and always-on-top pin toggle.
-- Encrypted / locked notes using native Rust **AES-256-GCM + Argon2id** encryption so secrets stay ciphertext on disk and in backups.
+- Encrypted / locked notes and a dedicated **Key Vault** window using native Rust **AES-256-GCM + Argon2id** encryption so notes, `.pem` keys, SSH keys, and recovery files stay ciphertext on disk and in backups.
 - System tray integration (close-to-tray + tray menu) and global `Ctrl+Shift+Space` hotkey to summon or hide DevTask~ from any app.
 - Refined light/dark color themes with 3-level surface contrast, plus custom user themes with live preview and `.json` export/import.
 
@@ -49,6 +49,7 @@ Latest version: **`v3.8.2`** — see all builds and release notes on the [GitHub
 - [x] **Export/Import:** Export single notes, full workspace backups, or selectively export chosen notes & todos as Markdown (`.md`) or JSON (`.json`).
 - [x] **System Tray & Global Hotkey:** Close to system tray with quick tray menu and summon/hide anytime with `Ctrl+Shift+Space`.
 - [x] **Encrypted / Locked Notes:** Protect sensitive notes locally with Rust AES-256-GCM + Argon2id encryption (`Ctrl+Shift+L`).
+- [x] **Encrypted Key Vault:** Dedicated Key Vault window with Machine Lock (Windows Hello / PIN) or Custom Password, drag-and-drop file & folder import, password-gated reveal & temporary **Open Location** (auto-wiped on lock/quit), and encrypted workspace backup export/import.
 - [x] **Splashscreen:** Native frameless splashscreen with app logo and branding on startup.
 - [x] **In-Note Find & Replace:** Floating `Ctrl+F` / `Ctrl+H` search bar with live match highlights, case sensitivity, and Replace / Replace All.
 - [x] **Developer Text Utilities:** Built-in Dev Tools (Decode JWT, Base64, URL Encode/Decode, JSON Format/Minify, Sort/Dedupe Lines, Unix ↔ ISO Timestamp, Insert UUID v4) in the Edit menu, right-click menu, and `Ctrl+K`.
@@ -63,9 +64,9 @@ DevTask~ is organized **by feature/domain** across both the React/TypeScript fro
 
 ```text
 dev-task/
-├── index.html, todo/, settings/, splashscreen/   # Multi-window HTML entrypoints
+├── index.html, todo/, settings/, vault/, splashscreen/   # Multi-window HTML entrypoints
 ├── src/
-│   ├── windows/                  # Dedicated React bootstraps (settings, todo)
+│   ├── windows/                  # Dedicated React bootstraps (settings, todo, vault)
 │   ├── shared/                   # Domain-agnostic UI primitives, hooks, types & helpers
 │   └── features/                 # Vertical feature slices (each owns api/, components/, lib/, store/, types/)
 │       ├── notes/                # Notes CRUD, tabs, search, trash, AES-256-GCM encryption, export/import
@@ -73,6 +74,7 @@ dev-task/
 │       ├── voice/                # Native cpal + whisper-rs dictation, GGML model manager, cloud fallback
 │       ├── todos/                # Quick-add Todo dialog & always-on-top Todo window
 │       ├── snippets/             # Code Snippets Vault with {{variable}} interpolation
+│       ├── vault/                # Encrypted Key Vault window (Argon2id + AES-256-GCM file/folder storage)
 │       ├── diff/                 # Offline Text & JSON Diff Tool
 │       ├── clipboard/            # Developer Clipboard History Ring (in-memory, secret filter)
 │       ├── settings/             # Settings window, schemas/sync, built-in & custom themes, shortcuts
