@@ -213,6 +213,79 @@ pub async fn vault_import_dropped_entries(
 }
 
 #[tauri::command]
+pub async fn vault_begin_drop_upload(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+) -> Result<String, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::begin_drop_upload(&root, &state)
+}
+
+#[tauri::command]
+pub async fn vault_append_drop_chunk(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    upload_id: String,
+    chunk_base64: String,
+) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    let key = state
+        .unlocked_key
+        .lock()
+        .map_err(|_| "Vault session lock poisoned.".to_string())?
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_state = VaultSessionState {
+            unlocked_key: std::sync::Mutex::new(key),
+            session_dir: std::sync::Mutex::new(None),
+        };
+        vault_service::append_drop_chunk(&root, &temp_state, &upload_id, &chunk_base64)
+    })
+    .await
+    .map_err(|e| format!("Vault chunk write task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn vault_finish_drop_upload(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    upload_id: String,
+    relative_folder: Vec<String>,
+    name: String,
+    parent_folder_id: Option<String>,
+) -> Result<VaultSnapshot, String> {
+    let root = resolve_vault_root(&app)?;
+    let key = state
+        .unlocked_key
+        .lock()
+        .map_err(|_| "Vault session lock poisoned.".to_string())?
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_state = VaultSessionState {
+            unlocked_key: std::sync::Mutex::new(key),
+            session_dir: std::sync::Mutex::new(None),
+        };
+        vault_service::finish_drop_upload(
+            &root,
+            &temp_state,
+            &upload_id,
+            relative_folder,
+            name,
+            parent_folder_id,
+        )
+    })
+    .await
+    .map_err(|e| format!("Vault finalize upload task failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn vault_abort_drop_upload(app: AppHandle, upload_id: String) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::abort_drop_upload(&root, &upload_id);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn vault_read_file_preview(
     app: AppHandle,
     state: State<'_, VaultSessionState>,

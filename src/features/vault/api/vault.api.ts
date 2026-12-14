@@ -128,6 +128,36 @@ export async function importDroppedVaultEntries(
 	return invoke<VaultSnapshot>("vault_import_dropped_entries", { entries, parentFolderId });
 }
 
+export async function beginDropUpload(): Promise<string> {
+	requireTauri();
+	return invoke<string>("vault_begin_drop_upload");
+}
+
+export async function appendDropChunk(uploadId: string, chunkBase64: string): Promise<void> {
+	requireTauri();
+	return invoke("vault_append_drop_chunk", { uploadId, chunkBase64 });
+}
+
+export async function finishDropUpload(
+	uploadId: string,
+	relativeFolder: string[],
+	name: string,
+	parentFolderId: string | null = null,
+): Promise<VaultSnapshot> {
+	requireTauri();
+	return invoke<VaultSnapshot>("vault_finish_drop_upload", {
+		uploadId,
+		relativeFolder,
+		name,
+		parentFolderId,
+	});
+}
+
+export async function abortDropUpload(uploadId: string): Promise<void> {
+	requireTauri();
+	return invoke("vault_abort_drop_upload", { uploadId });
+}
+
 export async function readVaultFilePreview(id: string): Promise<VaultFilePreview> {
 	requireTauri();
 	return invoke<VaultFilePreview>("vault_read_file_preview", { id });

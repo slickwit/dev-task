@@ -127,6 +127,15 @@ fn unlocked_session_dir(root: &Path) -> PathBuf {
     root.join("unlocked-session")
 }
 
+fn staging_dir(root: &Path) -> PathBuf {
+    root.join("staging")
+}
+
+fn staging_file_path(root: &Path, upload_id: &str) -> Result<PathBuf, String> {
+    let safe_id = sanitize_safe_id(upload_id)?;
+    Ok(staging_dir(root).join(format!("{safe_id}.tmp")))
+}
+
 fn now_millis() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -267,6 +276,10 @@ pub fn wipe_unlocked_session(root: &Path, state: &VaultSessionState) {
     let session_dir = unlocked_session_dir(root);
     if session_dir.exists() {
         let _ = fs::remove_dir_all(&session_dir);
+    }
+    let stage_dir = staging_dir(root);
+    if stage_dir.exists() {
+        let _ = fs::remove_dir_all(&stage_dir);
     }
     if let Ok(mut guard) = state.session_dir.lock() {
         *guard = None;
@@ -803,6 +816,97 @@ pub fn import_paths(
             import_single_file_with_key(root, &mut index, &key, p, parent_folder_id.clone())?;
         }
     }
+
+    save_index(root, &index)?;
+    let status = get_status(root, state)?;
+    Ok(VaultSnapshot {
+        status,
+        folders: index.folders,
+        files: index.files,
+    })
+}
+
+pub fn begin_drop_upload(root: &Path, state: &VaultSessionState) -> Result<String, String> {
+    let _ = require_unlocked_key(state)?;
+    fs::create_dir_all(staging_dir(root))
+        .map_err(|e| format!("Failed to create staging directory: {e}"))?;
+    let upload_id = generate_id("up");
+    let path = staging_file_path(root, &upload_id)?;
+    fs::File::create(&path).map_err(|e| format!("Failed to initialize staged upload: {e}"))?;
+    Ok(upload_id)
+}
+
+pub fn append_drop_chunk(
+    root: &Path,
+    state: &VaultSessionState,
+    upload_id: &str,
+    chunk_base64: &str,
+) -> Result<(), String> {
+    use std::io::Write;
+    let _ = require_unlocked_key(state)?;
+    let path = staging_file_path(root, upload_id)?;
+    let bytes = BASE64
+        .decode(chunk_base64)
+        .map_err(|_| "Invalid upload chunk encoding.".to_string())?;
+    let mut file = fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .map_err(|e| format!("Failed to open staged upload: {e}"))?;
+    file.write_all(&bytes)
+        .map_err(|e| format!("Failed to write upload chunk: {e}"))
+}
+
+pub fn abort_drop_upload(root: &Path, upload_id: &str) {
+    if let Ok(path) = staging_file_path(root, upload_id) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+pub fn finish_drop_upload(
+    root: &Path,
+    state: &VaultSessionState,
+    upload_id: &str,
+    relative_folder: Vec<String>,
+    name: String,
+    parent_folder_id: Option<String>,
+) -> Result<VaultSnapshot, String> {
+    let key = require_unlocked_key(state)?;
+    let staged_path = staging_file_path(root, upload_id)?;
+    let raw_bytes = fs::read(&staged_path)
+        .map_err(|e| format!("Failed to read staged file '{name}': {e}"))?;
+    let _ = fs::remove_file(&staged_path);
+
+    let mut index = load_index(root)?.unwrap_or_default();
+    if let Some(fid) = &parent_folder_id {
+        if !index.folders.iter().any(|f| &f.id == fid) {
+            return Err("Target folder not found.".to_string());
+        }
+    }
+
+    ensure_vault_dirs(root)?;
+    let target_folder_id = ensure_folder_path(&mut index, parent_folder_id, &relative_folder);
+    let encrypted = encrypt_bytes(&raw_bytes, &key)?;
+    let id = generate_id("vk");
+    let dest = blob_path(root, &id)?;
+    fs::write(&dest, encrypted)
+        .map_err(|e| format!("Failed to store encrypted file '{name}': {e}"))?;
+
+    let safe_name = sanitize_fs_name(&name, "key-file");
+    let extension = Path::new(&safe_name)
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let now = now_millis();
+
+    index.files.push(VaultFileEntry {
+        id,
+        name: safe_name,
+        folder_id: target_folder_id,
+        size_bytes: raw_bytes.len() as u64,
+        extension,
+        created_at: now,
+        updated_at: now,
+    });
 
     save_index(root, &index)?;
     let status = get_status(root, state)?;

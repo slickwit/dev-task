@@ -21,6 +21,7 @@ import {
 	ShieldCheck,
 	Trash2,
 	UploadCloud,
+	X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -35,11 +36,15 @@ import type {
 import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import {
+	abortDropUpload,
+	appendDropChunk,
+	beginDropUpload,
 	changeVaultAuthMode,
 	createVaultFolder,
 	deleteVaultFile,
 	deleteVaultFolder,
 	exportDecryptedVaultFile,
+	finishDropUpload,
 	getVaultSnapshot,
 	getVaultStatus,
 	importDroppedVaultEntries,
@@ -80,17 +85,18 @@ function formatBytes(bytes: number): string {
 	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-const MAX_DROP_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_DROP_FILE_BYTES = 1024 * 1024 * 1024;
+const DROP_CHUNK_BYTES = 4 * 1024 * 1024;
 
 interface PendingDroppedFile {
 	relativeFolder: string[];
 	file: File;
 }
 
-function fileToBase64(file: File): Promise<string> {
+function blobToBase64(blob: Blob, label: string): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
-		reader.onerror = () => reject(new Error(`Failed to read '${file.name}'.`));
+		reader.onerror = () => reject(new Error(`Failed to read '${label}'.`));
 		reader.onload = () => {
 			const result = typeof reader.result === "string"
 				? reader.result
@@ -100,7 +106,7 @@ function fileToBase64(file: File): Promise<string> {
 				? result.slice(commaIdx + 1)
 				: result);
 		};
-		reader.readAsDataURL(file);
+		reader.readAsDataURL(blob);
 	});
 }
 
@@ -310,21 +316,46 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 						skippedLarge.push(file.name);
 						continue;
 					}
-					setBusyMessage(`Encrypting ${i + 1} / ${handles.length}: ${file.name}…`);
-					const contentBase64 = await fileToBase64(file);
-					const entry: DroppedVaultFile = {
-						relativeFolder,
-						name: file.name,
-						contentBase64,
-					};
-					const snap = await importDroppedVaultEntries([entry], currentFolderId);
-					updateStatus(snap.status);
-					setFolders(snap.folders);
-					setFiles(snap.files);
+					if (file.size <= DROP_CHUNK_BYTES) {
+						setBusyMessage(`Encrypting ${i + 1} / ${handles.length}: ${file.name}…`);
+						const contentBase64 = await blobToBase64(file, file.name);
+						const entry: DroppedVaultFile = {
+							relativeFolder,
+							name: file.name,
+							contentBase64,
+						};
+						const snap = await importDroppedVaultEntries([entry], currentFolderId);
+						updateStatus(snap.status);
+						setFolders(snap.folders);
+						setFiles(snap.files);
+					}
+					else {
+						const uploadId = await beginDropUpload();
+						try {
+							let offset = 0;
+							while (offset < file.size) {
+								const end = Math.min(offset + DROP_CHUNK_BYTES, file.size);
+								const pct = Math.round((offset / file.size) * 100);
+								setBusyMessage(`Uploading ${i + 1} / ${handles.length}: ${file.name} (${pct}%)…`);
+								const chunkBase64 = await blobToBase64(file.slice(offset, end), file.name);
+								await appendDropChunk(uploadId, chunkBase64);
+								offset = end;
+							}
+							setBusyMessage(`Encrypting ${i + 1} / ${handles.length}: ${file.name}…`);
+							const snap = await finishDropUpload(uploadId, relativeFolder, file.name, currentFolderId);
+							updateStatus(snap.status);
+							setFolders(snap.folders);
+							setFiles(snap.files);
+						}
+						catch (chunkErr) {
+							await abortDropUpload(uploadId).catch(() => {});
+							throw chunkErr;
+						}
+					}
 					importedCount += 1;
 				}
 				if (skippedLarge.length > 0) {
-					setError(`Skipped ${skippedLarge.length} file(s) larger than 25 MB (${skippedLarge.slice(0, 3).join(", ")}). Use "Import Folder" for very large files.`);
+					setError(`Skipped ${skippedLarge.length} file(s) larger than 1 GB (${skippedLarge.slice(0, 3).join(", ")}). Use "Import Folder" for files over 1 GB.`);
 				}
 				if (importedCount > 0) {
 					onNotify?.({
@@ -851,8 +882,17 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 			)}
 
 			{error && (
-				<div className="shrink-0 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-					{error}
+				<div className="flex shrink-0 items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+					<span className="min-w-0 flex-1">{error}</span>
+					<button
+						type="button"
+						onClick={() => setError(null)}
+						className="shrink-0 rounded p-0.5 transition-colors hover:bg-destructive/20"
+						aria-label="Dismiss error"
+						title="Dismiss"
+					>
+						<X className="h-3.5 w-3.5" />
+					</button>
 				</div>
 			)}
 
