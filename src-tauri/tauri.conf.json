@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "dev-task",
-  "version": "3.8.1",
+  "version": "3.8.2",
   "identifier": "com.dev-task.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -63,6 +63,22 @@
         "maximizable": false,
         "url": "settings/index.html",
         "create": false
+      },
+      {
+        "label": "vault",
+        "title": "Key Vault - DevTask~",
+        "height": 600,
+        "width": 880,
+        "minHeight": 460,
+        "minWidth": 640,
+        "decorations": false,
+        "center": true,
+        "resizable": true,
+        "minimizable": true,
+        "maximizable": true,
+        "dragDropEnabled": false,
+        "url": "vault/index.html",
+        "create": false
       }
     ],
     "security": {
@@ -78,6 +94,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    }
   }
 }

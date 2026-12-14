@@ -1,7 +1,6 @@
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
+	AlertTriangle,
 	Check,
 	Copy,
 	Download,
@@ -25,6 +24,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type {
+	DroppedVaultFile,
 	VaultAuthMode,
 	VaultFileEntry,
 	VaultFilePreview,
@@ -41,17 +41,26 @@ import {
 	exportDecryptedVaultFile,
 	getVaultSnapshot,
 	getVaultStatus,
+	importDroppedVaultEntries,
 	importVaultDirectory,
 	importVaultFiles,
-	importVaultPaths,
 	lockVault,
 	openVaultFileLocation,
 	readVaultFilePreview,
 	revealEncryptedVaultStorage,
 	unlockVault,
+	verifyVaultAuth,
 } from "@/features/vault/api/vault.api";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 
 interface KeyVaultWorkspaceProps {
@@ -68,6 +77,87 @@ function formatBytes(bytes: number): string {
 		return `${(bytes / 1024).toFixed(1)} KB`;
 	}
 	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+	const bytes = new Uint8Array(buffer);
+	const chunkSize = 0x8000;
+	const parts: string[] = [];
+	for (let i = 0; i < bytes.length; i += chunkSize) {
+		const chunk = bytes.subarray(i, i + chunkSize);
+		parts.push(String.fromCharCode(...chunk));
+	}
+	return btoa(parts.join(""));
+}
+
+async function readAllDirectoryEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
+	const all: FileSystemEntry[] = [];
+	while (true) {
+		const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+			reader.readEntries(resolve, reject);
+		});
+		if (batch.length === 0) {
+			break;
+		}
+		all.push(...batch);
+	}
+	return all;
+}
+
+async function collectEntryFiles(
+	entry: FileSystemEntry,
+	relativeFolder: string[],
+	out: DroppedVaultFile[],
+): Promise<void> {
+	if (entry.isFile) {
+		const fileEntry = entry as FileSystemFileEntry;
+		const file = await new Promise<File>((resolve, reject) => {
+			fileEntry.file(resolve, reject);
+		});
+		const buffer = await file.arrayBuffer();
+		out.push({
+			relativeFolder,
+			name: file.name,
+			contentBase64: arrayBufferToBase64(buffer),
+		});
+		return;
+	}
+	if (entry.isDirectory) {
+		const dirEntry = entry as FileSystemDirectoryEntry;
+		const children = await readAllDirectoryEntries(dirEntry.createReader());
+		const nextFolder = [
+			...relativeFolder,
+			dirEntry.name,
+		];
+		for (const child of children) {
+			await collectEntryFiles(child, nextFolder, out);
+		}
+	}
+}
+
+async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<DroppedVaultFile[]> {
+	const out: DroppedVaultFile[] = [];
+	const items = Array.from(dataTransfer.items ?? []);
+	const entries = items
+		.map(item => item.webkitGetAsEntry?.() ?? null)
+		.filter((entry): entry is FileSystemEntry => entry !== null);
+
+	if (entries.length > 0) {
+		for (const entry of entries) {
+			await collectEntryFiles(entry, [], out);
+		}
+		return out;
+	}
+
+	for (const file of Array.from(dataTransfer.files ?? [])) {
+		const buffer = await file.arrayBuffer();
+		out.push({
+			relativeFolder: [],
+			name: file.name,
+			contentBase64: arrayBufferToBase64(buffer),
+		});
+	}
+	return out;
 }
 
 export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: KeyVaultWorkspaceProps) {
@@ -92,6 +182,18 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 	const [nextPassword, setNextPassword] = useState("");
 
 	const [isDragOver, setIsDragOver] = useState(false);
+	const [pendingDelete, setPendingDelete] = useState<
+		| { kind: "file"; item: VaultFileEntry }
+		| { kind: "folder"; item: VaultFolder }
+		| null
+	>(null);
+	const [pendingAuthAction, setPendingAuthAction] = useState<
+		| { kind: "reveal" }
+		| { kind: "openLocation"; fileId: string | null }
+		| null
+	>(null);
+	const [authPasswordInput, setAuthPasswordInput] = useState("");
+	const [authError, setAuthError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -132,70 +234,99 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 	}, [active, refreshStatus]);
 
 	useEffect(() => {
-		if (!active || !isTauri()) {
+		if (!active) {
 			setIsDragOver(false);
 			return;
 		}
-		let unlisten: (() => void) | undefined;
-		let disposed = false;
 
-		void getCurrentWebview()
-			.onDragDropEvent(async (event) => {
-				if (disposed) {
+		let dragDepth = 0;
+
+		const hasFiles = (e: DragEvent) =>
+			Array.from(e.dataTransfer?.types ?? []).includes("Files");
+
+		const onDragEnter = (e: DragEvent) => {
+			if (!hasFiles(e)) {
+				return;
+			}
+			e.preventDefault();
+			dragDepth += 1;
+			setIsDragOver(true);
+		};
+
+		const onDragOver = (e: DragEvent) => {
+			if (!hasFiles(e)) {
+				return;
+			}
+			e.preventDefault();
+			if (e.dataTransfer) {
+				e.dataTransfer.dropEffect = "copy";
+			}
+			setIsDragOver(true);
+		};
+
+		const onDragLeave = (e: DragEvent) => {
+			if (!hasFiles(e)) {
+				return;
+			}
+			e.preventDefault();
+			dragDepth = Math.max(0, dragDepth - 1);
+			if (dragDepth === 0) {
+				setIsDragOver(false);
+			}
+		};
+
+		const onDrop = async (e: DragEvent) => {
+			if (!hasFiles(e) || !e.dataTransfer) {
+				return;
+			}
+			e.preventDefault();
+			dragDepth = 0;
+			setIsDragOver(false);
+
+			if (!status?.unlocked) {
+				setError("Unlock Key Vault first before dropping files or folders.");
+				return;
+			}
+
+			setBusy(true);
+			setError(null);
+			try {
+				const dropped = await collectDroppedFiles(e.dataTransfer);
+				if (dropped.length === 0) {
+					setError("No readable files found in the dropped selection.");
 					return;
 				}
-				if (event.payload.type === "enter" || event.payload.type === "over") {
-					setIsDragOver(true);
-				}
-				else if (event.payload.type === "leave") {
-					setIsDragOver(false);
-				}
-				else if (event.payload.type === "drop") {
-					setIsDragOver(false);
-					const paths = event.payload.paths;
-					if (!paths || paths.length === 0) {
-						return;
-					}
-					if (!status?.unlocked) {
-						setError("Unlock Key Vault first before dropping files or folders.");
-						return;
-					}
-					setBusy(true);
-					setError(null);
-					try {
-						const snap = await importVaultPaths(paths, currentFolderId);
-						updateStatus(snap.status);
-						setFolders(snap.folders);
-						setFiles(snap.files);
-						onNotify?.({
-							ok: true,
-							message: `Encrypted and imported ${paths.length} dropped item${paths.length === 1
-								? ""
-								: "s"} into Key Vault.`,
-						});
-					}
-					catch (err) {
-						setError(err instanceof Error
-							? err.message
-							: String(err));
-					}
-					finally {
-						setBusy(false);
-					}
-				}
-			})
-			.then((fn) => {
-				if (disposed) {
-					fn();
-				}
-				else {
-					unlisten = fn;
-				}
-			});
+				const snap = await importDroppedVaultEntries(dropped, currentFolderId);
+				updateStatus(snap.status);
+				setFolders(snap.folders);
+				setFiles(snap.files);
+				onNotify?.({
+					ok: true,
+					message: `Encrypted and imported ${dropped.length} dropped file${dropped.length === 1
+						? ""
+						: "s"} into Key Vault.`,
+				});
+			}
+			catch (err) {
+				setError(err instanceof Error
+					? err.message
+					: String(err));
+			}
+			finally {
+				setBusy(false);
+			}
+		};
+
+		window.addEventListener("dragenter", onDragEnter);
+		window.addEventListener("dragover", onDragOver);
+		window.addEventListener("dragleave", onDragLeave);
+		window.addEventListener("drop", onDrop);
 
 		return () => {
-			disposed = true;
-			unlisten?.();
+			window.removeEventListener("dragenter", onDragEnter);
+			window.removeEventListener("dragover", onDragOver);
+			window.removeEventListener("dragleave", onDragLeave);
+			window.removeEventListener("drop", onDrop);
 		};
 	}, [
 		active,
@@ -436,7 +567,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 		}
 	};
 
-	const handleOpenFileLocation = async (fileId: string | null = selectedFileId) => {
+	const executeOpenFileLocation = async (fileId: string | null) => {
 		setBusy(true);
 		setError(null);
 		try {
@@ -458,6 +589,75 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 		finally {
 			setBusy(false);
 		}
+	};
+
+	const requestProtectedAction = async (
+		action: { kind: "reveal" } | { kind: "openLocation"; fileId: string | null },
+	) => {
+		if (!status) {
+			return;
+		}
+		setError(null);
+		if (status.authMode === "machine") {
+			setBusy(true);
+			try {
+				await verifyVaultAuth(null);
+				if (action.kind === "reveal") {
+					setRevealText(true);
+				}
+				else {
+					await executeOpenFileLocation(action.fileId);
+				}
+			}
+			catch (err) {
+				setError(err instanceof Error
+					? err.message
+					: String(err));
+			}
+			finally {
+				setBusy(false);
+			}
+			return;
+		}
+		setAuthPasswordInput("");
+		setAuthError(null);
+		setPendingAuthAction(action);
+	};
+
+	const confirmProtectedAction = async () => {
+		if (!pendingAuthAction) {
+			return;
+		}
+		if (!authPasswordInput) {
+			setAuthError("Enter your Key Vault password.");
+			return;
+		}
+		setBusy(true);
+		setAuthError(null);
+		try {
+			await verifyVaultAuth(authPasswordInput);
+			const action = pendingAuthAction;
+			setPendingAuthAction(null);
+			setAuthPasswordInput("");
+			if (action.kind === "reveal") {
+				setRevealText(true);
+			}
+			else {
+				await executeOpenFileLocation(action.fileId);
+			}
+		}
+		catch (err) {
+			setAuthError(err instanceof Error
+				? err.message
+				: String(err));
+		}
+		finally {
+			setBusy(false);
+		}
+	};
+
+	const handleOpenFileLocation = async (fileId: string | null = selectedFileId) => {
+		await requestProtectedAction({ kind: "openLocation", fileId });
 	};
 
 	const handleSaveDecryptedCopy = async (file: VaultFileEntry) => {
@@ -529,6 +729,19 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 		finally {
 			setBusy(false);
 		}
+	};
+
+	const confirmDelete = async () => {
+		if (!pendingDelete) {
+			return;
+		}
+		if (pendingDelete.kind === "file") {
+			await handleDeleteFile(pendingDelete.item);
+		}
+		else {
+			await handleDeleteFolder(pendingDelete.item);
+		}
+		setPendingDelete(null);
 	};
 
 	const handleUpdateAuthMode = async () => {
@@ -604,7 +817,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 			{!status?.unlocked
 				? (
 						<div className="flex flex-1 items-center justify-center p-4">
-							<div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-muted/20 p-6 shadow-sm">
+							<div className="flex w-full max-w-lg flex-col gap-4 rounded-xl border border-border bg-muted/20 p-6 shadow-sm">
 								<div className="flex flex-col items-center gap-2 text-center">
 									<div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
 										<ShieldCheck className="h-6 w-6" />
@@ -619,8 +832,29 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 											? `${status.fileCount} encrypted file(s) in ${status.folderCount} folder(s) • ${status.authMode === "machine"
 												? "Machine Lock"
 												: "Custom Password"}`
-											: "Choose how you want to protect your encrypted keys and recovery files."}
+											: "Store your most sensitive developer files safely encrypted on disk."}
 									</p>
+								</div>
+
+								<div className="space-y-1.5 rounded-lg border border-border/70 bg-background/60 p-3 text-[11px] text-muted-foreground">
+									<div className="font-medium text-foreground">What Key Vault is used for</div>
+									<ul className="list-disc space-y-1 pl-4">
+										<li>
+											<span className="text-foreground">Keep secrets off plaintext folders:</span>
+											{" "}
+											Store <code>.pem</code>, SSH keys, recovery codes, <code>.env</code>, and certificates encrypted with Argon2id + AES-256-GCM.
+										</li>
+										<li>
+											<span className="text-foreground">Safe temporary access:</span>
+											{" "}
+											Preview &amp; copy text keys masked, or use <strong>Open Location</strong> to reveal a temporary decrypted folder that auto-wipes when you lock or quit.
+										</li>
+										<li>
+											<span className="text-foreground">Encrypted backups:</span>
+											{" "}
+											Include your Key Vault as encrypted blobs in DevTask~ workspace backups.
+										</li>
+									</ul>
 								</div>
 
 								{!status?.initialized && (
@@ -842,6 +1076,10 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 
 							<div className="grid min-h-[260px] flex-1 grid-cols-1 gap-3 overflow-hidden md:grid-cols-2">
 								<div className="flex flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
+									<div className="mb-1 flex items-center justify-center gap-1.5 rounded border border-dashed border-border/80 bg-muted/20 px-2 py-1.5 text-[11px] text-muted-foreground">
+										<UploadCloud className="h-3.5 w-3.5 text-emerald-500" />
+										<span>Drag &amp; drop files or folders here to encrypt</span>
+									</div>
 									{visibleFolders.map(folder => (
 										<div
 											key={folder.id}
@@ -862,7 +1100,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 												size="icon"
 												variant="ghost"
 												className="h-6 w-6 opacity-0 group-hover:opacity-100"
-												onClick={() => void handleDeleteFolder(folder)}
+												onClick={() => setPendingDelete({ kind: "folder", item: folder })}
 												title="Delete folder and its encrypted files"
 											>
 												<Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -895,7 +1133,7 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 												size="icon"
 												variant="ghost"
 												className="h-6 w-6 opacity-0 group-hover:opacity-100"
-												onClick={() => void handleDeleteFile(file)}
+												onClick={() => setPendingDelete({ kind: "file", item: file })}
 												title="Delete encrypted file"
 											>
 												<Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -957,7 +1195,15 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 																				size="sm"
 																				variant="ghost"
 																				className="h-6 px-2 text-[11px]"
-																				onClick={() => setRevealText(v => !v)}
+																				onClick={() => {
+																					if (revealText) {
+																						setRevealText(false);
+																					}
+																					else {
+																						void requestProtectedAction({ kind: "reveal" });
+																					}
+																				}}
+																				disabled={busy}
 																			>
 																				{revealText
 																					? <EyeOff className="mr-1 h-3 w-3" />
@@ -971,6 +1217,10 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 																				variant="ghost"
 																				className="h-6 px-2 text-[11px]"
 																				onClick={() => void handleCopyPreview()}
+																				disabled={!revealText || busy}
+																				title={revealText
+																					? "Copy decrypted content"
+																					: "Reveal secret first to copy"}
 																			>
 																				{copied
 																					? <Check className="mr-1 h-3 w-3 text-emerald-500" />
@@ -1015,6 +1265,91 @@ export default function KeyVaultWorkspace({ active, onNotify, onStatusChange }: 
 							</div>
 						</>
 					)}
+
+			<Dialog open={pendingDelete !== null} onOpenChange={open => !open && !busy && setPendingDelete(null)}>
+				<DialogContent className="max-w-sm">
+					<DialogHeader>
+						<div className="flex items-center gap-2">
+							<AlertTriangle className="h-5 w-5 text-destructive" />
+							<DialogTitle>
+								{pendingDelete?.kind === "folder"
+									? "Delete Encrypted Folder?"
+									: "Delete Encrypted File?"}
+							</DialogTitle>
+						</div>
+						<DialogDescription>
+							{pendingDelete?.kind === "folder"
+								? `Are you sure you want to permanently delete "${pendingDelete.item.name}" and all encrypted files inside it? This cannot be undone.`
+								: `Are you sure you want to permanently delete "${pendingDelete?.item.name ?? ""}" from Key Vault? This cannot be undone.`}
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter className="gap-2 sm:justify-end">
+						<Button variant="outline" size="sm" onClick={() => setPendingDelete(null)} disabled={busy}>
+							Cancel
+						</Button>
+						<Button variant="destructive" size="sm" onClick={() => void confirmDelete()} disabled={busy}>
+							Delete Permanently
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+
+			<Dialog
+				open={pendingAuthAction !== null}
+				onOpenChange={(open) => {
+					if (!open && !busy) {
+						setPendingAuthAction(null);
+						setAuthPasswordInput("");
+						setAuthError(null);
+					}
+				}}
+			>
+				<DialogContent className="max-w-sm">
+					<DialogHeader>
+						<div className="flex items-center gap-2">
+							<Lock className="h-5 w-5 text-emerald-500" />
+							<DialogTitle>Verify Key Vault Password</DialogTitle>
+						</div>
+						<DialogDescription>
+							{pendingAuthAction?.kind === "reveal"
+								? "Enter your Key Vault password to reveal this secret."
+								: "Enter your Key Vault password to decrypt and open the file location."}
+						</DialogDescription>
+					</DialogHeader>
+					<div className="flex flex-col gap-2">
+						{authError && (
+							<div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
+								{authError}
+							</div>
+						)}
+						<Input
+							type="password"
+							placeholder="Key Vault password"
+							value={authPasswordInput}
+							onChange={e => setAuthPasswordInput(e.target.value)}
+							onKeyDown={e => e.key === "Enter" && void confirmProtectedAction()}
+							autoFocus
+						/>
+					</div>
+					<DialogFooter className="gap-2 sm:justify-end">
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => {
+								setPendingAuthAction(null);
+								setAuthPasswordInput("");
+								setAuthError(null);
+							}}
+							disabled={busy}
+						>
+							Cancel
+						</Button>
+						<Button size="sm" onClick={() => void confirmProtectedAction()} disabled={busy}>
+							Verify &amp; Continue
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }

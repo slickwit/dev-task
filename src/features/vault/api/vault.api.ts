@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 import type {
+	DroppedVaultFile,
 	VaultAuthMode,
 	VaultExportBundle,
 	VaultFileEntry,
@@ -48,6 +49,15 @@ export async function unlockVault(password?: string | null): Promise<VaultSnapsh
 export async function lockVault(): Promise<VaultStatus> {
 	requireTauri();
 	return invoke<VaultStatus>("vault_lock");
+}
+
+export async function verifyVaultAuth(password?: string | null): Promise<void> {
+	requireTauri();
+	return invoke("vault_verify_auth", {
+		password: password && password.length > 0
+			? password
+			: null,
+	});
 }
 
 export async function getVaultSnapshot(): Promise<VaultSnapshot> {
@@ -108,6 +118,14 @@ export async function importVaultPaths(
 ): Promise<VaultSnapshot> {
 	requireTauri();
 	return invoke<VaultSnapshot>("vault_import_paths", { paths, parentFolderId });
+}
+
+export async function importDroppedVaultEntries(
+	entries: DroppedVaultFile[],
+	parentFolderId: string | null = null,
+): Promise<VaultSnapshot> {
+	requireTauri();
+	return invoke<VaultSnapshot>("vault_import_dropped_entries", { entries, parentFolderId });
 }
 
 export async function readVaultFilePreview(id: string): Promise<VaultFilePreview> {

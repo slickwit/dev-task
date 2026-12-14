@@ -92,6 +92,8 @@ jobs:
         run: |
           echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" >> "$GITHUB_ENV"
           echo "CMAKE_OSX_ARCHITECTURES=${{ matrix.cmake_osx_arch }}" >> "$GITHUB_ENV"
+          echo "MACOSX_DEPLOYMENT_TARGET=10.15" >> "$GITHUB_ENV"
+          echo "CMAKE_OSX_DEPLOYMENT_TARGET=10.15" >> "$GITHUB_ENV"
 
       - name: Build and upload Tauri bundles
         uses: tauri-apps/tauri-action@v0

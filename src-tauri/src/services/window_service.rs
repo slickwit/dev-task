@@ -105,18 +105,32 @@ pub fn open_vault_window(app: &tauri::AppHandle) -> Result<(), String> {
         return Ok(());
     }
 
-    let webview = tauri::WebviewWindowBuilder::new(
-        app,
-        "vault",
-        tauri::WebviewUrl::App("vault/index.html".into()),
-    )
-    .title("Key Vault - DevTask~")
-    .inner_size(880.0, 600.0)
-    .min_inner_size(640.0, 460.0)
-    .decorations(false)
-    .center()
-    .build()
-    .map_err(|e| e.to_string())?;
+    let webview = if let Some(window_config) = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "vault")
+        .cloned()
+    {
+        tauri::WebviewWindowBuilder::from_config(app, &window_config)
+            .map_err(|e| e.to_string())?
+            .build()
+            .map_err(|e| e.to_string())?
+    } else {
+        tauri::WebviewWindowBuilder::new(
+            app,
+            "vault",
+            tauri::WebviewUrl::App("vault/index.html".into()),
+        )
+        .title("Key Vault - DevTask~")
+        .inner_size(880.0, 600.0)
+        .min_inner_size(640.0, 460.0)
+        .decorations(false)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?
+    };
 
     webview.set_focus().map_err(|e| e.to_string())?;
     Ok(())

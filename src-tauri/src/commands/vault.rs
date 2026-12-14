@@ -5,8 +5,8 @@ use crate::{
     models::app_state::VaultSessionState,
     services::{
         vault_service::{
-            self, VaultAuthMode, VaultExportBundle, VaultFileEntry, VaultFilePreview, VaultFolder,
-            VaultSnapshot, VaultStatus,
+            self, DroppedVaultFile, VaultAuthMode, VaultExportBundle, VaultFileEntry,
+            VaultFilePreview, VaultFolder, VaultSnapshot, VaultStatus,
         },
         window_service::open_vault_window,
     },
@@ -51,6 +51,16 @@ pub async fn vault_lock(
 ) -> Result<VaultStatus, String> {
     let root = resolve_vault_root(&app)?;
     vault_service::lock_vault(&root, &state)
+}
+
+#[tauri::command]
+pub async fn vault_verify_auth(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    password: Option<String>,
+) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::verify_vault_auth(&root, &state, password)
 }
 
 #[tauri::command]
@@ -136,6 +146,17 @@ pub async fn vault_import_paths(
 ) -> Result<VaultSnapshot, String> {
     let root = resolve_vault_root(&app)?;
     vault_service::import_paths(&root, &state, paths, parent_folder_id)
+}
+
+#[tauri::command]
+pub async fn vault_import_dropped_entries(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    entries: Vec<DroppedVaultFile>,
+    parent_folder_id: Option<String>,
+) -> Result<VaultSnapshot, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::import_dropped_entries(&root, &state, entries, parent_folder_id)
 }
 
 #[tauri::command]

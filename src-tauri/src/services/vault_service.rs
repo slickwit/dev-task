@@ -96,6 +96,14 @@ pub struct VaultFilePreview {
     pub content: Option<String>,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DroppedVaultFile {
+    pub relative_folder: Vec<String>,
+    pub name: String,
+    pub content_base64: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultExportBundle {
@@ -360,6 +368,36 @@ pub fn unlock_vault(
         folders: index.folders,
         files: index.files,
     })
+}
+
+pub fn verify_vault_auth(
+    root: &Path,
+    state: &VaultSessionState,
+    password: Option<String>,
+) -> Result<(), String> {
+    let _ = require_unlocked_key(state)?;
+    let index = load_index(root)?
+        .ok_or_else(|| "Key Vault is not initialized.".to_string())?;
+
+    let key = match index.auth_mode {
+        VaultAuthMode::Machine => {
+            verify_machine_lock()?;
+            get_or_create_machine_key()?
+        }
+        VaultAuthMode::Custom => password
+            .filter(|p| !p.is_empty())
+            .ok_or_else(|| "Enter your Key Vault password to continue.".to_string())?,
+    };
+
+    if let Some(verifier) = &index.verifier {
+        let decrypted = decrypt_text(verifier, &key)
+            .map_err(|_| "Incorrect Key Vault password.".to_string())?;
+        if decrypted != VERIFIER_PLAINTEXT {
+            return Err("Incorrect Key Vault password.".to_string());
+        }
+    }
+
+    Ok(())
 }
 
 pub fn lock_vault(root: &Path, state: &VaultSessionState) -> Result<VaultStatus, String> {
@@ -650,6 +688,90 @@ pub fn import_directory(
     }
     let mut index = load_index(root)?.unwrap_or_default();
     import_dir_recursive(root, &mut index, &key, dir, parent_folder_id)?;
+    save_index(root, &index)?;
+    let status = get_status(root, state)?;
+    Ok(VaultSnapshot {
+        status,
+        folders: index.folders,
+        files: index.files,
+    })
+}
+
+fn ensure_folder_path(
+    index: &mut VaultIndex,
+    parent_folder_id: Option<String>,
+    relative_folder: &[String],
+) -> Option<String> {
+    let mut current_parent = parent_folder_id;
+    for raw_segment in relative_folder {
+        let segment = sanitize_fs_name(raw_segment, "Folder");
+        if let Some(existing) = index
+            .folders
+            .iter()
+            .find(|f| f.parent_id == current_parent && f.name == segment)
+        {
+            current_parent = Some(existing.id.clone());
+        } else {
+            let folder = VaultFolder {
+                id: generate_id("vf"),
+                name: segment,
+                parent_id: current_parent.clone(),
+                created_at: now_millis(),
+            };
+            let new_id = folder.id.clone();
+            index.folders.push(folder);
+            current_parent = Some(new_id);
+        }
+    }
+    current_parent
+}
+
+pub fn import_dropped_entries(
+    root: &Path,
+    state: &VaultSessionState,
+    entries: Vec<DroppedVaultFile>,
+    parent_folder_id: Option<String>,
+) -> Result<VaultSnapshot, String> {
+    let key = require_unlocked_key(state)?;
+    let mut index = load_index(root)?.unwrap_or_default();
+    if let Some(fid) = &parent_folder_id {
+        if !index.folders.iter().any(|f| &f.id == fid) {
+            return Err("Target folder not found.".to_string());
+        }
+    }
+
+    ensure_vault_dirs(root)?;
+    let now = now_millis();
+
+    for entry in entries {
+        let raw_bytes = BASE64
+            .decode(&entry.content_base64)
+            .map_err(|_| format!("Invalid file payload for '{}'.", entry.name))?;
+        let target_folder_id =
+            ensure_folder_path(&mut index, parent_folder_id.clone(), &entry.relative_folder);
+        let encrypted = encrypt_bytes(&raw_bytes, &key)?;
+        let id = generate_id("vk");
+        let dest = blob_path(root, &id)?;
+        fs::write(&dest, encrypted)
+            .map_err(|e| format!("Failed to store encrypted file '{}': {e}", entry.name))?;
+
+        let safe_name = sanitize_fs_name(&entry.name, "key-file");
+        let extension = Path::new(&safe_name)
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+
+        index.files.push(VaultFileEntry {
+            id,
+            name: safe_name,
+            folder_id: target_folder_id,
+            size_bytes: raw_bytes.len() as u64,
+            extension,
+            created_at: now,
+            updated_at: now,
+        });
+    }
+
     save_index(root, &index)?;
     let status = get_status(root, state)?;
     Ok(VaultSnapshot {

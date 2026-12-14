@@ -60,3 +60,9 @@ export interface VaultFilePreview {
 	isText: boolean;
 	content: string | null;
 }
+
+export interface DroppedVaultFile {
+	relativeFolder: string[];
+	name: string;
+	contentBase64: string;
+}
