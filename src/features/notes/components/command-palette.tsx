@@ -33,7 +33,7 @@ import {
 	Upload,
 	Wrench,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
@@ -151,8 +151,10 @@ export default function CommandPalette({
 		}
 	}, [open]);
 
+	const deferredQuery = useDeferredValue(query);
+
 	const items = useMemo<PaletteItem[]>(() => {
-		const trimmed = query.trim();
+		const trimmed = deferredQuery.trim();
 		const commandsOnly = trimmed.startsWith(">");
 		const effectiveQuery = commandsOnly
 			? trimmed.slice(1).trim().toLowerCase()
@@ -614,7 +616,7 @@ export default function CommandPalette({
 			...matchedCommands,
 		];
 	}, [
-		query,
+		deferredQuery,
 		files,
 		snippets,
 		openSnippetsShortcut,

@@ -4,6 +4,36 @@ import type { FileSearchResult } from "@/features/notes/types/notes.types";
 import { extractPlainTextFromHtml, getFileDisplayName } from "@/features/notes/lib/file-display";
 
 const MAX_SNIPPET_LENGTH = 84;
+const MAX_CACHE_ENTRIES = 500;
+
+interface CachedSearchText {
+	content: string;
+	plainText: string;
+	textLower: string;
+}
+
+const plainTextCache = new Map<string, CachedSearchText>();
+
+function getCachedSearchText(file: TFile): { plainText: string; textLower: string } {
+	if (file.encrypted) {
+		return { plainText: "", textLower: "" };
+	}
+	const existing = plainTextCache.get(file.id);
+	if (existing && existing.content === file.content) {
+		return existing;
+	}
+	const plainText = extractPlainTextFromHtml(file.content);
+	const entry: CachedSearchText = {
+		content: file.content,
+		plainText,
+		textLower: plainText.toLowerCase(),
+	};
+	if (plainTextCache.size >= MAX_CACHE_ENTRIES) {
+		plainTextCache.clear();
+	}
+	plainTextCache.set(file.id, entry);
+	return entry;
+}
 
 function buildSnippet(plainText: string, queryLower: string): string {
 	const collapsed = plainText.replace(/\s+/g, " ").trim();
@@ -42,9 +72,7 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 	for (const file of files) {
 		const displayName = getFileDisplayName(file);
 		const isEncrypted = Boolean(file.encrypted);
-		const plainText = isEncrypted
-			? ""
-			: extractPlainTextFromHtml(file.content);
+		const { plainText, textLower } = getCachedSearchText(file);
 
 		if (!query) {
 			results.push({
@@ -59,7 +87,6 @@ export function searchFiles(files: TFile[], rawQuery: string): FileSearchResult[
 		}
 
 		const titleLower = displayName.toLowerCase();
-		const textLower = plainText.toLowerCase();
 		const tagQuery = query.replace(/^#/, "");
 		const tags = file.tags ?? [];
 

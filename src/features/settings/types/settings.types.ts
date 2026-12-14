@@ -31,6 +31,8 @@ export interface ISettingState {
 	showWordCount: boolean;
 	confirmCloseUnsaved: boolean;
 	closeToTray: boolean;
+	clipboardCaptureEnabled: boolean;
+	clipboardSkipSecrets: boolean;
 	voiceEngine: TVoiceEngine;
 	voiceLocalModel: TVoiceLocalModel;
 	voiceGroqApiKeyConfigured: boolean;
@@ -63,6 +65,8 @@ export interface ISettingActions {
 	updateShowWordCount: (show: boolean) => Promise<void>;
 	updateConfirmCloseUnsaved: (confirm: boolean) => Promise<void>;
 	updateCloseToTray: (enabled: boolean) => Promise<void>;
+	updateClipboardCaptureEnabled: (enabled: boolean) => Promise<void>;
+	updateClipboardSkipSecrets: (skip: boolean) => Promise<void>;
 	updateVoiceEngine: (engine: TVoiceEngine) => Promise<void>;
 	updateVoiceLocalModel: (model: TVoiceLocalModel) => Promise<void>;
 	updateVoiceGroqApiKey: (apiKey: string) => Promise<void>;

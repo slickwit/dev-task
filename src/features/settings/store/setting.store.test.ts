@@ -103,5 +103,10 @@ describe("setting store tray preference", () => {
 
 		await useSettingStore.getState().updateVoiceInputDeviceName("Studio Mic USB");
 		expect(useSettingStore.getState().voiceInputDeviceName).toBe("Studio Mic USB");
+
+		await useSettingStore.getState().updateClipboardCaptureEnabled(false);
+		await useSettingStore.getState().updateClipboardSkipSecrets(false);
+		expect(useSettingStore.getState().clipboardCaptureEnabled).toBe(false);
+		expect(useSettingStore.getState().clipboardSkipSecrets).toBe(false);
 	});
 });

@@ -53,6 +53,7 @@ pub const MAX_CLIPBOARD_HISTORY: usize = 50;
 pub struct ClipboardHistoryState {
     pub entries: Mutex<VecDeque<ClipboardEntry>>,
     pub paused: AtomicBool,
+    pub skip_secrets: AtomicBool,
     pub last_seen_text: Mutex<String>,
     pub next_seq: std::sync::atomic::AtomicU64,
 }
@@ -62,6 +63,7 @@ impl Default for ClipboardHistoryState {
         Self {
             entries: Mutex::new(VecDeque::with_capacity(MAX_CLIPBOARD_HISTORY)),
             paused: AtomicBool::new(false),
+            skip_secrets: AtomicBool::new(true),
             last_seen_text: Mutex::new(String::new()),
             next_seq: std::sync::atomic::AtomicU64::new(1),
         }

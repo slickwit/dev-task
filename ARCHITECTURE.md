@@ -85,9 +85,9 @@ src/
     ├── settings/           # Dedicated Settings window, themes (built-in & custom), customizable keyboard shortcuts
     │   ├── api/            # settings.api.ts (openSettingsWindow, syncCloseToTray, syncGlobalShortcuts, voice API key keyring IPC)
     │   ├── components/     # settings-app, voice-settings-panel, shortcuts-panel, custom-theme-dialog, menu-theme, settings-dialog, voice-api-key-field
-    │   ├── lib/            # shortcuts (registry, overlap Zod schema, OS warnings), custom-theme
+    │   ├── lib/            # shortcuts (registry, overlap Zod schema, OS warnings), custom-theme, setting-schema, setting-sync
     │   ├── providers/      # theme-provider.tsx
-    │   ├── store/          # setting.store.ts (.settings.dat + cross-window onKeyChange sync)
+    │   ├── store/          # setting.store.ts (.settings.dat Zustand actions)
     │   └── types/          # settings.types.ts, settings-api.types.ts, shortcuts.types.ts
     │
     └── shell/              # Titlebar menubar, window controls, splashscreen/tray lifecycle, About dialog
@@ -115,7 +115,7 @@ src-tauri/src/
 │   ├── whisper_model_service.rs # Streaming GGML model downloader, SHA-256 verifier, loader & deleter
 │   └── window_service.rs   # Window creation/focus/toggle/quit helpers (main, todo, settings)
 └── commands/
-    ├── clipboard.rs        # get_clipboard_history, clear_clipboard_history, remove_clipboard_item, set_clipboard_paused, copy_clipboard_item
+    ├── clipboard.rs        # get_clipboard_history, clear_clipboard_history, remove_clipboard_item, set_clipboard_paused, set_clipboard_skip_secrets, copy_clipboard_item
     ├── notes.rs            # encrypt_note, decrypt_note
     ├── settings.rs         # settings_create_window, set_close_to_tray, update_global_shortcuts, keyring voice API key helpers
     ├── shell.rs            # hide_main_window, quit_app, close_splashscreen

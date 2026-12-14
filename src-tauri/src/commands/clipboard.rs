@@ -53,6 +53,11 @@ pub fn set_clipboard_paused(state: tauri::State<'_, ClipboardHistoryState>, paus
 }
 
 #[tauri::command]
+pub fn set_clipboard_skip_secrets(state: tauri::State<'_, ClipboardHistoryState>, skip: bool) {
+    state.skip_secrets.store(skip, Ordering::Relaxed);
+}
+
+#[tauri::command]
 pub fn copy_clipboard_item(
     app: tauri::AppHandle,
     state: tauri::State<'_, ClipboardHistoryState>,

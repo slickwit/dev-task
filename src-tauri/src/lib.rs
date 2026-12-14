@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use commands::{
     clipboard::{
         clear_clipboard_history, copy_clipboard_item, get_clipboard_history,
-        remove_clipboard_item, set_clipboard_paused,
+        remove_clipboard_item, set_clipboard_paused, set_clipboard_skip_secrets,
     },
     notes::{decrypt_note, encrypt_note},
     settings::{
@@ -129,6 +129,7 @@ pub fn run() {
             clear_clipboard_history,
             remove_clipboard_item,
             set_clipboard_paused,
+            set_clipboard_skip_secrets,
             copy_clipboard_item,
             voice_list_input_devices,
             voice_start_session,

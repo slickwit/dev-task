@@ -75,6 +75,8 @@ export default function SettingsApp() {
 	const activeCustomThemeId = useSettingStore(state => state.activeCustomThemeId);
 	const closeToTray = useSettingStore(state => state.closeToTray);
 	const confirmCloseUnsaved = useSettingStore(state => state.confirmCloseUnsaved);
+	const clipboardCaptureEnabled = useSettingStore(state => state.clipboardCaptureEnabled);
+	const clipboardSkipSecrets = useSettingStore(state => state.clipboardSkipSecrets);
 	const shortcuts = useSettingStore(state => state.shortcuts);
 
 	const updateEditorFontSize = useSettingStore(state => state.updateEditorFontSize);
@@ -88,6 +90,8 @@ export default function SettingsApp() {
 	const selectCustomTheme = useSettingStore(state => state.selectCustomTheme);
 	const updateCloseToTray = useSettingStore(state => state.updateCloseToTray);
 	const updateConfirmCloseUnsaved = useSettingStore(state => state.updateConfirmCloseUnsaved);
+	const updateClipboardCaptureEnabled = useSettingStore(state => state.updateClipboardCaptureEnabled);
+	const updateClipboardSkipSecrets = useSettingStore(state => state.updateClipboardSkipSecrets);
 	const resetSettings = useSettingStore(state => state.resetSettings);
 
 	const notify = useCallback((feedback: ExportImportFeedback) => {
@@ -564,6 +568,32 @@ export default function SettingsApp() {
 								<Checkbox
 									checked={confirmCloseUnsaved}
 									onCheckedChange={checked => void updateConfirmCloseUnsaved(Boolean(checked))}
+								/>
+							</label>
+
+							<label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border bg-muted/15 px-3 py-2.5 text-xs">
+								<div>
+									<p className="font-medium text-foreground">Record Clipboard History in Background</p>
+									<p className="text-[11px] text-muted-foreground">
+										Keep copied items in memory during this session for the {displayShortcut(shortcuts.globalClipboardRing) || "Clipboard Ring"}
+									</p>
+								</div>
+								<Checkbox
+									checked={clipboardCaptureEnabled}
+									onCheckedChange={checked => void updateClipboardCaptureEnabled(Boolean(checked))}
+								/>
+							</label>
+
+							<label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border bg-muted/15 px-3 py-2.5 text-xs">
+								<div>
+									<p className="font-medium text-foreground">Skip Likely API Keys &amp; Secrets in Clipboard</p>
+									<p className="text-[11px] text-muted-foreground">
+										Ignore private keys, Bearer tokens, and common API key prefixes (sk-, gsk_, ghp_, AKIA)
+									</p>
+								</div>
+								<Checkbox
+									checked={clipboardSkipSecrets}
+									onCheckedChange={checked => void updateClipboardSkipSecrets(Boolean(checked))}
 								/>
 							</label>
 						</div>

@@ -34,6 +34,13 @@ export async function setClipboardPaused(paused: boolean): Promise<void> {
 	await invoke("set_clipboard_paused", { paused });
 }
 
+export async function setClipboardSkipSecrets(skip: boolean): Promise<void> {
+	if (!isTauri()) {
+		return;
+	}
+	await invoke("set_clipboard_skip_secrets", { skip });
+}
+
 export async function copyClipboardItem(text: string): Promise<void> {
 	if (!isTauri()) {
 		await navigator.clipboard.writeText(text);

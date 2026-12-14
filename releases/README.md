@@ -2,6 +2,24 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v3.6.0
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.6.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.6.0/dev-task_3.6.0_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.6.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.6.0/dev-task_3.6.0_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.6.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.6.0/dev-task_3.6.0_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.6.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.6.0/dev-task_3.6.0_x64.dmg) |
+
+### Highlights
+
+- **Clipboard Privacy Hardening:** Clipboard watcher no longer captures pre-launch clipboard contents at startup, skips common API keys/private keys/Bearer tokens automatically, and adds Behavior settings toggles (`Record Clipboard History in Background` and `Skip Likely API Keys & Secrets`).
+- **Faster Note Search:** Cached normalized plain text per note in `search.ts` and deferred query updates in `CommandPalette` for smooth `Ctrl+K` typing across large workspaces.
+- **Release CI Gates:** Added `verify-frontend` (`types`, `lint`, `vitest`) and `verify-rust` (`cargo test`) prerequisite jobs in `.github/workflows/release.yml` before bundling installers.
+- **Settings Store Refactor:** Split `setting.store.ts` into `setting-schema.ts` (schemas/DOM helpers), `setting-sync.ts` (hydration, migrations, cross-window listeners), and `setting.store.ts` (~360 lines).
+
 ## v3.5.0
 
 ### Downloads
