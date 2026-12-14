@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-14
+          - platform: macos-latest
             is_macos: true
           - platform: windows-latest
             is_macos: false
