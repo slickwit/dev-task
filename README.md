@@ -2,7 +2,7 @@
 
 # DevTask~
 
-![Version](https://img.shields.io/badge/version-3.7.1-blue)
+![Version](https://img.shields.io/badge/version-3.7.2-blue)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 
@@ -28,14 +28,14 @@ With **DevTask~**, you get:
 
 ## Download
 
-Latest version: **`v3.7.1`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
+Latest version: **`v3.7.2`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
 
 | Platform | Architecture | Installer | Download |
 | --- | --- | --- | --- |
-| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.7.1_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64-setup.exe) |
-| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.7.1_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64_en-US.msi) |
-| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.7.1_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_aarch64.dmg) |
-| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.7.1_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64.dmg) |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.7.2_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.7.2/dev-task_3.7.2_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.7.2_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.7.2/dev-task_3.7.2_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.7.2_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.2/dev-task_3.7.2_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.7.2_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.2/dev-task_3.7.2_x64.dmg) |
 
 ## Roadmap & Features
 
@@ -89,7 +89,7 @@ Contributions, bug reports, and feature ideas are welcome!
 
 ### Prerequisites
 
-- **Node.js 22+** and **pnpm** (`corepack enable` or `npm i -g pnpm@8.13.1`) — always use `pnpm`, not `npm`
+- **Node.js 26+ (LTS)** and **pnpm** (`corepack enable` or `npm i -g pnpm@12.29.0`) — always use `pnpm`, not `npm`
 - **Rust** via [rustup.rs](https://rustup.rs/)
 - **CMake + LLVM (`libclang`)** — required to compile `whisper-rs` (`whisper.cpp`) from source:
   - **Windows:** `winget install Kitware.CMake LLVM.LLVM` and set `LIBCLANG_PATH=C:\Program Files\LLVM\bin`
@@ -120,8 +120,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
 Installers for Windows and macOS are built automatically via GitHub Actions ([.github/workflows/release.yml](./.github/workflows/release.yml)) whenever a version tag is pushed:
 
 ```bash
-git tag v3.7.1
-git push origin v3.7.1
+git tag v3.7.2
+git push origin v3.7.2
 ```
 
 This creates a draft GitHub Release with all `.exe`, `.msi`, and `.dmg` installers attached for review before publishing.
