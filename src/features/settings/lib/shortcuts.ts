@@ -28,6 +28,7 @@ export type ShortcutActionId
 		| "toggleEncrypt"
 		| "toggleSidebar"
 		| "toggleSplitView"
+		| "toggleHtmlPreview"
 		| "openDiffTool"
 		| "openSnippets"
 		| "openSettings";
@@ -198,6 +199,13 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
 		description: "Open or close a side-by-side second note pane",
 		category: "workspace",
 		defaultCombo: "Mod+Alt+\\",
+	},
+	{
+		id: "toggleHtmlPreview",
+		label: "Toggle HTML Live Preview",
+		description: "Open or close the live HTML preview split pane",
+		category: "workspace",
+		defaultCombo: "Mod+Alt+P",
 	},
 	{
 		id: "openDiffTool",

@@ -5,6 +5,7 @@ import {
 	ChevronUp,
 	Columns2,
 	FilePlus,
+	Globe,
 	Lock,
 	LockOpen,
 	Pencil,
@@ -58,6 +59,8 @@ export default function EditorMenuBar() {
 	const splitTabId = useEditorStore(state => state.splitTabId);
 	const openSplit = useEditorStore(state => state.openSplit);
 	const toggleSplit = useEditorStore(state => state.toggleSplit);
+	const htmlPreviewOpen = useEditorStore(state => state.htmlPreviewOpen);
+	const toggleHtmlPreview = useEditorStore(state => state.toggleHtmlPreview);
 	const tabStripRef = useRef<HTMLDivElement | null>(null);
 	const tabRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 	const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -344,6 +347,20 @@ export default function EditorMenuBar() {
 						<ChevronRight />
 					</Button>
 				)}
+				<Button
+					type="button"
+					className={cn(
+						"size-8 flex-shrink-0 rounded-none hover:bg-accent/50 hover:text-foreground",
+						htmlPreviewOpen ? "text-primary" : "text-muted-foreground",
+					)}
+					variant="ghost"
+					size="icon"
+					onClick={toggleHtmlPreview}
+					title={htmlPreviewOpen ? "Close HTML Live Preview" : "HTML Live Preview"}
+					aria-label="Toggle HTML Live Preview"
+				>
+					<Globe className="size-3.5" />
+				</Button>
 				<Button
 					type="button"
 					className={cn(

@@ -99,6 +99,8 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 	const editor = useEditorStore(state => state.editor);
 	const splitTabId = useEditorStore(state => state.splitTabId);
 	const toggleSplit = useEditorStore(state => state.toggleSplit);
+	const htmlPreviewOpen = useEditorStore(state => state.htmlPreviewOpen);
+	const toggleHtmlPreview = useEditorStore(state => state.toggleHtmlPreview);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 	const activeFile = activeTabId
 		? files.find(f => f.id === activeTabId)
@@ -596,6 +598,14 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								>
 									Split Editor View
 									<MenubarShortcut>{displayShortcut(shortcuts.toggleSplitView)}</MenubarShortcut>
+								</MenubarCheckboxItem>
+								<MenubarCheckboxItem
+									className="text-xs"
+									checked={htmlPreviewOpen}
+									onCheckedChange={toggleHtmlPreview}
+								>
+									HTML Live Preview
+									<MenubarShortcut>{displayShortcut(shortcuts.toggleHtmlPreview)}</MenubarShortcut>
 								</MenubarCheckboxItem>
 								<MenubarSeparator />
 								<MenubarItem className="text-xs" onClick={openCommandPalette}>

@@ -42,10 +42,10 @@ src/
     │   ├── store/          # file.store.ts (.files.dat persistence)
     │   └── types/          # notes.types.ts
     │
-    ├── editor/             # TipTap rich-text editor, split pane, formatting toolbar, slash commands, find/replace, dev text tools
-    │   ├── components/     # editor, split-editor-pane, editor-context-menu-content, find-replace-bar, menu-bar, slash-command-menu
+    ├── editor/             # TipTap rich-text editor, split pane, HTML live preview, formatting toolbar, slash commands, find/replace, dev text tools
+    │   ├── components/     # editor, split-editor-pane, html-preview-pane, editor-context-menu-content, find-replace-bar, menu-bar, slash-command-menu
     │   ├── extensions/     # TipTap extensions, lowlight code blocks, ProseMirror SearchReplace & VoiceDraft plugins
-    │   ├── lib/            # dev-utils (JWT, Base64, JSON, UUID, timestamps), slash-commands & templates
+    │   ├── lib/            # dev-utils (JWT, Base64, JSON, UUID, timestamps), html-preview, slash-commands & templates
     │   ├── store/          # editor.store.ts (active TipTap instance ref)
     │   └── types/          # editor.types.ts
     │

@@ -12,6 +12,7 @@ import {
 	FilePlus,
 	FolderInput,
 	FolderOutput,
+	Globe,
 	Headphones,
 	Lock,
 	LockOpen,
@@ -139,9 +140,12 @@ export default function CommandPalette({
 	const openDiffShortcut = useSettingStore(state => state.shortcuts.openDiffTool);
 	const clipboardShortcut = useSettingStore(state => state.shortcuts.globalClipboardRing);
 	const toggleSplitShortcut = useSettingStore(state => state.shortcuts.toggleSplitView);
+	const toggleHtmlPreviewShortcut = useSettingStore(state => state.shortcuts.toggleHtmlPreview);
 	const snippets = useSnippetStore(state => state.snippets);
 	const splitTabId = useEditorStore(state => state.splitTabId);
 	const toggleSplit = useEditorStore(state => state.toggleSplit);
+	const htmlPreviewOpen = useEditorStore(state => state.htmlPreviewOpen);
+	const toggleHtmlPreview = useEditorStore(state => state.toggleHtmlPreview);
 	const openedTabIds = useFileStore(state => state.openedTabIds);
 
 	useEffect(() => {
@@ -240,6 +244,15 @@ export default function CommandPalette({
 				shortcut: displayShortcut(toggleSplitShortcut),
 				icon: <Columns2 className="size-4 text-primary" />,
 				onSelect: () => toggleSplit(activeTabId, openedTabIds, files.map(f => f.id)),
+			},
+			{
+				id: "cmd:toggle-html-preview",
+				kind: "command",
+				title: htmlPreviewOpen ? "Close HTML Live Preview" : "Open HTML Live Preview",
+				subtitle: "Preview HTML/CSS/JS blocks side-by-side in a sandboxed pane",
+				shortcut: displayShortcut(toggleHtmlPreviewShortcut),
+				icon: <Globe className="size-4 text-primary" />,
+				onSelect: () => toggleHtmlPreview(),
 			},
 			{
 				id: "cmd:voice-dictation",
@@ -622,8 +635,11 @@ export default function CommandPalette({
 		openSnippetsShortcut,
 		openDiffShortcut,
 		toggleSplitShortcut,
+		toggleHtmlPreviewShortcut,
 		splitTabId,
 		toggleSplit,
+		htmlPreviewOpen,
+		toggleHtmlPreview,
 		openedTabIds,
 		activeTabId,
 		addFile,

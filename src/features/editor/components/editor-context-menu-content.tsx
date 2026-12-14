@@ -19,6 +19,7 @@ import {
 	FileDiff,
 	FilePlus,
 	Fingerprint,
+	Globe,
 	Heading1,
 	Heading2,
 	Heading3,
@@ -76,6 +77,7 @@ import {
 	sortLines,
 } from "@/features/editor/lib/dev-utils";
 import { NOTE_TEMPLATES } from "@/features/editor/lib/slash-commands";
+import { useEditorStore } from "@/features/editor/store/editor.store";
 import { useFileContext } from "@/features/notes/providers/file-provider";
 import { useFileStore } from "@/features/notes/store/file.store";
 import { displayShortcut } from "@/features/settings/lib/shortcuts";
@@ -527,6 +529,11 @@ export default function EditorContextMenuContent({
 				<Code className="mr-2 size-3.5" />
 				Toggle Code Block
 				<ContextMenuShortcut>{formatShortcut("Mod+Alt+C")}</ContextMenuShortcut>
+			</ContextMenuItem>
+			<ContextMenuItem onClick={() => useEditorStore.getState().toggleHtmlPreview()}>
+				<Globe className="mr-2 size-3.5" />
+				Toggle HTML Live Preview
+				<ContextMenuShortcut>{formatShortcut("Mod+Alt+P")}</ContextMenuShortcut>
 			</ContextMenuItem>
 			<ContextMenuItem onClick={() => void handleCopyAsMarkdown()}>
 				<FileCode2 className="mr-2 size-3.5" />

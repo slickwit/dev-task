@@ -402,6 +402,12 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			return;
 		}
 
+		if (matchesShortcut(e, shortcuts.toggleHtmlPreview)) {
+			e.preventDefault();
+			useEditorStore.getState().toggleHtmlPreview();
+			return;
+		}
+
 		// Find & Find/Replace work inside the editor (skip when a modal dialog is open)
 		if (matchesShortcut(e, shortcuts.find) || matchesShortcut(e, shortcuts.findReplace)) {
 			const inDialog = e.target instanceof HTMLElement && Boolean(e.target.closest("[role='dialog']"));

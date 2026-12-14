@@ -22,6 +22,7 @@ export type ShortcutActionId
 		| "toggleEncrypt"
 		| "toggleSidebar"
 		| "toggleSplitView"
+		| "toggleHtmlPreview"
 		| "openDiffTool"
 		| "openSnippets"
 		| "openSettings";

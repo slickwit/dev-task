@@ -1,10 +1,11 @@
 import type { NodeViewProps } from "@tiptap/react";
 
 import { NodeViewContent, NodeViewWrapper } from "@tiptap/react";
-import { BookmarkPlus, Braces, Check, Copy, FileDiff } from "lucide-react";
+import { BookmarkPlus, Braces, Check, Copy, Eye, FileDiff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useDiffStore } from "@/features/diff/store/diff.store";
+import { useEditorStore } from "@/features/editor/store/editor.store";
 import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 
 // ----------------------------------------------------------------------
@@ -108,6 +109,17 @@ export default function CodeBlockComponent({
 				</select>
 
 				<div className="flex items-center gap-1">
+					{(currentLanguage === "html" || currentLanguage === "xml") && (
+						<button
+							type="button"
+							onClick={() => useEditorStore.getState().openHtmlPreview()}
+							title="Open Live HTML Preview"
+							className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-slate-300 transition-colors hover:bg-white/10 hover:text-white dark:text-muted-foreground dark:hover:bg-accent dark:hover:text-foreground"
+						>
+							<Eye className="size-3" />
+							<span>Preview</span>
+						</button>
+					)}
 					{canFormatJson && (
 						<button
 							type="button"

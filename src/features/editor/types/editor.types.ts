@@ -100,10 +100,14 @@ export interface EditorContextMenuContentProps {
 export interface IEditorStore {
 	editor: Editor | null;
 	splitTabId: string | null;
+	htmlPreviewOpen: boolean;
 	setEditor: (editor: Editor | null) => void;
 	openSplit: (fileId: string) => void;
 	closeSplit: () => void;
 	toggleSplit: (activeTabId: string | null, allOpenTabIds: string[], allFileIds: string[]) => void;
+	openHtmlPreview: () => void;
+	closeHtmlPreview: () => void;
+	toggleHtmlPreview: () => void;
 }
 
 export interface CachedTabState {

@@ -49,6 +49,7 @@ import { Tabs, TabsList } from "@/shared/ui/tabs";
 
 import EditorContextMenuContent from "./editor-context-menu-content";
 import FindReplaceBar from "./find-replace-bar";
+import HtmlPreviewPane from "./html-preview-pane";
 import EditorMenuBar from "./menu-bar";
 import SlashCommandMenu from "./slash-command-menu";
 import SplitEditorPane from "./split-editor-pane";
@@ -167,6 +168,7 @@ export default function Editor() {
 	const showWordCount = useSettingStore(state => state.showWordCount);
 	const setEditor = useEditorStore(state => state.setEditor);
 	const splitTabId = useEditorStore(state => state.splitTabId);
+	const htmlPreviewOpen = useEditorStore(state => state.htmlPreviewOpen);
 	const {
 		editorDetailOpen,
 		findBarOpen,
@@ -513,7 +515,11 @@ export default function Editor() {
 												<EditorContextMenuContent editor={editor} targetBlock={contextTargetBlock} />
 											</ContextMenu>
 										</div>
-										{splitTabId && <SplitEditorPane />}
+										{htmlPreviewOpen
+											? <HtmlPreviewPane />
+											: splitTabId
+												? <SplitEditorPane />
+												: null}
 									</div>
 									<EditorFooter editor={editor} showWordCount={showWordCount} />
 								</div>
