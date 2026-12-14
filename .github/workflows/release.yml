@@ -83,13 +83,21 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Configure Windows libclang
+        if: matrix.platform == 'windows-latest'
+        run: echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> $env:GITHUB_ENV
+
+      - name: Configure macOS libclang and CMake arch
+        if: matrix.platform == 'macos-latest'
+        run: |
+          echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" >> "$GITHUB_ENV"
+          echo "CMAKE_OSX_ARCHITECTURES=${{ matrix.cmake_osx_arch }}" >> "$GITHUB_ENV"
+
       - name: Build and upload Tauri bundles
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GGML_NATIVE: false
-          LIBCLANG_PATH: ${{ matrix.platform == 'windows-latest' && 'C:\Program Files\LLVM\bin' || '' }}
-          CMAKE_OSX_ARCHITECTURES: ${{ matrix.cmake_osx_arch }}
         with:
           tagName: v__VERSION__
           releaseName: DevTask~ v__VERSION__

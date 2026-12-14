@@ -2,6 +2,22 @@
 
 Pre-built installers are hosted on [GitHub Releases](https://github.com/slickwit/dev-task/releases) and built automatically by [.github/workflows/release.yml](../.github/workflows/release.yml) when a `v*` tag is pushed.
 
+## v3.7.1
+
+### Downloads
+
+| Platform | Architecture | Installer | Download |
+| --- | --- | --- | --- |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.7.1_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.7.1_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.7.1_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.7.1_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64.dmg) |
+
+### Highlights
+
+- **macOS CI Fix:** Resolved `coreaudio-sys` / `bindgen` `libclang.dylib` discovery failure on `macos-latest` runners by setting `LIBCLANG_PATH` per platform in `release.yml` instead of passing an empty string on macOS.
+- **Documentation:** Added **Project Structure** and **Contributing** guides to `README.md`.
+
 ## v3.7.0
 
 ### Downloads

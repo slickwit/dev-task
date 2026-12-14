@@ -2,7 +2,7 @@
 
 # DevTask~
 
-![Version](https://img.shields.io/badge/version-3.7.0-blue)
+![Version](https://img.shields.io/badge/version-3.7.1-blue)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 
@@ -28,14 +28,14 @@ With **DevTask~**, you get:
 
 ## Download
 
-Latest version: **`v3.7.0`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
+Latest version: **`v3.7.1`** — see all builds and release notes on the [GitHub Releases](https://github.com/slickwit/dev-task/releases) page (or [releases/README.md](./releases/README.md)).
 
 | Platform | Architecture | Installer | Download |
 | --- | --- | --- | --- |
-| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.7.0_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.7.0/dev-task_3.7.0_x64-setup.exe) |
-| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.7.0_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.7.0/dev-task_3.7.0_x64_en-US.msi) |
-| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.7.0_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.0/dev-task_3.7.0_aarch64.dmg) |
-| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.7.0_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.0/dev-task_3.7.0_x64.dmg) |
+| Windows | x64 (64-bit) | NSIS Setup (`.exe`) | [dev-task_3.7.1_x64-setup.exe](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64-setup.exe) |
+| Windows | x64 (64-bit) | MSI Installer (`.msi`) | [dev-task_3.7.1_x64_en-US.msi](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64_en-US.msi) |
+| macOS | Apple Silicon (`aarch64`) | Disk Image (`.dmg`) | [dev-task_3.7.1_aarch64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_aarch64.dmg) |
+| macOS | Intel (`x64`) | Disk Image (`.dmg`) | [dev-task_3.7.1_x64.dmg](https://github.com/slickwit/dev-task/releases/download/v3.7.1/dev-task_3.7.1_x64.dmg) |
 
 ## Roadmap & Features
 
@@ -57,36 +57,62 @@ Latest version: **`v3.7.0`** — see all builds and release notes on the [GitHub
 - [x] **Trash / Recently Deleted:** Soft-delete notes to Trash with 30-day retention, 1-click Restore, and safe Empty Trash.
 - [x] **Global Settings (`Ctrl+,`):** Centralized preferences for editor font size, code block font size, line height, default code language, spell check, word count footer, themes, and desktop behavior.
 
-## Run Locally
+## Project Structure
 
-1. **Clone the Repository:**
+DevTask~ is organized **by feature/domain** across both the React/TypeScript frontend and the Rust/Tauri backend. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the complete file map and IPC boundary table.
+
+```text
+dev-task/
+├── index.html, todo/, settings/, splashscreen/   # Multi-window HTML entrypoints
+├── src/
+│   ├── windows/                  # Dedicated React bootstraps (settings, todo)
+│   ├── shared/                   # Domain-agnostic UI primitives, hooks, types & helpers
+│   └── features/                 # Vertical feature slices (each owns api/, components/, lib/, store/, types/)
+│       ├── notes/                # Notes CRUD, tabs, search, trash, AES-256-GCM encryption, export/import
+│       ├── editor/               # TipTap editor, split pane, HTML live preview, slash commands, dev tools
+│       ├── voice/                # Native cpal + whisper-rs dictation, GGML model manager, cloud fallback
+│       ├── todos/                # Quick-add Todo dialog & always-on-top Todo window
+│       ├── snippets/             # Code Snippets Vault with {{variable}} interpolation
+│       ├── diff/                 # Offline Text & JSON Diff Tool
+│       ├── clipboard/            # Developer Clipboard History Ring (in-memory, secret filter)
+│       ├── settings/             # Settings window, schemas/sync, built-in & custom themes, shortcuts
+│       └── shell/                # Titlebar menubar, window controls, tray & splashscreen lifecycle
+└── src-tauri/src/
+    ├── models/                   # Managed Tauri state structs & voice model specs
+    ├── services/                 # Core Rust logic + unit tests (audio capture, whisper, crypto, clipboard, tray)
+    └── commands/                 # Thin #[tauri::command] IPC wrappers
+```
+
+## Contributing
+
+Contributions, bug reports, and feature ideas are welcome!
+
+### Prerequisites
+
+- **Node.js 22+** and **pnpm** (`corepack enable` or `npm i -g pnpm@8.13.1`) — always use `pnpm`, not `npm`
+- **Rust** via [rustup.rs](https://rustup.rs/)
+- **CMake + LLVM (`libclang`)** — required to compile `whisper-rs` (`whisper.cpp`) from source:
+  - **Windows:** `winget install Kitware.CMake LLVM.LLVM` and set `LIBCLANG_PATH=C:\Program Files\LLVM\bin`
+  - **macOS:** `xcode-select --install` and `brew install cmake`
+
+### Development Setup
 
 ```bash
 git clone https://github.com/slickwit/dev-task.git
 cd dev-task
-```
-
-2. **Install Rust (if not already installed):**
-
-```bash
-rustup --version
-```
-
-If `rustup` is not installed, install it from [rustup.rs](https://rustup.rs/).
-
-3. **Run the App in Development Mode:**
-
-```bash
 pnpm install
 pnpm tauri dev
 ```
 
-4. **Run Checks & Tests:**
+### Guidelines & Checks
+
+1. Follow the domain boundaries in [ARCHITECTURE.md](./ARCHITECTURE.md): keep raw `invoke()` / `listen()` calls inside `src/features/<domain>/api/*.api.ts` and exported types inside `types/*.types.ts`.
+2. Add or update unit tests alongside your changes (`*.test.ts` on the frontend, `#[cfg(test)]` in `src-tauri/src/services/*.rs`).
+3. Run all checks before opening a pull request:
 
 ```bash
-pnpm lint && pnpm types
-pnpm test
-pnpm build
+pnpm types && pnpm lint && pnpm test
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 ## Publishing a Release
@@ -94,8 +120,8 @@ pnpm build
 Installers for Windows and macOS are built automatically via GitHub Actions ([.github/workflows/release.yml](./.github/workflows/release.yml)) whenever a version tag is pushed:
 
 ```bash
-git tag v3.7.0
-git push origin v3.7.0
+git tag v3.7.1
+git push origin v3.7.1
 ```
 
 This creates a draft GitHub Release with all `.exe`, `.msi`, and `.dmg` installers attached for review before publishing.
