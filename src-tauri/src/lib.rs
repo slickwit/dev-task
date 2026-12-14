@@ -18,7 +18,7 @@ use commands::{
         vault_delete_folder, vault_export_decrypted_file, vault_export_encrypted_bundle,
         vault_finish_drop_upload, vault_get_snapshot, vault_get_status, vault_import_directory,
         vault_import_dropped_entries, vault_import_encrypted_bundle, vault_import_files,
-        vault_import_paths, vault_lock,
+        vault_import_paths, vault_import_workspace_backup, vault_lock,
         vault_open_file_location, vault_read_file_preview, vault_rename_folder,
         vault_reveal_encrypted_storage, vault_unlock, vault_verify_auth,
         vault_write_workspace_backup,
@@ -191,7 +191,8 @@ pub fn run() {
             vault_reveal_encrypted_storage,
             vault_export_encrypted_bundle,
             vault_write_workspace_backup,
-            vault_import_encrypted_bundle
+            vault_import_encrypted_bundle,
+            vault_import_workspace_backup
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

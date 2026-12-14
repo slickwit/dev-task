@@ -73,3 +73,8 @@ export interface VaultExportProgress {
 	stage: string;
 	fileName: string | null;
 }
+
+export interface NativeBackupImportResult {
+	workspaceJson: string;
+	importedVaultFiles: number;
+}

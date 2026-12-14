@@ -120,6 +120,13 @@ pub struct VaultExportProgress {
     pub file_name: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeBackupImportResult {
+    pub workspace_json: String,
+    pub imported_vault_files: usize,
+}
+
 pub fn vault_root_dir(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("key-vault")
 }
@@ -1254,6 +1261,82 @@ pub fn import_encrypted_bundle(
 
     save_index(root, &bundle.index)?;
     get_status(root, state)
+}
+
+pub fn import_workspace_backup_native<F>(
+    root: &Path,
+    state: &VaultSessionState,
+    source_path: &Path,
+    mut on_progress: F,
+) -> Result<NativeBackupImportResult, String>
+where
+    F: FnMut(VaultExportProgress),
+{
+    use std::io::BufReader;
+
+    on_progress(VaultExportProgress {
+        current: 0,
+        total: 1,
+        stage: "reading".to_string(),
+        file_name: None,
+    });
+
+    let file = fs::File::open(source_path)
+        .map_err(|e| format!("Failed to open backup file: {e}"))?;
+    let reader = BufReader::with_capacity(256 * 1024, file);
+    let mut value: serde_json::Value = serde_json::from_reader(reader)
+        .map_err(|_| "Selected file is not valid JSON.".to_string())?;
+
+    let obj = value
+        .as_object_mut()
+        .ok_or_else(|| "File does not match the DevTask~ backup format.".to_string())?;
+
+    let mut imported_vault_files = 0usize;
+    if let Some(vault_val) = obj.remove("keyVault") {
+        if !vault_val.is_null() {
+            let bundle: VaultExportBundle = serde_json::from_value(vault_val)
+                .map_err(|_| "Backup contains an invalid Key Vault section.".to_string())?;
+
+            let _ = lock_vault(root, state)?;
+            ensure_vault_dirs(root)?;
+
+            let total = bundle.index.files.len().max(1);
+            for (idx, entry) in bundle.index.files.iter().enumerate() {
+                on_progress(VaultExportProgress {
+                    current: idx + 1,
+                    total,
+                    stage: "vault".to_string(),
+                    file_name: Some(entry.name.clone()),
+                });
+                let encoded = bundle.blobs.get(&entry.id).ok_or_else(|| {
+                    format!("Backup is missing encrypted blob for '{}'.", entry.name)
+                })?;
+                let bytes = BASE64.decode(encoded).map_err(|_| {
+                    format!("Invalid encrypted blob encoding for '{}'.", entry.name)
+                })?;
+                let dest = blob_path(root, &entry.id)?;
+                fs::write(&dest, bytes)
+                    .map_err(|e| format!("Failed to restore vault file '{}': {e}", entry.name))?;
+                imported_vault_files += 1;
+            }
+            save_index(root, &bundle.index)?;
+        }
+    }
+
+    let workspace_json = serde_json::to_string(&value)
+        .map_err(|e| format!("Failed to serialize workspace data: {e}"))?;
+
+    on_progress(VaultExportProgress {
+        current: 1,
+        total: 1,
+        stage: "done".to_string(),
+        file_name: None,
+    });
+
+    Ok(NativeBackupImportResult {
+        workspace_json,
+        imported_vault_files,
+    })
 }
 
 #[cfg(test)]

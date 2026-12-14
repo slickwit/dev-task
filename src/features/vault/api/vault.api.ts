@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import type {
 	DroppedVaultFile,
+	NativeBackupImportResult,
 	VaultAuthMode,
 	VaultExportBundle,
 	VaultExportProgress,
@@ -215,6 +216,22 @@ export async function onVaultExportProgress(
 		return () => {};
 	}
 	return listen<VaultExportProgress>("vault://export-progress", event => handler(event.payload));
+}
+
+export async function importWorkspaceBackupNative(
+	sourcePath: string,
+): Promise<NativeBackupImportResult> {
+	requireTauri();
+	return invoke<NativeBackupImportResult>("vault_import_workspace_backup", { sourcePath });
+}
+
+export async function onVaultImportProgress(
+	handler: (progress: VaultExportProgress) => void,
+): Promise<() => void> {
+	if (!isTauri()) {
+		return () => {};
+	}
+	return listen<VaultExportProgress>("vault://import-progress", event => handler(event.payload));
 }
 
 export async function importVaultEncryptedBundle(bundle: VaultExportBundle): Promise<VaultStatus> {

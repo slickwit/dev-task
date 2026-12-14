@@ -1,8 +1,9 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import * as React from "react";
 
 import type { IFileContext, TFile } from "@/features/notes/types/notes.types";
+import type { VaultExportProgress } from "@/features/vault/types/vault.types";
 import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import {
@@ -35,6 +36,7 @@ import SnippetsDialog from "@/features/snippets/components/snippets-dialog";
 import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import QuickAddTodo from "@/features/todos/components/quick-add-todo";
 import TodoSyncConflictDialog from "@/features/todos/components/todo-sync-conflict-dialog";
+import { onVaultImportProgress } from "@/features/vault/api/vault.api";
 import KeyVaultDialog from "@/features/vault/components/key-vault-dialog";
 import { useVaultUiStore } from "@/features/vault/store/vault.store";
 import { onVoiceToggleShortcut } from "@/features/voice/api/voice.api";
@@ -74,6 +76,34 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const quickAddTodoDialog = useBoolean(false);
 	const keyVaultOpen = useVaultUiStore(state => state.keyVaultOpen);
 	const closeKeyVault = useVaultUiStore(state => state.closeKeyVault);
+	const [importProgress, setImportProgress] = React.useState<VaultExportProgress | null>(null);
+
+	React.useEffect(() => {
+		let unlisten: (() => void) | undefined;
+		let disposed = false;
+		void onVaultImportProgress((progress) => {
+			if (disposed) {
+				return;
+			}
+			if (progress.stage === "done") {
+				setImportProgress(null);
+			}
+			else {
+				setImportProgress(progress);
+			}
+		}).then((fn) => {
+			if (disposed) {
+				fn();
+			}
+			else {
+				unlisten = fn;
+			}
+		});
+		return () => {
+			disposed = true;
+			unlisten?.();
+		};
+	}, []);
 
 	const openFindBar = React.useCallback((withReplace = false) => {
 		setFindBarOpen(true);
@@ -607,7 +637,40 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onSaveAndClose={handleSaveAndClose}
 				onCloseWithoutSaving={handleCloseWithoutSaving}
 			/>
-			{toast && (
+			{importProgress && (
+				<div
+					role="status"
+					aria-live="polite"
+					className="fixed right-4 bottom-8 z-50 w-72 space-y-1.5 rounded-md border border-emerald-500/40 bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg"
+				>
+					<div className="flex items-center justify-between gap-2">
+						<span className="flex min-w-0 items-center gap-2">
+							<Loader2 className="size-3.5 shrink-0 animate-spin text-emerald-500" />
+							<span className="truncate">
+								{importProgress.fileName
+									? `Restoring ${importProgress.current}/${importProgress.total}: ${importProgress.fileName}`
+									: "Reading workspace backup…"}
+							</span>
+						</span>
+						{importProgress.total > 0 && importProgress.stage === "vault" && (
+							<span className="shrink-0 font-mono text-[11px] text-emerald-500">
+								{Math.min(100, Math.round((importProgress.current / importProgress.total) * 100))}%
+							</span>
+						)}
+					</div>
+					{importProgress.total > 0 && importProgress.stage === "vault" && (
+						<div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-500/20">
+							<div
+								className="h-full bg-emerald-500 transition-all duration-150"
+								style={{
+									width: `${Math.min(100, Math.round((importProgress.current / importProgress.total) * 100))}%`,
+								}}
+							/>
+						</div>
+					)}
+				</div>
+			)}
+			{toast && !importProgress && (
 				<div
 					role="status"
 					aria-live="polite"

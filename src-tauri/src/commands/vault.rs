@@ -5,8 +5,8 @@ use crate::{
     models::app_state::VaultSessionState,
     services::{
         vault_service::{
-            self, DroppedVaultFile, VaultAuthMode, VaultExportBundle, VaultFileEntry,
-            VaultFilePreview, VaultFolder, VaultSnapshot, VaultStatus,
+            self, DroppedVaultFile, NativeBackupImportResult, VaultAuthMode, VaultExportBundle,
+            VaultFileEntry, VaultFilePreview, VaultFolder, VaultSnapshot, VaultStatus,
         },
         window_service::open_vault_window,
     },
@@ -381,4 +381,29 @@ pub async fn vault_import_encrypted_bundle(
 ) -> Result<VaultStatus, String> {
     let root = resolve_vault_root(&app)?;
     vault_service::import_encrypted_bundle(&root, &state, bundle)
+}
+
+#[tauri::command]
+pub async fn vault_import_workspace_backup(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    source_path: String,
+) -> Result<NativeBackupImportResult, String> {
+    let root = resolve_vault_root(&app)?;
+    let emit_handle = app.clone();
+    // Lock any active vault session before spawning blocking restore
+    let _ = vault_service::lock_vault(&root, &state);
+    tauri::async_runtime::spawn_blocking(move || {
+        let temp_state = VaultSessionState::default();
+        vault_service::import_workspace_backup_native(
+            &root,
+            &temp_state,
+            std::path::Path::new(&source_path),
+            move |progress| {
+                let _ = emit_handle.emit("vault://import-progress", progress);
+            },
+        )
+    })
+    .await
+    .map_err(|e| format!("Backup import task failed: {e}"))?
 }

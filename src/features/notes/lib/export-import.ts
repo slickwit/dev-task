@@ -19,6 +19,7 @@ import { todoItemSchema, useTodoStore } from "@/features/todos/store/todo.store"
 import {
 	getVaultStatus,
 	importVaultEncryptedBundle,
+	importWorkspaceBackupNative,
 	writeWorkspaceBackupStreaming,
 } from "@/features/vault/api/vault.api";
 import { vaultExportBundleSchema } from "@/features/vault/types/vault.types";
@@ -712,6 +713,7 @@ export async function exportSelectedAsMarkdown(
 export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 	try {
 		let rawJson: string | null = null;
+		let importedVaultFiles = 0;
 
 		if (isTauri()) {
 			const selected = await openDialog({
@@ -727,7 +729,9 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 			if (!selected || Array.isArray(selected)) {
 				return { ok: false, message: "", cancelled: true };
 			}
-			rawJson = await readTextFile(selected);
+			const nativeRes = await importWorkspaceBackupNative(selected);
+			rawJson = nativeRes.workspaceJson;
+			importedVaultFiles = nativeRes.importedVaultFiles;
 		}
 		else {
 			const picked = await pickFilesInBrowser(".json", false);
@@ -758,9 +762,9 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 		const importedSnippets = parsed.data.snippets?.length
 			? await useSnippetStore.getState().importSnippets(parsed.data.snippets)
 			: 0;
-		const importedVaultFiles = parsed.data.keyVault && isTauri()
-			? (await importVaultEncryptedBundle(parsed.data.keyVault)).fileCount
-			: 0;
+		if (importedVaultFiles === 0 && parsed.data.keyVault && isTauri()) {
+			importedVaultFiles = (await importVaultEncryptedBundle(parsed.data.keyVault)).fileCount;
+		}
 
 		return {
 			ok: true,
