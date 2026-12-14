@@ -309,9 +309,6 @@ fn run_local_whisper_pass(
         }
     }
 
-    let abort_cancel = Arc::clone(cancel_flag);
-    params.set_abort_callback_safe(move || abort_cancel.load(Ordering::Relaxed));
-
     if let Err(err) = state.full(params, samples) {
         if cancel_flag.load(Ordering::Relaxed) {
             return Ok(String::new());
