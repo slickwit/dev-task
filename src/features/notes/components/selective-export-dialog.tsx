@@ -18,6 +18,7 @@ import { exportSelectedAsJson, exportSelectedAsMarkdown } from "@/features/notes
 import { getFileDisplayName } from "@/features/notes/lib/file-display";
 import { useFileStore } from "@/features/notes/store/file.store";
 import { useTodoStore } from "@/features/todos/store/todo.store";
+import { getVaultStatus } from "@/features/vault/api/vault.api";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -55,6 +56,8 @@ export default function SelectiveExportDialog({
 	const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
 	const [selectedTodoIndices, setSelectedTodoIndices] = useState<Set<number>>(new Set());
 	const [todosExpanded, setTodosExpanded] = useState(false);
+	const [includeKeyVault, setIncludeKeyVault] = useState(true);
+	const [vaultFileCount, setVaultFileCount] = useState(0);
 	const [exporting, setExporting] = useState(false);
 
 	const validTodoEntries = useMemo(
@@ -75,6 +78,15 @@ export default function SelectiveExportDialog({
 		setExporting(false);
 		setSelectedFileIds(new Set(files.map(f => f.id)));
 		setSelectedTodoIndices(new Set(validTodoEntries.map(e => e.index)));
+		void getVaultStatus()
+			.then((status) => {
+				setVaultFileCount(status.fileCount);
+				setIncludeKeyVault(status.fileCount > 0);
+			})
+			.catch(() => {
+				setVaultFileCount(0);
+				setIncludeKeyVault(false);
+			});
 	}, [open, files, validTodoEntries]);
 
 	const unlockedSet = useMemo(() => new Set(unlockedFileIds), [unlockedFileIds]);
@@ -163,7 +175,11 @@ export default function SelectiveExportDialog({
 		}
 		setExporting(true);
 		const feedback = format === "json"
-			? await exportSelectedAsJson(effectiveSelectedFiles, effectiveSelectedTodos)
+			? await exportSelectedAsJson(
+					effectiveSelectedFiles,
+					effectiveSelectedTodos,
+					includeKeyVault && vaultFileCount > 0,
+				)
 			: await exportSelectedAsMarkdown(effectiveSelectedFiles, effectiveSelectedTodos);
 		setExporting(false);
 
@@ -173,7 +189,9 @@ export default function SelectiveExportDialog({
 		}
 	};
 
-	const canExport = effectiveSelectedFiles.length > 0 || effectiveSelectedTodos.length > 0;
+	const canExport = effectiveSelectedFiles.length > 0
+		|| effectiveSelectedTodos.length > 0
+		|| (format === "json" && includeKeyVault && vaultFileCount > 0);
 
 	return (
 		<Dialog
@@ -382,6 +400,28 @@ export default function SelectiveExportDialog({
 							</div>
 						)}
 					</div>
+
+					{format === "json" && (
+						<div className="rounded-md border bg-muted/15 px-2.5 py-2">
+							<label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-foreground">
+								<span className="flex items-center gap-2">
+									<Checkbox
+										checked={includeKeyVault && vaultFileCount > 0}
+										disabled={vaultFileCount === 0}
+										onCheckedChange={checked => setIncludeKeyVault(Boolean(checked))}
+									/>
+									<span>
+										Include Encrypted Key Vault ({vaultFileCount} file{vaultFileCount === 1
+											? ""
+											: "s"})
+									</span>
+								</span>
+								<span className="text-[10px] font-normal text-muted-foreground">
+									Encrypted blobs
+								</span>
+							</label>
+						</div>
+					)}
 				</div>
 
 				<DialogFooter className="flex-row items-center justify-between gap-2 pt-1 sm:justify-between">

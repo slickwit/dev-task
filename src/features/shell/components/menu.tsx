@@ -38,6 +38,7 @@ import AboutDialog from "@/features/shell/components/about-dialog";
 import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { openTodoWindow } from "@/features/todos/api/todos.api";
 import { useTodoStore } from "@/features/todos/store/todo.store";
+import { useVaultUiStore } from "@/features/vault/store/vault.store";
 import { useVoiceStore } from "@/features/voice/store/voice.store";
 import { useBoolean } from "@/shared/hooks/use-boolean";
 import { formatShortcut, getAppWindow } from "@/shared/lib/tauri";
@@ -625,6 +626,12 @@ export default function Menu({ sidebarOpen = true, onToggleSidebar }: MenuProps)
 								>
 									Snippets Vault
 									<MenubarShortcut>{displayShortcut(shortcuts.openSnippets)}</MenubarShortcut>
+								</MenubarItem>
+								<MenubarItem
+									className="text-xs"
+									onClick={() => useVaultUiStore.getState().openKeyVault()}
+								>
+									Key Vault (Encrypted Files)
 								</MenubarItem>
 								<MenubarItem
 									className="text-xs"

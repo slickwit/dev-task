@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { TFile, TWorkspaceBackup } from "@/features/notes/types/notes.types";
 import type { TSnippet } from "@/features/snippets/types/snippets.types";
 import type { TTodoItem } from "@/features/todos/types/todos.types";
+import type { VaultExportBundle } from "@/features/vault/types/vault.types";
 import type { ExportImportFeedback } from "@/shared/types/shared.types";
 
 import { useEditorStore } from "@/features/editor/store/editor.store";
@@ -15,6 +16,8 @@ import { extractPlainTextFromHtml, getFileDisplayName, MAX_FILE_NAME_LENGTH, tru
 import { fileSchema, prepareFilesForDisk, selectActiveTab, useFileStore } from "@/features/notes/store/file.store";
 import { snippetSchema, useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { todoItemSchema, useTodoStore } from "@/features/todos/store/todo.store";
+import { exportVaultEncryptedBundle, importVaultEncryptedBundle } from "@/features/vault/api/vault.api";
+import { vaultExportBundleSchema } from "@/features/vault/types/vault.types";
 
 // ----------------------------------------------------------------------
 
@@ -25,6 +28,7 @@ export const workspaceBackupSchema = z.object({
 	files: z.array(fileSchema),
 	todos: z.array(todoItemSchema),
 	snippets: z.array(snippetSchema).optional(),
+	keyVault: vaultExportBundleSchema.nullable().optional(),
 });
 
 export function sanitizeFilename(name: string, fallback = "untitled"): string {
@@ -405,6 +409,7 @@ export function serializeWorkspaceBackup(
 	files: TFile[],
 	todos: TTodoItem[],
 	snippets: TSnippet[] = useSnippetStore.getState().snippets,
+	keyVault: VaultExportBundle | null = null,
 ): string {
 	const payload: TWorkspaceBackup = {
 		app: "dev-task",
@@ -413,6 +418,9 @@ export function serializeWorkspaceBackup(
 		files: prepareFilesForDisk(files),
 		todos,
 		snippets,
+		...(keyVault
+			? { keyVault }
+			: {}),
 	};
 	return JSON.stringify(payload, null, 2);
 }
@@ -574,9 +582,14 @@ export async function exportWorkspaceBackup(): Promise<ExportImportFeedback> {
 export async function exportSelectedAsJson(
 	selectedFiles: TFile[],
 	selectedTodos: TTodoItem[],
+	includeKeyVault = true,
 ): Promise<ExportImportFeedback> {
-	if (selectedFiles.length === 0 && selectedTodos.length === 0) {
-		return { ok: false, message: "Select at least one note or todo to export." };
+	const keyVaultBundle = includeKeyVault
+		? await exportVaultEncryptedBundle().catch(() => null)
+		: null;
+
+	if (selectedFiles.length === 0 && selectedTodos.length === 0 && !keyVaultBundle) {
+		return { ok: false, message: "Select at least one note, todo, or Key Vault to export." };
 	}
 
 	await useFileStore.getState().flushPendingSave();
@@ -584,7 +597,12 @@ export async function exportSelectedAsJson(
 	const freshFiles = selectedFiles
 		.map(f => latestById.get(f.id) ?? f);
 
-	const json = serializeWorkspaceBackup(freshFiles, selectedTodos);
+	const json = serializeWorkspaceBackup(
+		freshFiles,
+		selectedTodos,
+		useSnippetStore.getState().snippets,
+		keyVaultBundle,
+	);
 	const dateStamp = new Date().toISOString().slice(0, 10);
 	const defaultName = `dev-task-backup-${dateStamp}.json`;
 
@@ -727,6 +745,9 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 		const importedSnippets = parsed.data.snippets?.length
 			? await useSnippetStore.getState().importSnippets(parsed.data.snippets)
 			: 0;
+		const importedVaultFiles = parsed.data.keyVault && isTauri()
+			? (await importVaultEncryptedBundle(parsed.data.keyVault)).fileCount
+			: 0;
 
 		return {
 			ok: true,
@@ -735,7 +756,11 @@ export async function importWorkspaceBackup(): Promise<ExportImportFeedback> {
 				: "s"}, ${addedTodos} todo${addedTodos === 1
 				? ""
 				: "s"}${importedSnippets > 0
-				? `, and ${importedSnippets} snippet${importedSnippets === 1
+				? `, ${importedSnippets} snippet${importedSnippets === 1
+					? ""
+					: "s"}`
+				: ""}${importedVaultFiles > 0
+				? `, and ${importedVaultFiles} Key Vault file${importedVaultFiles === 1
 					? ""
 					: "s"}`
 				: ""}`,

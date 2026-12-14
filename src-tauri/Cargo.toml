@@ -1,6 +1,6 @@
 [package]
 name = "dev-task"
-version = "3.7.2"
+version = "3.8.0"
 description = "A desktop application built with the Tauri framework, leveraging React, Shadcn, and Rust. It was created to help developers keep track of their notes and code snippets efficiently."
 authors = ["Kenneth Ryan Dy"]
 edition = "2021"
@@ -48,3 +48,6 @@ whisper-rs = { version = "0.16", features = ["metal"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 whisper-rs = "0.16"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.58", features = ["Security_Credentials_UI", "Foundation"] }

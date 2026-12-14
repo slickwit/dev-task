@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Coffee, File, FilePlus, Lock, LockOpen, Pencil, Pin, PinOff, Plus, Search, Tag, Trash2, X } from "lucide-react";
+import { Coffee, File, FilePlus, Lock, LockOpen, Pencil, Pin, PinOff, Plus, Search, ShieldCheck, Tag, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { TFile } from "@/features/notes/store/file.store";
@@ -10,6 +10,7 @@ import { getFileDisplayName } from "@/features/notes/lib/file-display";
 import { getTagBadgeClass, getTagDotClass } from "@/features/notes/lib/tags";
 import { useFileContext } from "@/features/notes/providers/file-provider";
 import { useFileStore } from "@/features/notes/store/file.store";
+import { useVaultUiStore } from "@/features/vault/store/vault.store";
 import { useBoolean } from "@/shared/hooks/use-boolean";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -438,7 +439,16 @@ export default function AppSidebar() {
 						</ContextMenuItem>
 					</ContextMenuContent>
 				</ContextMenu>
-				<SidebarFooter className="border-t border-sidebar-border/70 p-1.5">
+				<SidebarFooter className="gap-1 border-t border-sidebar-border/70 p-1.5">
+					<button
+						type="button"
+						onClick={() => useVaultUiStore.getState().openKeyVault()}
+						className="flex w-full items-center justify-center gap-1.5 rounded-md border border-sidebar-border/60 bg-sidebar-accent/40 px-2 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-sidebar-accent"
+						title="Open encrypted Key Vault for .pem, SSH, and recovery files"
+					>
+						<ShieldCheck className="size-3.5 text-emerald-500" />
+						<span>Key Vault</span>
+					</button>
 					<button
 						type="button"
 						onClick={() => void handleOpenExternalLink()}

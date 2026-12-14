@@ -11,6 +11,7 @@ use sha2::Sha256;
 const PAYLOAD_PREFIX: &str = "devtask-enc:v2:";
 const NATIVE_V1_PREFIX: &str = "devtask-enc:v1:";
 const WEB_V1_PREFIX: &str = "devtask-enc-web:v1:";
+const VAULT_FILE_MAGIC: &[u8; 8] = b"DTVAULT1";
 const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 12;
 const KEY_LEN: usize = 32;
@@ -165,6 +166,64 @@ pub fn decrypt_text(payload: &str, password: &str) -> Result<String, String> {
         .map_err(|_| "Decrypted note is not valid UTF-8.".to_string())
 }
 
+/// Encrypts arbitrary binary bytes into a compact `DTVAULT1 || salt || nonce || ciphertext` blob
+/// using Argon2id + AES-256-GCM.
+pub fn encrypt_bytes(plaintext: &[u8], password: &str) -> Result<Vec<u8>, String> {
+    if password.is_empty() {
+        return Err("Password cannot be empty.".to_string());
+    }
+
+    let mut salt = [0u8; SALT_LEN];
+    let mut nonce_bytes = [0u8; NONCE_LEN];
+    OsRng.fill_bytes(&mut salt);
+    OsRng.fill_bytes(&mut nonce_bytes);
+
+    let key = derive_argon2_key(password, &salt)?;
+    let cipher = Aes256Gcm::new_from_slice(&key)
+        .map_err(|_| "Failed to initialize encryption cipher.".to_string())?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let ciphertext = cipher
+        .encrypt(nonce, plaintext)
+        .map_err(|_| "Failed to encrypt vault file.".to_string())?;
+
+    let mut out = Vec::with_capacity(VAULT_FILE_MAGIC.len() + SALT_LEN + NONCE_LEN + ciphertext.len());
+    out.extend_from_slice(VAULT_FILE_MAGIC);
+    out.extend_from_slice(&salt);
+    out.extend_from_slice(&nonce_bytes);
+    out.extend_from_slice(&ciphertext);
+    Ok(out)
+}
+
+/// Decrypts a binary `DTVAULT1` vault blob produced by [`encrypt_bytes`].
+pub fn decrypt_bytes(blob: &[u8], password: &str) -> Result<Vec<u8>, String> {
+    if password.is_empty() {
+        return Err("Password cannot be empty.".to_string());
+    }
+
+    let header_len = VAULT_FILE_MAGIC.len() + SALT_LEN + NONCE_LEN;
+    if blob.len() <= header_len || &blob[..VAULT_FILE_MAGIC.len()] != VAULT_FILE_MAGIC {
+        return Err("Unsupported or corrupted vault file format.".to_string());
+    }
+
+    let salt_start = VAULT_FILE_MAGIC.len();
+    let nonce_start = salt_start + SALT_LEN;
+    let cipher_start = nonce_start + NONCE_LEN;
+
+    let salt = &blob[salt_start..nonce_start];
+    let nonce_bytes = &blob[nonce_start..cipher_start];
+    let ciphertext = &blob[cipher_start..];
+
+    let key = derive_argon2_key(password, salt)?;
+    let cipher = Aes256Gcm::new_from_slice(&key)
+        .map_err(|_| "Failed to initialize decryption cipher.".to_string())?;
+    let nonce = Nonce::from_slice(nonce_bytes);
+
+    cipher
+        .decrypt(nonce, ciphertext)
+        .map_err(|_| "Incorrect password or corrupted vault file.".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,5 +301,17 @@ mod tests {
             decrypt_text(browser_v1, "fixture-password").unwrap(),
             "<p>shared format 🔐</p>"
         );
+    }
+
+    #[test]
+    fn round_trips_binary_vault_bytes() {
+        let payload = b"-----BEGIN OPENSSH PRIVATE KEY-----\n\x00\x01\x02\xffbinary-tail";
+        let encrypted = encrypt_bytes(payload, "vault-pass-123").expect("encryption should succeed");
+        assert!(encrypted.starts_with(VAULT_FILE_MAGIC));
+        assert!(!encrypted.windows(7).any(|w| w == b"OPENSSH"));
+
+        let decrypted = decrypt_bytes(&encrypted, "vault-pass-123").expect("decryption should succeed");
+        assert_eq!(decrypted, payload);
+        assert!(decrypt_bytes(&encrypted, "wrong-pass").is_err());
     }
 }

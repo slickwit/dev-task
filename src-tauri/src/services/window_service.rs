@@ -97,6 +97,31 @@ pub fn open_settings_window(app: &tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+pub fn open_vault_window(app: &tauri::AppHandle) -> Result<(), String> {
+    if let Some(webview) = app.get_webview_window("vault") {
+        let _ = webview.unminimize();
+        let _ = webview.show();
+        webview.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+
+    let webview = tauri::WebviewWindowBuilder::new(
+        app,
+        "vault",
+        tauri::WebviewUrl::App("vault/index.html".into()),
+    )
+    .title("Key Vault - DevTask~")
+    .inner_size(880.0, 600.0)
+    .min_inner_size(640.0, 460.0)
+    .decorations(false)
+    .center()
+    .build()
+    .map_err(|e| e.to_string())?;
+
+    webview.set_focus().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn quit_application(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<AppTrayState>() {
         state.is_quitting.store(true, Ordering::Relaxed);
@@ -106,6 +131,9 @@ pub fn quit_application(app: &tauri::AppHandle) {
     }
     if let Some(settings_window) = app.get_webview_window("settings") {
         let _ = settings_window.destroy();
+    }
+    if let Some(vault_window) = app.get_webview_window("vault") {
+        let _ = vault_window.destroy();
     }
     app.exit(0);
 }

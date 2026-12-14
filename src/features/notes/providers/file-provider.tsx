@@ -35,6 +35,8 @@ import SnippetsDialog from "@/features/snippets/components/snippets-dialog";
 import { useSnippetStore } from "@/features/snippets/store/snippet.store";
 import QuickAddTodo from "@/features/todos/components/quick-add-todo";
 import TodoSyncConflictDialog from "@/features/todos/components/todo-sync-conflict-dialog";
+import KeyVaultDialog from "@/features/vault/components/key-vault-dialog";
+import { useVaultUiStore } from "@/features/vault/store/vault.store";
 import { onVoiceToggleShortcut } from "@/features/voice/api/voice.api";
 import VoiceInitDialog from "@/features/voice/components/voice-init-dialog";
 import { useVoiceDictation } from "@/features/voice/hooks/use-voice-dictation";
@@ -70,6 +72,8 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 	const [findBarOpen, setFindBarOpen] = React.useState(false);
 	const [findShowReplace, setFindShowReplace] = React.useState(false);
 	const quickAddTodoDialog = useBoolean(false);
+	const keyVaultOpen = useVaultUiStore(state => state.keyVaultOpen);
+	const closeKeyVault = useVaultUiStore(state => state.closeKeyVault);
 
 	const openFindBar = React.useCallback((withReplace = false) => {
 		setFindBarOpen(true);
@@ -581,6 +585,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 				onNotify={notify}
 			/>
 			<SnippetsDialog onNotify={notify} />
+			<KeyVaultDialog open={keyVaultOpen} onClose={closeKeyVault} onNotify={notify} />
 			<DiffDialog />
 			<ClipboardRingDialog onNotify={notify} />
 			<VoiceInitDialog

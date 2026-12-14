@@ -1,0 +1,213 @@
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+
+use crate::{
+    models::app_state::VaultSessionState,
+    services::{
+        vault_service::{
+            self, VaultAuthMode, VaultExportBundle, VaultFileEntry, VaultFilePreview, VaultFolder,
+            VaultSnapshot, VaultStatus,
+        },
+        window_service::open_vault_window,
+    },
+};
+
+#[tauri::command]
+pub async fn vault_create_window(app: AppHandle) -> Result<(), String> {
+    open_vault_window(&app)
+}
+
+fn resolve_vault_root(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data directory: {e}"))?;
+    Ok(vault_service::vault_root_dir(&data_dir))
+}
+
+#[tauri::command]
+pub async fn vault_get_status(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+) -> Result<VaultStatus, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::get_status(&root, &state)
+}
+
+#[tauri::command]
+pub async fn vault_unlock(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    password: Option<String>,
+) -> Result<VaultSnapshot, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::unlock_vault(&root, &state, password)
+}
+
+#[tauri::command]
+pub async fn vault_lock(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+) -> Result<VaultStatus, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::lock_vault(&root, &state)
+}
+
+#[tauri::command]
+pub async fn vault_get_snapshot(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+) -> Result<VaultSnapshot, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::get_snapshot(&root, &state)
+}
+
+#[tauri::command]
+pub async fn vault_change_auth_mode(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    new_mode: VaultAuthMode,
+    new_password: Option<String>,
+) -> Result<VaultStatus, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::change_auth_mode(&root, &state, new_mode, new_password)
+}
+
+#[tauri::command]
+pub async fn vault_create_folder(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    name: String,
+    parent_id: Option<String>,
+) -> Result<VaultFolder, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::create_folder(&root, &state, name, parent_id)
+}
+
+#[tauri::command]
+pub async fn vault_rename_folder(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    id: String,
+    name: String,
+) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::rename_folder(&root, &state, id, name)
+}
+
+#[tauri::command]
+pub async fn vault_delete_folder(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    id: String,
+) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::delete_folder(&root, &state, id)
+}
+
+#[tauri::command]
+pub async fn vault_import_files(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    paths: Vec<String>,
+    folder_id: Option<String>,
+) -> Result<Vec<VaultFileEntry>, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::import_files(&root, &state, paths, folder_id)
+}
+
+#[tauri::command]
+pub async fn vault_import_directory(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    dir_path: String,
+    parent_folder_id: Option<String>,
+) -> Result<VaultSnapshot, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::import_directory(&root, &state, dir_path, parent_folder_id)
+}
+
+#[tauri::command]
+pub async fn vault_import_paths(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    paths: Vec<String>,
+    parent_folder_id: Option<String>,
+) -> Result<VaultSnapshot, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::import_paths(&root, &state, paths, parent_folder_id)
+}
+
+#[tauri::command]
+pub async fn vault_read_file_preview(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    id: String,
+) -> Result<VaultFilePreview, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::read_file_text_preview(&root, &state, id)
+}
+
+#[tauri::command]
+pub async fn vault_export_decrypted_file(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    id: String,
+    dest_path: String,
+) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::export_decrypted_file(&root, &state, id, dest_path)
+}
+
+#[tauri::command]
+pub async fn vault_delete_file(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    id: String,
+) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::delete_file(&root, &state, id)
+}
+
+#[tauri::command]
+pub async fn vault_open_file_location(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    file_id: Option<String>,
+    folder_id: Option<String>,
+) -> Result<String, String> {
+    let root = resolve_vault_root(&app)?;
+    let target = vault_service::prepare_unlocked_file_location(&root, &state, file_id, folder_id)?;
+    app.opener()
+        .reveal_item_in_dir(&target)
+        .map_err(|e| format!("Failed to open file location: {e}"))?;
+    Ok(target)
+}
+
+#[tauri::command]
+pub async fn vault_reveal_encrypted_storage(app: AppHandle) -> Result<(), String> {
+    let root = resolve_vault_root(&app)?;
+    std::fs::create_dir_all(&root)
+        .map_err(|e| format!("Failed to access vault directory: {e}"))?;
+    app.opener()
+        .open_path(root.to_string_lossy().to_string(), None::<&str>)
+        .map_err(|e| format!("Failed to open encrypted storage folder: {e}"))
+}
+
+#[tauri::command]
+pub async fn vault_export_encrypted_bundle(
+    app: AppHandle,
+) -> Result<Option<VaultExportBundle>, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::export_encrypted_bundle(&root)
+}
+
+#[tauri::command]
+pub async fn vault_import_encrypted_bundle(
+    app: AppHandle,
+    state: State<'_, VaultSessionState>,
+    bundle: VaultExportBundle,
+) -> Result<VaultStatus, String> {
+    let root = resolve_vault_root(&app)?;
+    vault_service::import_encrypted_bundle(&root, &state, bundle)
+}

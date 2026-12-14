@@ -69,6 +69,7 @@ import { useSettingStore } from "@/features/settings/store/setting.store";
 import { hideMainWindow } from "@/features/shell/api/shell.api";
 import { sortSnippets, useSnippetStore } from "@/features/snippets/store/snippet.store";
 import { openTodoWindow } from "@/features/todos/api/todos.api";
+import { useVaultUiStore } from "@/features/vault/store/vault.store";
 import { useVoiceStore } from "@/features/voice/store/voice.store";
 import { formatShortcut } from "@/shared/lib/tauri";
 import { cn } from "@/shared/lib/utils";
@@ -217,6 +218,14 @@ export default function CommandPalette({
 				shortcut: displayShortcut(openSnippetsShortcut),
 				icon: <Code2 className="size-4 text-primary" />,
 				onSelect: () => useSnippetStore.getState().openSnippetsDialog(),
+			},
+			{
+				id: "cmd:key-vault",
+				kind: "command",
+				title: "Open Key Vault",
+				subtitle: "Encrypted storage for .pem, SSH keys, and recovery files",
+				icon: <Lock className="size-4 text-emerald-500" />,
+				onSelect: () => useVaultUiStore.getState().openKeyVault(),
 			},
 			{
 				id: "cmd:clipboard-ring",

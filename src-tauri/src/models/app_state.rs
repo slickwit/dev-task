@@ -69,3 +69,9 @@ impl Default for ClipboardHistoryState {
         }
     }
 }
+
+#[derive(Default)]
+pub struct VaultSessionState {
+    pub unlocked_key: Mutex<Option<String>>,
+    pub session_dir: Mutex<Option<std::path::PathBuf>>,
+}

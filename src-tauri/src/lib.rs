@@ -12,6 +12,14 @@ use commands::{
     },
     shell::{close_splashscreen, hide_main_window, quit_app},
     todos::todo_create_window,
+    vault::{
+        vault_change_auth_mode, vault_create_folder, vault_create_window, vault_delete_file,
+        vault_delete_folder, vault_export_decrypted_file, vault_export_encrypted_bundle,
+        vault_get_snapshot, vault_get_status, vault_import_directory,
+        vault_import_encrypted_bundle, vault_import_files, vault_import_paths, vault_lock,
+        vault_open_file_location, vault_read_file_preview, vault_rename_folder,
+        vault_reveal_encrypted_storage, vault_unlock,
+    },
     voice::{
         voice_cancel_model_download, voice_cancel_session, voice_delete_model,
         voice_download_model, voice_list_input_devices, voice_mic_test_start, voice_mic_test_stop,
@@ -19,12 +27,13 @@ use commands::{
     },
 };
 use models::{
-    app_state::{AppTrayState, ClipboardHistoryState, GlobalShortcutsState},
+    app_state::{AppTrayState, ClipboardHistoryState, GlobalShortcutsState, VaultSessionState},
     voice_state::{VoiceSessionState, WhisperModelState},
 };
 use services::{
     clipboard_service::spawn_clipboard_watcher,
     tray_service::{emit_clipboard_open, emit_voice_toggle, setup_tray_and_default_shortcuts},
+    vault_service::{vault_root_dir, wipe_unlocked_session},
     window_service::toggle_main_window,
 };
 use tauri::{Manager, WindowEvent};
@@ -42,6 +51,7 @@ pub fn run() {
         .manage(ClipboardHistoryState::default())
         .manage(VoiceSessionState::default())
         .manage(WhisperModelState::default())
+        .manage(VaultSessionState::default())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -77,6 +87,10 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            if let Ok(data_dir) = app.path().app_data_dir() {
+                let vault_state = app.state::<VaultSessionState>();
+                wipe_unlocked_session(&vault_root_dir(&data_dir), &vault_state);
+            }
             setup_tray_and_default_shortcuts(app)?;
             spawn_clipboard_watcher(app.handle().clone());
 
@@ -102,11 +116,18 @@ pub fn run() {
                 }
             }
             WindowEvent::Destroyed if window.label() == "main" => {
+                if let Ok(data_dir) = window.app_handle().path().app_data_dir() {
+                    let vault_state = window.app_handle().state::<VaultSessionState>();
+                    wipe_unlocked_session(&vault_root_dir(&data_dir), &vault_state);
+                }
                 if let Some(todo_window) = window.app_handle().get_webview_window("todo") {
                     let _ = todo_window.close();
                 }
                 if let Some(settings_window) = window.app_handle().get_webview_window("settings") {
                     let _ = settings_window.close();
+                }
+                if let Some(vault_window) = window.app_handle().get_webview_window("vault") {
+                    let _ = vault_window.close();
                 }
             }
             _ => {}
@@ -141,7 +162,26 @@ pub fn run() {
             voice_model_status,
             voice_download_model,
             voice_cancel_model_download,
-            voice_delete_model
+            voice_delete_model,
+            vault_get_status,
+            vault_create_window,
+            vault_unlock,
+            vault_lock,
+            vault_get_snapshot,
+            vault_change_auth_mode,
+            vault_create_folder,
+            vault_rename_folder,
+            vault_delete_folder,
+            vault_import_files,
+            vault_import_directory,
+            vault_import_paths,
+            vault_read_file_preview,
+            vault_export_decrypted_file,
+            vault_delete_file,
+            vault_open_file_location,
+            vault_reveal_encrypted_storage,
+            vault_export_encrypted_bundle,
+            vault_import_encrypted_bundle
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
