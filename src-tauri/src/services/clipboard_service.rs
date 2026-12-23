@@ -56,12 +56,11 @@ pub fn classify_clipboard_text(text: &str) -> &'static str {
     if trimmed.is_empty() {
         return "text";
     }
-    if (trimmed.starts_with('{') && trimmed.ends_with('}'))
-        || (trimmed.starts_with('[') && trimmed.ends_with(']'))
+    if ((trimmed.starts_with('{') && trimmed.ends_with('}'))
+        || (trimmed.starts_with('[') && trimmed.ends_with(']')))
+        && serde_json::from_str::<serde_json::Value>(trimmed).is_ok()
     {
-        if serde_json::from_str::<serde_json::Value>(trimmed).is_ok() {
-            return "json";
-        }
+        return "json";
     }
     if trimmed.starts_with("eyJ") && trimmed.split('.').count() == 3 && !trimmed.contains(char::is_whitespace) {
         return "jwt";

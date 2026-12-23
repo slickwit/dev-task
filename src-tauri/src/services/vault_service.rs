@@ -367,12 +367,9 @@ pub fn unlock_vault(
             verify_machine_lock()?;
             get_or_create_machine_key()?
         }
-        VaultAuthMode::Custom => {
-            let pw = password.filter(|p| !p.is_empty()).ok_or_else(|| {
-                "Enter your Key Vault password to unlock.".to_string()
-            })?;
-            pw
-        }
+        VaultAuthMode::Custom => password
+            .filter(|p| !p.is_empty())
+            .ok_or_else(|| "Enter your Key Vault password to unlock.".to_string())?,
     };
 
     if let Some(verifier) = &index.verifier {

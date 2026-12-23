@@ -1034,7 +1034,7 @@ dependencies = [
 
 [[package]]
 name = "dev-task"
-version = "3.8.6"
+version = "3.8.7"
 dependencies = [
  "aes-gcm",
  "arboard",

@@ -61,6 +61,12 @@ pub struct PhraseTracker {
     segment_id: u64,
 }
 
+impl Default for PhraseTracker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PhraseTracker {
     pub fn new() -> Self {
         Self {
@@ -415,13 +421,21 @@ fn transcribe_via_cloud(
     Ok(clean_whisper_transcript(payload.text.as_deref().unwrap_or("")))
 }
 
+type CaptureStreamsResult = (
+    Vec<Stream>,
+    Option<HeapCons<f32>>,
+    Option<HeapCons<f32>>,
+    bool,
+    bool,
+);
+
 fn spawn_capture_streams(
     host: &Host,
     include_mic: bool,
     include_loopback: bool,
     device_name: Option<&str>,
     gain_bits: Arc<AtomicU32>,
-) -> Result<(Vec<Stream>, Option<HeapCons<f32>>, Option<HeapCons<f32>>, bool, bool), String> {
+) -> Result<CaptureStreamsResult, String> {
     let mut streams: Vec<Stream> = Vec::new();
     let mut mic_cons: Option<HeapCons<f32>> = None;
     let mut loop_cons: Option<HeapCons<f32>> = None;
