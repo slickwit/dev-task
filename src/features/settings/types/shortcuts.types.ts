@@ -16,6 +16,7 @@ export type ShortcutActionId
 		| "find"
 		| "findReplace"
 		| "commandPalette"
+		| "actionPalette"
 		| "quickAddTodo"
 		| "togglePin"
 		| "editTags"

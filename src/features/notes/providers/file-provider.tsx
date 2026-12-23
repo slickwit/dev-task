@@ -121,6 +121,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 		setFindShowReplace(prev => !prev);
 	}, []);
 	const commandPaletteDialog = useBoolean(false);
+	const [commandPaletteMode, setCommandPaletteMode] = React.useState<"all" | "commands">("all");
 	const selectiveExportDialog = useBoolean(false);
 	const trashDialog = useBoolean(false);
 	const settingsDialog = useBoolean(false);
@@ -392,10 +393,28 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 
 		const shortcuts = useSettingStore.getState().shortcuts;
 
-		// Command Palette & Settings work even from inside the editor
+		// Command Palette & Action Palette work even from inside the editor
 		if (matchesShortcut(e, shortcuts.commandPalette)) {
 			e.preventDefault();
-			commandPaletteDialog.onToggle();
+			if (commandPaletteDialog.value && commandPaletteMode !== "all") {
+				setCommandPaletteMode("all");
+			}
+			else {
+				setCommandPaletteMode("all");
+				commandPaletteDialog.onToggle();
+			}
+			return;
+		}
+
+		if (matchesShortcut(e, shortcuts.actionPalette)) {
+			e.preventDefault();
+			if (commandPaletteDialog.value && commandPaletteMode !== "commands") {
+				setCommandPaletteMode("commands");
+			}
+			else {
+				setCommandPaletteMode("commands");
+				commandPaletteDialog.onToggle();
+			}
 			return;
 		}
 
@@ -592,6 +611,7 @@ function FileProvider({ children }: { children?: React.ReactNode }) {
 			<TodoSyncConflictDialog />
 			<CommandPalette
 				open={commandPaletteDialog.value}
+				mode={commandPaletteMode}
 				onClose={commandPaletteDialog.onFalse}
 				onOpenQuickAddTodo={quickAddTodoDialog.onTrue}
 				onToggleToolbar={showMenu.onToggle}

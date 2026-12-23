@@ -22,6 +22,7 @@ export type ShortcutActionId
 		| "find"
 		| "findReplace"
 		| "commandPalette"
+		| "actionPalette"
 		| "quickAddTodo"
 		| "togglePin"
 		| "editTags"
@@ -157,6 +158,13 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
 		description: "Search notes and run commands quickly",
 		category: "workspace",
 		defaultCombo: "Mod+K",
+	},
+	{
+		id: "actionPalette",
+		label: "Action Palette",
+		description: "Run note and workspace actions only (copy, format, export, settings)",
+		category: "workspace",
+		defaultCombo: "Mod+P",
 	},
 	{
 		id: "quickAddTodo",

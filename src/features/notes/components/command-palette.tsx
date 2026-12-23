@@ -4,6 +4,7 @@ import {
 	ClipboardList,
 	Code2,
 	Columns2,
+	Copy,
 	Download,
 	ExternalLink,
 	EyeOff,
@@ -84,6 +85,7 @@ import {
 
 interface CommandPaletteProps {
 	open: boolean;
+	mode?: "all" | "commands";
 	onClose: () => void;
 	onOpenQuickAddTodo: () => void;
 	onToggleToolbar: () => void;
@@ -105,6 +107,7 @@ interface PaletteItem {
 
 export default function CommandPalette({
 	open,
+	mode = "all",
 	onClose,
 	onOpenQuickAddTodo,
 	onToggleToolbar,
@@ -160,8 +163,9 @@ export default function CommandPalette({
 
 	const items = useMemo<PaletteItem[]>(() => {
 		const trimmed = deferredQuery.trim();
-		const commandsOnly = trimmed.startsWith(">");
-		const effectiveQuery = commandsOnly
+		const hasCommandPrefix = trimmed.startsWith(">");
+		const commandsOnly = mode === "commands" || hasCommandPrefix;
+		const effectiveQuery = hasCommandPrefix
 			? trimmed.slice(1).trim().toLowerCase()
 			: trimmed.toLowerCase();
 
@@ -192,6 +196,40 @@ export default function CommandPalette({
 				shortcut: formatShortcut("Mod+H"),
 				icon: <Replace className="size-4 text-primary" />,
 				onSelect: () => openFindBar(true),
+			},
+			{
+				id: "cmd:copy-note-markdown",
+				kind: "command",
+				title: "Copy Active Note as Markdown",
+				subtitle: "Copy the current note formatted as Markdown to the clipboard",
+				icon: <Copy className="size-4 text-primary" />,
+				onSelect: async () => {
+					const editor = useEditorStore.getState().editor;
+					if (!editor) {
+						onNotify({ ok: false, message: "Open a note first to copy it." });
+						return;
+					}
+					const storage = editor.storage as unknown as { markdown?: { getMarkdown?: () => string } };
+					const markdown = storage.markdown?.getMarkdown?.() ?? editor.getText();
+					await navigator.clipboard.writeText(markdown);
+					onNotify({ ok: true, message: "Copied active note as Markdown." });
+				},
+			},
+			{
+				id: "cmd:copy-note-text",
+				kind: "command",
+				title: "Copy Active Note as Plain Text",
+				subtitle: "Copy the current note's plain text to the clipboard",
+				icon: <Copy className="size-4 text-muted-foreground" />,
+				onSelect: async () => {
+					const editor = useEditorStore.getState().editor;
+					if (!editor) {
+						onNotify({ ok: false, message: "Open a note first to copy it." });
+						return;
+					}
+					await navigator.clipboard.writeText(editor.getText());
+					onNotify({ ok: true, message: "Copied active note as plain text." });
+				},
 			},
 			...NOTE_TEMPLATES.map(tpl => ({
 				id: `cmd:template:${tpl.id}`,
@@ -638,6 +676,7 @@ export default function CommandPalette({
 			...matchedCommands,
 		];
 	}, [
+		mode,
 		deferredQuery,
 		files,
 		snippets,
@@ -724,17 +763,27 @@ export default function CommandPalette({
 			}}
 		>
 			<DialogContent className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[540px] [&>button]:hidden">
-				<DialogTitle className="sr-only">Quick Search and Command Palette</DialogTitle>
+				<DialogTitle className="sr-only">
+					{mode === "commands"
+						? "Action and Command Palette"
+						: "Quick Search and Command Palette"}
+				</DialogTitle>
 				<DialogDescription className="sr-only">
-					Search notes by title or content, or prefix with &gt; to filter commands.
+					{mode === "commands"
+						? "Filter and run note or workspace actions."
+						: "Search notes by title or content, or prefix with > to filter commands."}
 				</DialogDescription>
 				<div className="flex items-center border-b px-3">
-					<Search className="mr-2 size-4 flex-shrink-0 text-muted-foreground" />
+					{mode === "commands"
+						? <Terminal className="mr-2 size-4 flex-shrink-0 text-primary" />
+						: <Search className="mr-2 size-4 flex-shrink-0 text-muted-foreground" />}
 					<input
 						value={query}
 						onChange={e => setQuery(e.target.value)}
 						onKeyDown={handleKeyDown}
-						placeholder="Search notes, code snippets, or type > for commands…"
+						placeholder={mode === "commands"
+							? "Type a note or workspace action (copy, format, export, settings…)"
+							: "Search notes, code snippets, or type > for commands…"}
 						autoFocus
 						autoComplete="off"
 						spellCheck={false}
